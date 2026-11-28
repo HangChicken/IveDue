@@ -2,7 +2,7 @@
 
 **Free Ivey Canvas due tracker, grade & What-If calculator, and Session #N hub — one click away.**
 
-[**Overview & Demo → ivedue.hangchicken.com**](https://ivedue.hangchicken.com) · [**Privacy Policy**](https://ivedue.hangchicken.com/privacy)
+[**Install on Chrome Web Store**](https://chromewebstore.google.com/detail/ivedue/pjfgkhmjfdfnjiclomdpcolddppcjeio) · [**Overview & Demo → ivedue.hangchicken.com**](https://ivedue.hangchicken.com) · [**Privacy Policy**](https://ivedue.hangchicken.com/privacy)
 
 > **Note:** IveDue is an independent student project and is **not** affiliated with, endorsed by, or sponsored by Ivey Business School, Western University, or Instructure (Canvas).
 
@@ -23,7 +23,13 @@ IveDue brings everything into one clean popup and full-page workspace:
 
 ---
 
-## Install (Developer Mode)
+## Install
+
+### Chrome Web Store (Recommended)
+
+Install directly from the [**Chrome Web Store**](https://chromewebstore.google.com/detail/ivedue/pjfgkhmjfdfnjiclomdpcolddppcjeio) — works in Chrome, Arc, Brave, and Edge.
+
+### Load Unpacked (Developer Mode)
 
 1. Clone this repository:
    ```bash

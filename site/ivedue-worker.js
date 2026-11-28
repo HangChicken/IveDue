@@ -16,6 +16,8 @@ const INLINE_BRAND_SVG = `<svg viewBox="0 0 24 24" width="24" height="24" aria-h
 
 const CHROME_SVG = `<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0C8.21 0 4.831 1.757 2.632 4.501l3.953 6.848A5.454 5.454 0 0 1 12 6.545h10.691A12 12 0 0 0 12 0zM1.931 5.47A11.943 11.943 0 0 0 0 12c0 6.012 4.42 10.991 10.189 11.864l3.953-6.847a5.45 5.45 0 0 1-6.827-2.277L1.931 5.47zm14.835 4.318A5.453 5.453 0 0 1 13.91 17.455l5.345 9.258A12 12 0 0 0 24 12c0-.663-.054-1.314-.158-1.947H16.766v-.265zM12 7.636a4.364 4.364 0 1 0 0 8.728 4.364 4.364 0 0 0 0-8.728z"/></svg>`;
 
+const CWS_URL = "https://chromewebstore.google.com/detail/ivedue/pjfgkhmjfdfnjiclomdpcolddppcjeio";
+
 const STRUCTURED_DATA = JSON.stringify({
   "@context": "https://schema.org",
   "@graph": [
@@ -30,6 +32,9 @@ const STRUCTURED_DATA = JSON.stringify({
       applicationCategory: "EducationalApplication",
       operatingSystem: "Chrome, Chromium (macOS, Windows, Linux)",
       url: "https://ivedue.hangchicken.com/",
+      downloadUrl: CWS_URL,
+      installUrl: CWS_URL,
+      sameAs: ["https://github.com/HangChicken/IveDue", CWS_URL],
       description:
         "Free Chrome extension for learn.ivey.ca — untangles Ivey deadlines, Session #N casework, team Missing badges, and syllabus/Contribution grade estimates locally in your browser.",
       keywords:
@@ -101,19 +106,6 @@ const DEMO_JS = `(() => {
     });
   }
 
-  // Install modal
-  const modal = document.getElementById("install-modal");
-  document.querySelectorAll("[data-open-install]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      if (modal && modal.showModal) modal.showModal();
-    });
-  });
-  if (modal) {
-    modal.addEventListener("click", (e) => {
-      if (e.target === modal || e.target.closest("[data-close-install]")) modal.close();
-    });
-  }
-
   // =========================================================================
   // Animated 4-Page Flip Stage (#deck)
   // =========================================================================
@@ -155,7 +147,7 @@ const DEMO_JS = `(() => {
 
   document.addEventListener("keydown", (e) => {
     const tag = (e.target && e.target.tagName) || "";
-    if (tag === "INPUT" || tag === "TEXTAREA" || (modal && modal.open)) return;
+    if (tag === "INPUT" || tag === "TEXTAREA") return;
     if (e.key === "ArrowRight") goToSlide(activeIndex + 1);
     else if (e.key === "ArrowLeft") goToSlide(activeIndex - 1);
   });
@@ -729,16 +721,6 @@ const HOME_HTML = `<!DOCTYPE html>
     .foot-links { display: flex; flex-wrap: wrap; gap: 18px; }
     .foot-links a:hover { color: var(--ink); text-decoration: underline; }
 
-    dialog {
-      border: 1px solid var(--rule-strong); border-radius: 14px; padding: 24px 26px; max-width: 440px; width: 92vw;
-      background: var(--card); color: var(--ink); box-shadow: var(--shadow);
-    }
-    dialog::backdrop { background: rgba(0, 0, 0, .45); backdrop-filter: blur(3px); }
-    dialog h3 { margin: 0 0 8px; font-family: var(--serif); font-size: 21px; }
-    dialog p, dialog ol { font-size: 14px; color: var(--ink-2); }
-    dialog ol { padding-left: 20px; margin: 10px 0 18px; }
-    dialog code { font-family: var(--mono); font-size: 12.5px; background: var(--card-muted); padding: 1px 5px; border-radius: 4px; color: var(--ink); }
-
     @media (max-width: 860px) {
       .deck-slide { grid-template-columns: 1fr; padding: 22px 20px; }
       .ledger { grid-template-columns: 1fr; }
@@ -762,7 +744,7 @@ const HOME_HTML = `<!DOCTYPE html>
         <a class="nav-a hide-sm" href="#faq">Q&amp;A</a>
         <a class="nav-a hide-sm" href="/privacy">Privacy</a>
         <button id="theme-btn" class="icon-btn" type="button" aria-label="Switch light or dark theme" title="Light / Dark">◐</button>
-        <button type="button" class="btn btn-ivey btn-sm" data-open-install>${CHROME_SVG}<span>Install</span></button>
+        <a class="btn btn-ivey btn-sm" href="${CWS_URL}" target="_blank" rel="noopener noreferrer">${CHROME_SVG}<span>Install</span></a>
       </div>
     </nav>
   </header>
@@ -772,14 +754,14 @@ const HOME_HTML = `<!DOCTYPE html>
     <section class="masthead">
       <div class="status-banner">
         <span class="pulse-dot" aria-hidden="true"></span>
-        <span>v1.1 · Actively improving — working to surface deeper syllabus &amp; course data</span>
+        <span>Live on Chrome Web Store · Actively improving syllabus &amp; course data</span>
       </div>
       <h1>Built for how Ivey courses <em>actually</em> run.</h1>
       <p class="masthead-sub">
         <code>learn.ivey.ca</code> scatters cases across Session Summaries, Modules, and Calendars, leaves Learning Team uploads stuck as <em>Missing</em>, and hides grading splits in PDF outlines. IveDue untangles it in one toolbar click.
       </p>
       <div class="cta-bar">
-        <button type="button" class="btn btn-ivey" data-open-install>${CHROME_SVG}<span>Add to Chrome — Free</span></button>
+        <a class="btn btn-ivey" href="${CWS_URL}" target="_blank" rel="noopener noreferrer">${CHROME_SVG}<span>Add to Chrome — Free</span></a>
         <a class="btn" href="https://github.com/HangChicken/IveDue" target="_blank" rel="noopener noreferrer"><span>Source on GitHub ↗</span></a>
       </div>
       <div class="specs-strip">
@@ -1019,6 +1001,7 @@ const HOME_HTML = `<!DOCTYPE html>
         <div style="font-size:12px;color:var(--ink-3);margin-top:3px">Independent student project — not affiliated with or endorsed by Ivey Business School, Western University, or Instructure.</div>
       </div>
       <div class="foot-links">
+        <a href="${CWS_URL}" target="_blank" rel="noopener noreferrer">Chrome Web Store</a>
         <a href="/privacy">Privacy</a>
         <a href="/terms">Terms</a>
         <a href="https://github.com/HangChicken/IveDue" target="_blank" rel="noopener noreferrer">GitHub</a>
@@ -1026,20 +1009,6 @@ const HOME_HTML = `<!DOCTYPE html>
       </div>
     </div>
   </footer>
-
-  <dialog id="install-modal" aria-labelledby="modal-title">
-    <h3 id="modal-title">Install IveDue</h3>
-    <p>IveDue’s Chrome Web Store listing is currently in review. Install from GitHub in 30 seconds:</p>
-    <ol>
-      <li>Download or clone <a href="https://github.com/HangChicken/IveDue" target="_blank" rel="noopener noreferrer" style="color:var(--ivey-ink);font-weight:600">HangChicken/IveDue</a>.</li>
-      <li>Open <code>chrome://extensions</code> and turn on <strong>Developer mode</strong>.</li>
-      <li>Click <strong>Load unpacked</strong> and select the <code>extension/</code> folder.</li>
-    </ol>
-    <div style="display:flex;justify-content:flex-end;gap:10px">
-      <button type="button" class="btn btn-sm" data-close-install>Close</button>
-      <a class="btn btn-ivey btn-sm" href="https://github.com/HangChicken/IveDue" target="_blank" rel="noopener noreferrer">Open GitHub ↗</a>
-    </div>
-  </dialog>
 
   <script src="/demo.js"></script>
 </body>
