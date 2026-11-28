@@ -1,0 +1,89 @@
+[
+  {
+    "id": "20125",
+    "position": 1,
+    "name": "Getting Started",
+    "items_count": 2,
+    "items": [
+      {
+        "id": "125346",
+        "position": 1,
+        "title": "Welcome to Course",
+        "indent": 1,
+        "type": "Page",
+        "module_id": "20125",
+        "html_url": "https://learn.ivey.ca/courses/1001/modules/items/125346"
+      },
+      {
+        "id": "125351",
+        "position": 2,
+        "title": "End: Getting Started",
+        "indent": 1,
+        "type": "Page",
+        "module_id": "20125",
+        "html_url": "https://learn.ivey.ca/courses/1001/modules/items/125351"
+      }
+    ]
+  },
+  {
+    "id": "20130",
+    "position": 2,
+    "name": "Session #10: Introduction to Capital Markets - Debt and Bonds (November 26, 2026)",
+    "items_count": 7,
+    "items": [
+      {
+        "id": "125357",
+        "position": 1,
+        "title": "Prep Work",
+        "indent": 0,
+        "type": "SubHeader",
+        "module_id": "20130"
+      },
+      {
+        "id": "125358",
+        "position": 2,
+        "title": "Lecture: Introduction to Capital Markets - Debt and Bonds",
+        "indent": 1,
+        "type": "Page",
+        "module_id": "20130",
+        "html_url": "https://learn.ivey.ca/courses/1001/modules/items/125358"
+      },
+      {
+        "id": "125359",
+        "position": 3,
+        "title": "End: Session 10 Prep Work ",
+        "indent": 1,
+        "type": "Page",
+        "module_id": "20130",
+        "html_url": "https://learn.ivey.ca/courses/1001/modules/items/125359"
+      },
+      {
+        "id": "125360",
+        "position": 4,
+        "title": "Post Work",
+        "indent": 0,
+        "type": "SubHeader",
+        "module_id": "20130"
+      },
+      {
+        "id": "125362",
+        "position": 5,
+        "title": "Progress Check Questions 1: Intro to Debt and Bonds Lecture (Session 10)",
+        "indent": 1,
+        "type": "Assignment",
+        "module_id": "20130",
+        "html_url": "https://learn.ivey.ca/courses/1001/modules/items/125362",
+        "content_id": "49450"
+      },
+      {
+        "id": "125363",
+        "position": 6,
+        "title": "End: Session 10 Post Work",
+        "indent": 1,
+        "type": "Page",
+        "module_id": "20130",
+        "html_url": "https://learn.ivey.ca/courses/1001/modules/items/125363"
+      }
+    ]
+  }
+]

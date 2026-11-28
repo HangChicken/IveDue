@@ -12,7 +12,7 @@ import {
   resolveTimeZone
 } from "../services/date-utils.js";
 import { computeEffectiveCompleted } from "../services/storage-manager.js";
-import { isPastNonSubmittable } from "./due-rules.js";
+import { classifyCalendarEvent, isPastNonSubmittable, isRoutineScheduleItem } from "./due-rules.js";
 
 const fmtCache = new Map();
 function fmt(timeZone, options) {
@@ -49,6 +49,33 @@ export function formatTime(iso, timeZone = DEFAULT_TIME_ZONE) {
   const d = toDate(iso);
   if (!d) return "";
   return fmt(resolveTimeZone(timeZone), { hour: "numeric", minute: "2-digit" }).format(d);
+}
+
+/**
+ * Format an event start/end time range in `timeZone`.
+ * Returns `{ text, hasRange }` so callers know whether a "Starts " prefix is needed.
+ */
+export function formatEventTimeRange(startIso, endIso, timeZone = DEFAULT_TIME_ZONE, { compact = false } = {}) {
+  const start = toDate(startIso);
+  if (!start) return { text: "", hasRange: false };
+  const tz = resolveTimeZone(timeZone);
+  const end = toDate(endIso);
+  const sameDayRange =
+    end !== null &&
+    end.getTime() > start.getTime() &&
+    getDateKeyInTimeZone(start, tz) === getDateKeyInTimeZone(end, tz);
+
+  if (sameDayRange) {
+    const range = `${formatTime(startIso, tz)} – ${formatTime(endIso, tz)}`;
+    if (compact) return { text: range, hasRange: true };
+    const date = fmt(tz, { weekday: "short", month: "short", day: "numeric" }).format(start);
+    return { text: `${date} · ${range}`, hasRange: true };
+  }
+
+  return {
+    text: compact ? formatTime(startIso, tz) : formatDueDateTime(startIso, tz),
+    hasRange: false
+  };
 }
 
 /** "Nov 29" */
@@ -148,7 +175,9 @@ export function buildDueModel({
     const cls = classifyDueBucket(item.dueAt, now, tz);
     const isManual = Object.prototype.hasOwnProperty.call(manualOverrides || {}, item.id);
     const isPast = !completed && isPastNonSubmittable(item, now);
-    entries.push({ item, completed, isManual, isPast, cls });
+    const eventKind = classifyCalendarEvent(item);
+    const isClassSession = isRoutineScheduleItem(item);
+    entries.push({ item, completed, isManual, isPast, eventKind, isClassSession, cls });
   }
 
   const byKey = Object.fromEntries(AGENDA_SECTIONS.map((s) => [s.key, []]));
@@ -173,7 +202,13 @@ export function buildDueModel({
   });
 
   const sections = AGENDA_SECTIONS.map((s) => ({ ...s, entries: byKey[s.key] }));
-  const urgent = byKey.overdue.length + byKey.today.length + byKey.tomorrow.length + byKey.this_week.length;
+  const soonWindow = [...byKey.overdue, ...byKey.today, ...byKey.tomorrow, ...byKey.this_week];
+  const openDated = [...soonWindow, ...byKey.later];
+  const urgent = soonWindow.filter((e) => !e.isClassSession).length;
+  const upcomingClasses = soonWindow.filter((e) => e.isClassSession).length;
+  const upcomingExams = soonWindow.filter((e) => e.eventKind === "exam").length;
+  const totalClasses = openDated.filter((e) => e.isClassSession).length;
+  const totalTasks = openDated.filter((e) => !e.isClassSession).length;
   return {
     entries,
     sections,
@@ -184,12 +219,23 @@ export function buildDueModel({
       total: entries.length,
       open: entries.length - completed.length - past.length,
       urgent,
+      upcomingClasses,
+      upcomingExams,
+      totalClasses,
+      totalTasks,
       overdue: byKey.overdue.length,
       noDue: noDue.length,
       past: past.length,
       completed: completed.length
     }
   };
+}
+
+export function filterEntries(entries, filter = "all") {
+  if (!Array.isArray(entries)) return [];
+  if (filter === "tasks") return entries.filter((e) => !e.isClassSession);
+  if (filter === "classes") return entries.filter((e) => e.isClassSession);
+  return entries;
 }
 
 /** lockAt / unlockAt messaging. Returns null or { tone: "locked"|"warn"|"muted", text } */
@@ -258,8 +304,168 @@ const SOURCE_LABELS = Object.freeze({
   discussion_topic: "Discussion"
 });
 
+const EVENT_BADGE_MAP = Object.freeze({
+  exam: { label: "Exam", tone: "exam" },
+  class: { label: "Class", tone: "subtle" },
+  office_hours: { label: "Office Hours", tone: "neutral" },
+  review: { label: "Review", tone: "neutral" },
+  presentation: { label: "Presentation", tone: "accent" },
+  event: { label: "Event", tone: "neutral" }
+});
+
 export function sourceLabel(source) {
   return SOURCE_LABELS[source] ?? null;
+}
+
+export function eventBadgeInfo(item) {
+  if (!item) return null;
+  if (item.source === "calendar_event") {
+    const kind = classifyCalendarEvent(item) || "event";
+    return EVENT_BADGE_MAP[kind] || EVENT_BADGE_MAP.event;
+  }
+  const src = sourceLabel(item.source);
+  return src ? { label: src, tone: "neutral" } : null;
+}
+
+const OPEN_LABEL_BY_SOURCE = Object.freeze({
+  assignment: { label: "Open assignment", shortLabel: "Open" },
+  calendar_event: { label: "Open in Calendar", shortLabel: "Calendar" },
+  wiki_page: { label: "Open page", shortLabel: "Page" },
+  discussion_topic: { label: "Open discussion", shortLabel: "Open" },
+  planner_note: { label: "Open in Canvas", shortLabel: "Open" }
+});
+
+const EVENT_LINK_PRIORITY = Object.freeze({
+  page: 1,
+  assignment: 2,
+  tool: 3,
+  module: 4,
+  file: 5,
+  canvas: 6
+});
+
+const BARE_COURSE_HOME_RE = /^\/courses\/[^/]+\/?$/i;
+const CALENDAR_PATH_RE = /^\/calendar(?:\/|$)/i;
+
+/**
+ * Resolve the best single-click jump destination for a DueItem.
+ * For `calendar_event` items whose sanitized description contains a direct Canvas content link
+ * (e.g. a Session Page or Modules link), jump straight there instead of forcing an extra hop
+ * through the Canvas Calendar popup. Events without content links stay on Canvas Calendar.
+ */
+export function pickBestEventLink(item, sanitizedLinks = []) {
+  const fallbackMeta = OPEN_LABEL_BY_SOURCE[item?.source] || { label: "Open in Canvas", shortLabel: "Open" };
+  const fallbackUrl = item?.assignmentUrl || "";
+
+  if (!item || item.source !== "calendar_event") {
+    return {
+      url: fallbackUrl,
+      label: fallbackMeta.label,
+      shortLabel: fallbackMeta.shortLabel,
+      isDirectContent: false,
+      isCalendarFallback: false
+    };
+  }
+
+  const eventKind = classifyCalendarEvent(item);
+  const isClass = eventKind === "class";
+  let best = null;
+  let bestRank = Infinity;
+
+  for (const link of Array.isArray(sanitizedLinks) ? sanitizedLinks : []) {
+    if (!link || typeof link.href !== "string" || !link.href) continue;
+    if (link.href === fallbackUrl) continue;
+    const rank = EVENT_LINK_PRIORITY[link.kind];
+    if (!rank || rank >= bestRank) continue;
+
+    let parsed;
+    try {
+      parsed = new URL(link.href);
+    } catch {
+      continue;
+    }
+    if (parsed.protocol !== "https:" || parsed.hostname !== "learn.ivey.ca") continue;
+    if (CALENDAR_PATH_RE.test(parsed.pathname)) continue;
+    if (BARE_COURSE_HOME_RE.test(parsed.pathname)) continue;
+
+    best = link;
+    bestRank = rank;
+    if (bestRank === 1) break;
+  }
+
+  // If no direct Page/Assignment/Tool link was embedded in the description, prefer the exact
+  // matched Session Module anchor (#context_module_<id>) over a generic /modules or /calendar jump!
+  if (bestRank > 3 && item.sessionModule?.moduleUrl) {
+    const sNum = item.sessionModule.sessionNumber;
+    return {
+      url: item.sessionModule.moduleUrl,
+      label: sNum ? `Open Session #${sNum}` : "Open Session Module",
+      shortLabel: sNum ? `Session #${sNum}` : "Session",
+      isDirectContent: true,
+      isCalendarFallback: false
+    };
+  }
+
+  if (!best) {
+    return {
+      url: fallbackUrl,
+      label: "Open in Calendar",
+      shortLabel: "Calendar",
+      isDirectContent: false,
+      isCalendarFallback: true
+    };
+  }
+
+  switch (best.kind) {
+    case "page":
+      return {
+        url: best.href,
+        label: isClass ? "Open session page" : "Open page",
+        shortLabel: isClass ? "Session" : "Page",
+        isDirectContent: true,
+        isCalendarFallback: false
+      };
+    case "assignment":
+      return {
+        url: best.href,
+        label: "Open assignment",
+        shortLabel: "Assignment",
+        isDirectContent: true,
+        isCalendarFallback: false
+      };
+    case "tool":
+      return {
+        url: best.href,
+        label: isClass ? "Open session content" : "Open tool",
+        shortLabel: isClass ? "Session" : "Open",
+        isDirectContent: true,
+        isCalendarFallback: false
+      };
+    case "module":
+      return {
+        url: best.href,
+        label: "Open Modules",
+        shortLabel: "Modules",
+        isDirectContent: true,
+        isCalendarFallback: false
+      };
+    case "file":
+      return {
+        url: best.href,
+        label: "Open file",
+        shortLabel: "File",
+        isDirectContent: true,
+        isCalendarFallback: false
+      };
+    default:
+      return {
+        url: best.href,
+        label: "Open in Canvas",
+        shortLabel: "Open",
+        isDirectContent: true,
+        isCalendarFallback: false
+      };
+  }
 }
 
 export function formatPoints(points) {
@@ -348,6 +554,82 @@ export function selectAnnouncements(announcements, enabledCourseIds, { limit = 8
   );
   list.sort((a, b) => (Date.parse(b.postedAt) || 0) - (Date.parse(a.postedAt) || 0));
   return list.slice(0, limit);
+}
+
+export function formatScoreBadge(item) {
+  if (!item) return "";
+  if (typeof item.score === "number" && Number.isFinite(item.score)) {
+    const s = Number.isInteger(item.score) ? String(item.score) : item.score.toFixed(1).replace(/\.0$/, "");
+    if (typeof item.pointsPossible === "number" && Number.isFinite(item.pointsPossible) && item.pointsPossible > 0) {
+      const p = Number.isInteger(item.pointsPossible)
+        ? String(item.pointsPossible)
+        : item.pointsPossible.toFixed(1).replace(/\.0$/, "");
+      return `${s} / ${p}`;
+    }
+    return `${s} pts`;
+  }
+  if (typeof item.grade === "string" && item.grade.trim()) return item.grade.trim();
+  return "";
+}
+
+/**
+ * Select unified notifications (grades, DDL changes, announcements, Inbox messages).
+ * Falls back gracefully to `announcements` if `term.notifications` hasn't populated yet.
+ */
+export function selectNotifications(
+  notifications,
+  announcementsFallback,
+  enabledCourseIds,
+  seenNotificationIds = {},
+  { category = "all", limit = 40 } = {}
+) {
+  let base = Array.isArray(notifications) && notifications.length ? notifications : null;
+  if (!base && Array.isArray(announcementsFallback) && announcementsFallback.length) {
+    base = announcementsFallback.map((a) => ({
+      id: `notif-ann-${a.courseId || ""}-${String(a.id || "").replace(/^ann-/, "")}`,
+      category: "announcement",
+      courseId: String(a.courseId || ""),
+      courseCode: a.courseCode || "Course",
+      title: a.title || "Announcement",
+      createdAt: a.postedAt || null,
+      url: a.url || "",
+      unread: a.readState === "unread",
+      isUrgent: Boolean(a.isUrgentKeyword),
+      authorName: a.authorName || null,
+      score: null,
+      pointsPossible: null,
+      grade: null,
+      bodyRawHtml: typeof a.messageRawHtml === "string" ? a.messageRawHtml : ""
+    }));
+  }
+
+  const seen = seenNotificationIds && typeof seenNotificationIds === "object" ? seenNotificationIds : {};
+  const allowed = (Array.isArray(base) ? base : [])
+    .filter((n) => n && (!n.courseId || !enabledCourseIds || enabledCourseIds.has(String(n.courseId))))
+    .map((n) => ({
+      ...n,
+      effectiveUnread: Boolean(n.unread && !seen[n.id])
+    }));
+
+  allowed.sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0));
+
+  const counts = {
+    all: allowed.length,
+    unread: allowed.filter((n) => n.effectiveUnread).length,
+    grade: allowed.filter((n) => n.category === "grade").length,
+    ddl: allowed.filter((n) => n.category === "ddl").length,
+    announcement: allowed.filter((n) => n.category === "announcement").length,
+    inbox: allowed.filter((n) => n.category === "inbox").length
+  };
+
+  const filtered =
+    category && category !== "all" ? allowed.filter((n) => n.category === category) : allowed;
+
+  return {
+    items: filtered.slice(0, limit),
+    allItems: allowed,
+    counts
+  };
 }
 
 export function formatSyncAge(iso, now = new Date()) {

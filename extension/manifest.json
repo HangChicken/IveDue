@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "IveDue",
   "short_name": "IveDue",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Read-only Canvas due tracker for learn.ivey.ca. Independent student project, not affiliated with Ivey, Western or Instructure.",
   "permissions": [
     "storage",

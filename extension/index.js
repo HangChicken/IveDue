@@ -1,21 +1,22 @@
 import { h, icon, brandMark, clear } from "./src/utils/dom.js";
 import { createController } from "./src/utils/controller.js";
 import { STORAGE_KEYS, send, requestSync } from "./src/utils/store.js";
-import { formatSyncAge, monthOfDateKey, selectAnnouncements, shiftMonth, todayKey } from "./src/utils/format.js";
+import { filterEntries, formatSyncAge, monthOfDateKey, selectNotifications, shiftMonth, todayKey } from "./src/utils/format.js";
 import { createStatusBanner } from "./src/components/status-banner.js";
 import { createCardList } from "./src/components/timeline-card.js";
 import { collapsible, sectionHeading } from "./src/components/section.js";
-import { createAnnouncementList } from "./src/components/announcements.js";
+import { createNotificationsView } from "./src/components/notifications-view.js";
 import { createCalendarView } from "./src/components/calendar-view.js";
 import { createSettingsView } from "./src/components/settings-view.js";
 import { bannerDuplicatesFirstRun, firstRunState } from "./src/components/empty-states.js";
 
 const root = document.getElementById("app");
 
-// ---- Routing: #dues | #dues/calendar | #settings ----
+// ---- Routing: #dues | #dues/calendar | #updates | #settings ----
 function parseRoute() {
   const hash = location.hash.replace(/^#/, "");
   if (hash.startsWith("settings")) return { view: "settings", mode: "agenda" };
+  if (hash.startsWith("updates")) return { view: "updates", mode: "agenda" };
   return { view: "dues", mode: hash === "dues/calendar" ? "calendar" : "agenda" };
 }
 let route = parseRoute();
@@ -32,20 +33,28 @@ const settingsUi = { confirmWipe: false, busy: null };
 let annInitialised = false;
 
 function navButton(key, label, iconName, active) {
+  const targetHash =
+    key === "settings"
+      ? "#settings"
+      : key === "updates"
+        ? "#updates"
+        : route.mode === "calendar"
+          ? "#dues/calendar"
+          : "#dues";
   return h(
     "button",
     {
       class: ["td-nav-item", active && "is-active"],
       attrs: { type: "button", "aria-current": active ? "page" : null },
       dataset: { focusKey: `nav:${key}` },
-      on: { click: () => go(key === "settings" ? "#settings" : route.mode === "calendar" ? "#dues/calendar" : "#dues") }
+      on: { click: () => go(targetHash) }
     },
     icon(iconName),
     h("span", { text: label })
   );
 }
 
-function sidebar(v) {
+function sidebar(v, unreadUpdates) {
   const urgent = v.model.counts.urgent;
   return h(
     "aside",
@@ -55,6 +64,7 @@ function sidebar(v) {
       "nav",
       { class: "td-nav", attrs: { "aria-label": "Views" } },
       h("div", { class: "td-nav-row" }, navButton("dues", "Dues", "list", route.view === "dues"), urgent ? h("span", { class: ["td-count", v.model.counts.overdue && "is-danger"], text: String(urgent) }) : null),
+      h("div", { class: "td-nav-row" }, navButton("updates", "Updates", "megaphone", route.view === "updates"), unreadUpdates ? h("span", { class: "td-count is-accent", text: String(unreadUpdates) }) : null),
       navButton("settings", "Settings", "settings", route.view === "settings")
     ),
     h("div", { class: "td-sidebar-foot" },
@@ -92,7 +102,14 @@ function topbar(v, ctl) {
             )
           )
         )
-      : h("div", { class: "td-topbar-left" }, h("h1", { class: "td-page-title", text: "Settings" }));
+      : route.view === "updates"
+        ? h(
+            "div",
+            { class: "td-topbar-left" },
+            h("h1", { class: "td-page-title", text: "Updates" }),
+            h("span", { class: "td-muted td-sync-age", text: "Grades, DDL changes, announcements & Inbox" })
+          )
+        : h("div", { class: "td-topbar-left" }, h("h1", { class: "td-page-title", text: "Settings" }));
 
   return h(
     "header",
@@ -118,14 +135,45 @@ function topbar(v, ctl) {
   );
 }
 
+function agendaFilterBar(v, ctl) {
+  const { totalTasks, totalClasses } = v.model.counts;
+  if (!totalTasks || !totalClasses) return null;
+  const tabs = [
+    { key: "all", label: "All", count: totalTasks + totalClasses },
+    { key: "tasks", label: "Due & Exams", count: totalTasks },
+    { key: "classes", label: "Classes", count: totalClasses }
+  ];
+  return h(
+    "div",
+    { class: "td-filter-bar", attrs: { role: "tablist", "aria-label": "Filter agenda items" } },
+    tabs.map((t) =>
+      h(
+        "button",
+        {
+          class: ["td-filter-pill", ctl.ui.filter === t.key && "is-active"],
+          attrs: { type: "button", role: "tab", "aria-selected": ctl.ui.filter === t.key ? "true" : "false" },
+          dataset: { focusKey: `filter:${t.key}` },
+          on: { click: () => ctl.setFilter(t.key) }
+        },
+        h("span", { text: t.label }),
+        h("span", { class: "td-filter-n", text: String(t.count) })
+      )
+    )
+  );
+}
+
 function agendaView(v, ctl) {
   const cardCtx = ctl.cardCtx(v);
   const out = [];
+  const bar = agendaFilterBar(v, ctl);
+  if (bar) out.push(bar);
+  const effectiveFilter = bar ? ctl.ui.filter : "all";
   let anyOpen = false;
   for (const s of v.model.sections) {
-    if (!s.entries.length) continue;
+    const entries = filterEntries(s.entries, effectiveFilter);
+    if (!entries.length) continue;
     anyOpen = true;
-    out.push(h("section", { class: "td-section" }, sectionHeading(s.label, s.entries.length, s.key), createCardList(s.entries, cardCtx)));
+    out.push(h("section", { class: "td-section" }, sectionHeading(s.label, entries.length, s.key), createCardList(entries, cardCtx)));
   }
   if (!anyOpen) {
     out.push(h("div", { class: "td-empty td-empty--lg" }, icon("check", { size: 22 }), h("p", { text: v.state[STORAGE_KEYS.TERM_DUES].length ? "Nothing dated is left. Nice." : "No dues yet." })));
@@ -198,33 +246,76 @@ function calendarView(v, ctl) {
   return [view, extra];
 }
 
-function announcementsFold(v, ctl) {
-  const items = selectAnnouncements(v.state[STORAGE_KEYS.TERM_ANNOUNCEMENTS], v.enabled);
-  const unread = items.filter((a) => a.readState === "unread").length;
+function announcementsFold(v, ctl, notifModel) {
+  const previewModel = {
+    ...notifModel,
+    items: notifModel.allItems.slice(0, 6)
+  };
+  const unread = notifModel.counts.unread;
   if (!annInitialised && v.state[STORAGE_KEYS.TERM_LAST_SYNC]) {
     annInitialised = true;
     if (unread) ctl.ui.openFolds.add("ann");
   }
   return collapsible({
     key: "ann",
-    title: "Recent Course Updates",
-    count: items.length,
+    title: "Recent Updates",
+    count: notifModel.counts.all,
     iconName: "megaphone",
-    hint: unread ? `${unread} unread` : null,
+    hint: unread ? `${unread} unread` : "Grades, DDL & announcements",
     openSet: ctl.ui.openFolds,
     onToggle: ctl.toggleFold,
-    body: () => createAnnouncementList(items, { timeZone: v.timeZone })
+    body: () => {
+      const box = h("div", {});
+      box.append(
+        createNotificationsView(previewModel, {
+          timeZone: v.timeZone,
+          expandedIds: ctl.ui.expandedAnnIds,
+          onToggle: ctl.toggleAnn,
+          onMarkAllRead: ctl.markAllNotificationsRead
+        })
+      );
+      if (notifModel.counts.all > 6) {
+        box.append(
+          h(
+            "button",
+            { class: "td-pop-more", attrs: { type: "button" }, on: { click: () => go("#updates") } },
+            h("span", { text: `View all ${notifModel.counts.all} updates` }),
+            icon("chevronRight", { size: 14 })
+          )
+        );
+      }
+      return box;
+    }
   });
 }
 
-function duesView(v, ctl) {
+function updatesView(v, ctl, notifModel) {
+  const first = firstRunState(v, { onRetry: () => ctl.refresh(), large: true });
+  if (first) return [first];
+  return [
+    h(
+      "section",
+      { class: "td-set-card td-updates-card" },
+      createNotificationsView(notifModel, {
+        timeZone: v.timeZone,
+        activeCategory: ctl.ui.notifFilter,
+        expandedIds: ctl.ui.expandedAnnIds,
+        onCategory: ctl.setNotifFilter,
+        onToggle: ctl.toggleAnn,
+        onMarkAllRead: ctl.markAllNotificationsRead
+      })
+    )
+  ];
+}
+
+function duesView(v, ctl, notifModel) {
   const nodes = [];
   const first = firstRunState(v, { onRetry: () => ctl.refresh(), large: true });
   if (first) {
     nodes.push(first);
     return nodes;
   }
-  nodes.push(announcementsFold(v, ctl));
+  nodes.push(announcementsFold(v, ctl, notifModel));
   nodes.push(...(route.mode === "calendar" ? calendarView(v, ctl) : agendaView(v, ctl)));
   return nodes;
 }
@@ -265,16 +356,28 @@ function settingsView(v, ctl) {
 
 function render(v, controller) {
   const status = v.state[STORAGE_KEYS.SYNC_STATUS];
-  const banner = bannerDuplicatesFirstRun(v) && route.view === "dues"
+  const notifModel = selectNotifications(
+    v.state[STORAGE_KEYS.TERM_NOTIFICATIONS],
+    v.state[STORAGE_KEYS.TERM_ANNOUNCEMENTS],
+    v.enabled,
+    v.state[STORAGE_KEYS.SEEN_NOTIFICATION_IDS],
+    { category: controller.ui.notifFilter, limit: 50 }
+  );
+  const banner = bannerDuplicatesFirstRun(v) && (route.view === "dues" || route.view === "updates")
     ? null
     : createStatusBanner(status, { hasData: v.state[STORAGE_KEYS.TERM_DUES].length > 0, onRetry: () => controller.refresh(), bgUnavailable: v.bgUnavailable });
-  const content = route.view === "settings" ? [settingsView(v, controller)] : duesView(v, controller);
+  const content =
+    route.view === "settings"
+      ? [settingsView(v, controller)]
+      : route.view === "updates"
+        ? updatesView(v, controller, notifModel)
+        : duesView(v, controller, notifModel);
   const toast = controller.ui.toast ? h("div", { class: `td-toast td-toast--${controller.ui.toast.tone}`, attrs: { role: "status" }, text: controller.ui.toast.text }) : null;
 
   document.title = v.model.counts.urgent ? `(${v.model.counts.urgent}) IveDue` : "IveDue";
   clear(root).append(
     h("div", { class: "td-shell" },
-      sidebar(v),
+      sidebar(v, notifModel.counts.unread),
       h("main", { class: "td-main" },
         topbar(v, controller),
         h("div", { class: "td-content" }, banner, ...content)

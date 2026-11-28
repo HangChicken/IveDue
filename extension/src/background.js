@@ -16,7 +16,7 @@ import {
   createStorageManager
 } from "./services/storage-manager.js";
 import { createSyncService } from "./services/sync-service.js";
-import { isPastNonSubmittable } from "./utils/due-rules.js";
+import { isPastNonSubmittable, isRoutineScheduleItem } from "./utils/due-rules.js";
 
 export const SYNC_ALARM_NAME = "iveytodue-periodic-sync";
 export const SYNC_ALARM_PERIOD_MINUTES = 30;
@@ -50,6 +50,16 @@ async function ensureSyncAlarm() {
  * - Counts overdue + due within 7 days in the active display timezone
  */
 export function computeBadgeSummary(state, now = new Date()) {
+  const badgeMode = state?.[STORAGE_KEYS.BADGE_MODE] || "soon";
+  if (badgeMode === "off") {
+    return {
+      urgentCount: 0,
+      hasOverdue: false,
+      text: "",
+      color: BADGE_BG_COLOR
+    };
+  }
+
   const dues = state?.[STORAGE_KEYS.TERM_DUES] || [];
   const courses = state?.[STORAGE_KEYS.CATALOG_COURSES] || [];
   const enabledPref = state?.[STORAGE_KEYS.ENABLED_COURSE_IDS];
@@ -81,16 +91,15 @@ export function computeBadgeSummary(state, now = new Date()) {
     if (enabledSet && item.courseId && !enabledSet.has(String(item.courseId))) continue;
     if (computeEffectiveCompleted(item, overrides)) continue;
     if (isPastNonSubmittable(item, now)) continue;
+    if (isRoutineScheduleItem(item)) continue;
 
     const cls = classifyDueBucket(item.dueAt, now, timeZone);
     if (cls.bucket === "overdue") {
       urgentCount += 1;
       hasOverdue = true;
-    } else if (
-      cls.bucket === "today" ||
-      cls.bucket === "tomorrow" ||
-      cls.bucket === "this_week"
-    ) {
+    } else if (cls.bucket === "today" || cls.bucket === "tomorrow") {
+      urgentCount += 1;
+    } else if (badgeMode !== "urgent" && cls.bucket === "this_week") {
       urgentCount += 1;
     }
   }
@@ -181,6 +190,17 @@ export async function handleRuntimeMessage(
     case "markItemSeen": {
       if (!message.id) return { ok: false, error: "Missing required field: id" };
       const out = await storage.markItemSeen(message.id);
+      return { ok: true, ...out };
+    }
+
+    case "markNotificationSeen": {
+      if (!message.id) return { ok: false, error: "Missing required field: id" };
+      const out = await storage.markNotificationSeen(message.id);
+      return { ok: true, ...out };
+    }
+
+    case "markAllNotificationsSeen": {
+      const out = await storage.markAllNotificationsSeen(Array.isArray(message.ids) ? message.ids : []);
       return { ok: true, ...out };
     }
 

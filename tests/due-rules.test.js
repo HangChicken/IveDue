@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isNonSubmittable, isPastNonSubmittable } from "../extension/src/utils/due-rules.js";
+import {
+  classifyCalendarEvent,
+  isNonSubmittable,
+  isPastNonSubmittable,
+  isRoutineScheduleItem
+} from "../extension/src/utils/due-rules.js";
 
 const now = new Date("2026-11-29T17:00:00Z");
 
@@ -25,6 +30,31 @@ test("isPastNonSubmittable needs a valid past dueAt", () => {
   assert.equal(isPastNonSubmittable({ ...ev, dueAt: null }, now), false);
   assert.equal(isPastNonSubmittable({ ...ev, dueAt: "garbage" }, now), false);
   assert.equal(isPastNonSubmittable(null, now), false);
+});
+
+test("classifyCalendarEvent distinguishes exams, classes, office hours, reviews, presentations, and generic events", () => {
+  const ev = (title) => ({ source: "calendar_event", title });
+  assert.equal(classifyCalendarEvent({ source: "assignment", title: "Final Exam" }), null);
+  assert.equal(classifyCalendarEvent(ev("9047-2 Exam")), "exam");
+  assert.equal(classifyCalendarEvent(ev("BUS 101 Final Exam")), "exam");
+  assert.equal(classifyCalendarEvent(ev("Finance Midterm")), "exam");
+  assert.equal(classifyCalendarEvent(ev("9084-Ivey Essentials Finance (Session 10)")), "class");
+  assert.equal(classifyCalendarEvent(ev("1001-Digital Strategy (Session 9)")), "class");
+  assert.equal(classifyCalendarEvent(ev("Lecture 4: Valuation")), "class");
+  assert.equal(classifyCalendarEvent(ev("Professor Office Hours")), "office_hours");
+  assert.equal(classifyCalendarEvent(ev("Midterm Review Session")), "review");
+  assert.equal(classifyCalendarEvent(ev("Exam Review")), "review");
+  assert.equal(classifyCalendarEvent(ev("Capstone Group Presentation")), "presentation");
+  assert.equal(classifyCalendarEvent(ev("Alumni Fireside Chat")), "event");
+
+  // Only routine schedule items are excluded from urgent badge counts; exams & generic events still count!
+  assert.equal(isRoutineScheduleItem(ev("9084-Ivey Essentials Finance (Session 10)")), true);
+  assert.equal(isRoutineScheduleItem(ev("Professor Office Hours")), true);
+  assert.equal(isRoutineScheduleItem(ev("Midterm Review Session")), true);
+  assert.equal(isRoutineScheduleItem(ev("9047-2 Exam")), false);
+  assert.equal(isRoutineScheduleItem(ev("Capstone Group Presentation")), false);
+  assert.equal(isRoutineScheduleItem(ev("Alumni Fireside Chat")), false);
+  assert.equal(isRoutineScheduleItem({ source: "assignment", title: "Session 10 Case Prep" }), false);
 });
 
 test("due-rules.js has no imports (safe for the Service Worker)", async () => {

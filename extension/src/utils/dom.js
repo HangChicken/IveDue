@@ -107,7 +107,8 @@ const ICON_PATHS = {
   logIn: ["M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4", "M10 8l4 4-4 4", "M14 12H4"],
   undo: ["M9 14L4 9l5-5", "M4 9h10a6 6 0 0 1 0 12h-3"],
   mail: ["M4 6h16v12H4z", "M4 7l8 6 8-6"],
-  history: ["M4 12a8 8 0 1 0 2.4-5.7L4 8.5", "M4 4v4.5h4.5", "M12 8v4l3 2"]
+  history: ["M4 12a8 8 0 1 0 2.4-5.7L4 8.5", "M4 4v4.5h4.5", "M12 8v4l3 2"],
+  mapPin: ["M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10z", "M12 11h.01"]
 };
 
 export function icon(name, { size = 16, label = null, className = "" } = {}) {

@@ -18,7 +18,11 @@ export function createController({ render }) {
     state: null,
     pending: new Map(), // id -> boolean
     expandedIds: new Set(),
+    expandedAnnIds: new Set(),
     openFolds: new Set(),
+    filter: "all", // "all" | "tasks" | "classes"
+    notifFilter: "all", // "all" | "grade" | "ddl" | "announcement" | "inbox"
+    popupTab: "dues", // "dues" | "updates"
     localSyncing: false,
     bgUnavailable: false, // SW didn't answer the last sync request
     toast: null
@@ -180,6 +184,44 @@ export function createController({ render }) {
       if (ui.openFolds.has(key)) ui.openFolds.delete(key);
       else ui.openFolds.add(key);
       rerender();
+    },
+
+    setFilter(next) {
+      const normalized = next === "tasks" || next === "classes" ? next : "all";
+      if (ui.filter === normalized) return;
+      ui.filter = normalized;
+      rerender();
+    },
+
+    toggleAnn(id) {
+      const opening = !ui.expandedAnnIds.has(id);
+      if (opening) ui.expandedAnnIds.add(id);
+      else ui.expandedAnnIds.delete(id);
+      rerender();
+      if (opening) {
+        send({ type: "markNotificationSeen", id }).then(() => reload());
+      }
+    },
+
+    setNotifFilter(next) {
+      const valid = ["all", "grade", "ddl", "announcement", "inbox"];
+      const normalized = valid.includes(next) ? next : "all";
+      if (ui.notifFilter === normalized) return;
+      ui.notifFilter = normalized;
+      rerender();
+    },
+
+    setPopupTab(next) {
+      const normalized = next === "updates" ? "updates" : "dues";
+      if (ui.popupTab === normalized) return;
+      ui.popupTab = normalized;
+      rerender();
+    },
+
+    async markAllNotificationsRead(ids = []) {
+      if (!Array.isArray(ids) || !ids.length) return;
+      await send({ type: "markAllNotificationsSeen", ids });
+      await reload();
     },
 
     cardCtx(v, { compact = false } = {}) {

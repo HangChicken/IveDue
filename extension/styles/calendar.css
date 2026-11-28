@@ -37,6 +37,8 @@
 .td-chip.is-done .td-chip-title { text-decoration: line-through; }
 .td-chip.is-overdue { background: var(--td-danger-soft); }
 .td-chip.is-overdue .td-chip-title { color: var(--td-danger); }
+.td-chip.is-exam { background: var(--td-exam-soft); }
+.td-chip.is-exam .td-chip-title { color: var(--td-exam); font-weight: 600; }
 .td-chip-more { font-size: 11px; color: var(--td-text-3); padding-left: 4px; }
 
 .td-cal-daypanel { margin-top: 4px; }

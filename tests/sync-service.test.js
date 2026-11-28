@@ -19,14 +19,17 @@ import {
   createStorageManager
 } from "../extension/src/services/storage-manager.js";
 import {
+  buildNotificationsFeed,
   buildPlannerCompletionSignals,
   classifyCourses,
+  cleanPlainNotificationHtml,
   computeAutoCompleted,
   createSyncService,
   isNonSubmittableOnly,
   mapAnnouncements,
   mapAssignmentGroupsToDueItems,
   mapPlannerSupplements,
+  normalizeCourseModules,
   reconcileDueLifecycle,
   resolveContentTab,
   runWithConcurrency
@@ -44,6 +47,8 @@ const sampleTabs1001 = loadFixture("tabs-1001.json");
 const sampleGroups1001 = loadFixture("assignment-groups-1001.json");
 const samplePlanner1001 = loadFixture("planner-items-1001.json");
 const sampleAnnouncements1001 = loadFixture("announcements-1001.json");
+const sampleModules1001 = loadFixture("modules-1001.json");
+const sampleActivityStream = loadFixture("activity-stream.json");
 
 function jsonRes(data, { status = 200, headers = {} } = {}) {
   return {
@@ -146,17 +151,37 @@ test("computeBadgeSummary excludes past non-submittable items and disabled/restr
         dueAt: "2026-11-30T04:59:59Z",
         submissionTypes: ["online_upload"],
         autoCompleted: false
+      },
+      // 6. Upcoming routine class session -> MUST NOT inflate badge count!
+      {
+        id: "calendar_event-class",
+        source: "calendar_event",
+        courseId: "1001",
+        title: "9084-Ivey Essentials Finance (Session 10)",
+        dueAt: "2026-11-30T14:40:00Z",
+        submissionTypes: ["none"],
+        autoCompleted: false
+      },
+      // 7. Upcoming Exam calendar_event -> MUST count toward urgent badge!
+      {
+        id: "calendar_event-exam",
+        source: "calendar_event",
+        courseId: "1001",
+        title: "9047-2 Exam",
+        dueAt: "2026-12-01T14:00:00Z",
+        submissionTypes: ["none"],
+        autoCompleted: false
       }
     ]
   };
 
-  // Only item #5 should count; hasOverdue MUST be false because #1 & #2 are past non-submittable!
+  // Items #5 (assignment) and #7 (exam) count; routine class #6 and past items #1/#2 are excluded!
   const calmBadge = computeBadgeSummary(baseState, now);
-  assert.equal(calmBadge.urgentCount, 1);
+  assert.equal(calmBadge.urgentCount, 2);
   assert.equal(calmBadge.hasOverdue, false);
-  assert.equal(calmBadge.text, "1");
+  assert.equal(calmBadge.text, "2");
 
-  // Add a genuinely overdue submittable online_upload assignment -> turns badge red, count = 2
+  // Add a genuinely overdue submittable online_upload assignment -> turns badge red, count = 3
   const withRealOverdue = {
     ...baseState,
     [STORAGE_KEYS.TERM_DUES]: [
@@ -172,9 +197,9 @@ test("computeBadgeSummary excludes past non-submittable items and disabled/restr
     ]
   };
   const warnBadge = computeBadgeSummary(withRealOverdue, now);
-  assert.equal(warnBadge.urgentCount, 2);
+  assert.equal(warnBadge.urgentCount, 3);
   assert.equal(warnBadge.hasOverdue, true);
-  assert.equal(warnBadge.text, "2");
+  assert.equal(warnBadge.text, "3");
 
   // Manually checking off the overdue group assignment clears hasOverdue immediately!
   const afterCheckoff = computeBadgeSummary(
@@ -184,9 +209,31 @@ test("computeBadgeSummary excludes past non-submittable items and disabled/restr
     },
     now
   );
-  assert.equal(afterCheckoff.urgentCount, 1);
+  assert.equal(afterCheckoff.urgentCount, 2);
   assert.equal(afterCheckoff.hasOverdue, false);
-  assert.equal(afterCheckoff.text, "1");
+  assert.equal(afterCheckoff.text, "2");
+
+  // badgeMode === "urgent" (48h: overdue + today + tomorrow) excludes 2-days-out exam
+  const urgentOnly = computeBadgeSummary(
+    {
+      ...baseState,
+      [STORAGE_KEYS.BADGE_MODE]: "urgent"
+    },
+    now
+  );
+  assert.equal(urgentOnly.urgentCount, 1);
+  assert.equal(urgentOnly.text, "1");
+
+  // badgeMode === "off" hides badge text completely
+  const badgeOff = computeBadgeSummary(
+    {
+      ...withRealOverdue,
+      [STORAGE_KEYS.BADGE_MODE]: "off"
+    },
+    now
+  );
+  assert.equal(badgeOff.urgentCount, 0);
+  assert.equal(badgeOff.text, "");
 });
 
 test("classifyCourses handles real 14 Ivey courses + restricted/unopened courses safely", () => {
@@ -447,9 +494,13 @@ test("maps real course 1001 assignment_groups, deduplicates real planner_items, 
   assert.equal(byId.get("assignment-3002").pointsPossible, 35);
   assert.equal(byId.get("assignment-3002").courseContentLabel, "Session Summary");
 
-  // Real Exam calendar_event preserved from planner!
+  // Real Exam & Session calendar_events preserved from planner with endAt & locationName!
   assert.equal(byId.get("calendar_event-6003").title, "BUS 101 Final Exam");
   assert.equal(byId.get("calendar_event-6003").source, "calendar_event");
+  assert.equal(byId.get("calendar_event-6003").endAt, "2026-12-01T18:30:00Z");
+  assert.equal(byId.get("calendar_event-6003").locationName, "TBD");
+  assert.equal(byId.get("calendar_event-6001").locationName, "Room 101");
+  assert.equal(byId.get("calendar_event-6001").endAt, "2026-11-19T19:30:00Z");
 
   // Classic Quiz inherited planner_override.marked_complete = true and preserved lockExplanation
   assert.equal(byId.get("assignment-88001").autoCompleted, true);
@@ -470,7 +521,7 @@ test("maps real course 1001 assignment_groups, deduplicates real planner_items, 
   assert.equal(byId.get("wiki_page-175999").assignmentUrl, "https://learn.ivey.ca/courses/1001/pages/read-case-prep");
   assert.equal(byId.get("planner_note-33001").courseCode, "Personal");
 
-  // Real announcement mapping
+  // Real announcement mapping (preserves messageRawHtml & authorName for inline sanitized preview)
   const anns = mapAnnouncements(sampleAnnouncements1001, {
     coursesById: new Map([["1001", course1001]])
   });
@@ -483,10 +534,12 @@ test("maps real course 1001 assignment_groups, deduplicates real planner_items, 
     postedAt: "2026-11-17T16:23:22Z",
     url: "https://learn.ivey.ca/courses/1001/discussion_topics/5001",
     readState: "unread",
-    isUrgentKeyword: true
+    isUrgentKeyword: true,
+    messageRawHtml: "<p>Hi everyone, please review the updated discussion prompts before Thursday's class session.</p>",
+    authorName: "Course Instructor"
   });
 
-  // Strict AGENTS.md Section 3 Data Contract key verification (all 27 DueItem keys, NO `completed`)
+  // Strict Data Contract key verification (all 29 DueItem keys, NO `completed`)
   const EXPECTED_DUE_KEYS = [
     "assignmentUrl",
     "autoCompleted",
@@ -498,17 +551,20 @@ test("maps real course 1001 assignment_groups, deduplicates real planner_items, 
     "descriptionRawHtml",
     "dueAt",
     "dueChangedAt",
+    "endAt",
     "excused",
     "id",
     "isGroupTask",
     "isNew",
     "late",
+    "locationName",
     "lockAt",
     "lockExplanation",
     "lockedForUser",
     "missing",
     "pointsPossible",
     "previousDueAt",
+    "sessionModule",
     "source",
     "submissionTypes",
     "submittedAt",
@@ -523,10 +579,12 @@ test("maps real course 1001 assignment_groups, deduplicates real planner_items, 
   }
 
   const EXPECTED_ANN_KEYS = [
+    "authorName",
     "courseCode",
     "courseId",
     "id",
     "isUrgentKeyword",
+    "messageRawHtml",
     "postedAt",
     "readState",
     "title",
@@ -677,6 +735,28 @@ test("end-to-end SyncService + mid-sync checkbox race protection + 401 cache pre
       if (url.includes("/api/v1/announcements")) {
         return jsonRes(sampleAnnouncements1001);
       }
+      if (url.includes("/courses/1001/modules")) {
+        return jsonRes(sampleModules1001);
+      }
+      if (url.includes("/courses/1002/modules")) {
+        return jsonRes({ errors: [{ message: "unauthorized" }] }, { status: 403 });
+      }
+      if (url.includes("/api/v1/users/self/activity_stream")) {
+        return jsonRes(sampleActivityStream);
+      }
+      if (url.includes("/api/v1/conversations")) {
+        return jsonRes([
+          {
+            id: "9001",
+            subject: "Team 4 Case Check-In",
+            workflow_state: "unread",
+            last_message: "Hey team, uploaded the final slides!",
+            last_message_at: "2026-11-28T02:00:00Z",
+            context_code: "course_1001",
+            context_name: "1001-Digital Strategy"
+          }
+        ]);
+      }
       throw new Error(`Unexpected URL in test: ${url}`);
     }
   });
@@ -785,4 +865,105 @@ test("end-to-end SyncService + mid-sync checkbox race protection + 401 cache pre
   );
   assert.equal(clearRes.ok, true);
   assert.equal(clearRes.state[STORAGE_KEYS.MANUAL_OVERRIDES]["assignment-3002"], true);
+});
+
+test("normalizes real Session #N modules, matches calendar_event sessions, and builds unified notifications feed", () => {
+  const course1001 = {
+    id: "1001",
+    courseCode: "9084-2 IEF",
+    name: "9084-Ivey Essentials Finance",
+    termName: "Term 2026 Fall",
+    contentTabUrl: "https://learn.ivey.ca/courses/1001/modules",
+    contentTabLabel: "Modules"
+  };
+
+  // 1. Real module normalization strips "End: ..." markers and extracts Session #10 topic & anchor URL
+  const normalizedMods = normalizeCourseModules(sampleModules1001, "1001");
+  assert.equal(normalizedMods.length, 2);
+  const s10 = normalizedMods.find((m) => m.sessionNumber === 10);
+  assert.ok(s10);
+  assert.equal(s10.topic, "Introduction to Capital Markets - Debt and Bonds");
+  assert.equal(s10.moduleUrl, "https://learn.ivey.ca/courses/1001/modules#context_module_20130");
+  assert.deepEqual(
+    s10.items.map((i) => i.title),
+    [
+      "Prep Work",
+      "Lecture: Introduction to Capital Markets - Debt and Bonds",
+      "Post Work",
+      "Progress Check Questions 1: Intro to Debt and Bonds Lecture (Session 10)"
+    ]
+  );
+
+  // 2. Planner calendar_event "Session 10" automatically binds to Session #10 module!
+  const supplements = mapPlannerSupplements(samplePlanner1001, {
+    coursesById: new Map([["1001", course1001]]),
+    modulesByCourseId: { "1001": { modules: normalizedMods } }
+  });
+  const evS10 = supplements.find((d) => d.id === "calendar_event-6002");
+  assert.ok(evS10?.sessionModule);
+  assert.equal(evS10.sessionModule.sessionNumber, 10);
+  assert.equal(evS10.sessionModule.moduleUrl, "https://learn.ivey.ca/courses/1001/modules#context_module_20130");
+
+  // 3. Unified notifications feed deduplicates announcements, cleans plain-text DDL emails, maps Grades & Inbox
+  const anns = mapAnnouncements(sampleAnnouncements1001, {
+    coursesById: new Map([["1001", course1001]])
+  });
+  // Also include a duplicate Announcement 5001 in activityStream to prove deduplication
+  const streamWithDup = [
+    ...sampleActivityStream,
+    {
+      id: "4999999",
+      type: "Announcement",
+      course_id: "1001",
+      announcement_id: "5001",
+      title: "Clarification about the Week 9 Case Assignment",
+      read_state: false,
+      created_at: "2026-11-17T16:23:22Z",
+      html_url: "https://learn.ivey.ca/courses/1001/announcements/5001"
+    }
+  ];
+  const convs = [
+    {
+      id: "9001",
+      subject: "Team 4 Case Check-In",
+      workflow_state: "unread",
+      last_message: "Hey team, uploaded the final slides!",
+      last_message_at: "2026-11-28T02:00:00Z",
+      context_code: "course_1001"
+    }
+  ];
+
+  const feed = buildNotificationsFeed({
+    announcements: anns,
+    activityStream: streamWithDup,
+    conversations: convs,
+    coursesById: new Map([["1001", course1001]]),
+    enabledCourseIds: new Set(["1001"])
+  });
+
+  // 1 inbox + 1 grade + 2 DDL messages + 2 distinct announcements (5001 deduped + 67578) = 6 items
+  assert.equal(feed.length, 6);
+  assert.equal(feed[0].category, "inbox");
+  assert.equal(feed[0].url, "https://learn.ivey.ca/conversations/9001");
+  assert.equal(feed[0].unread, true);
+
+  const gradeNotif = feed.find((n) => n.category === "grade");
+  assert.ok(gradeNotif);
+  assert.equal(gradeNotif.score, 18.5);
+  assert.equal(gradeNotif.pointsPossible, 20);
+  assert.match(gradeNotif.bodyRawHtml, /Strong valuation breakdown/);
+
+  const ddlNotif = feed.find((n) => n.id === "notif-msg-4322706");
+  assert.ok(ddlNotif);
+  assert.equal(ddlNotif.category, "ddl");
+  // Stripped trailing ", 9084-Ivey Essentials Finance" and email footer!
+  assert.doesNotMatch(ddlNotif.title, /9084-Ivey Essentials Finance/);
+  assert.doesNotMatch(ddlNotif.bodyRawHtml, /You received this email|Click here to view/i);
+  assert.match(ddlNotif.bodyRawHtml, /No Due Date/);
+
+  // Verify cleanPlainNotificationHtml escapes HTML entities safely and strips 8+ underscore footers
+  assert.equal(
+    cleanPlainNotificationHtml("Score <20> & good\n____________\nYou received this email because..."),
+    "<p>Score &lt;20&gt; &amp; good</p>"
+  );
 });

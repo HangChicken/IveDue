@@ -69,7 +69,15 @@ export function createCalendarView(ctx) {
               entries.slice(0, MAX_CHIPS).map((e) =>
                 h(
                   "span",
-                  { class: ["td-chip", (e.completed || e.isPast) && "is-done", !e.completed && !e.isPast && e.cls.bucket === "overdue" && "is-overdue"], dataset: { slot: courseColorSlot(e.item.courseId) } },
+                  {
+                    class: [
+                      "td-chip",
+                      (e.completed || e.isPast) && "is-done",
+                      !e.completed && !e.isPast && e.cls.bucket === "overdue" && "is-overdue",
+                      !e.completed && !e.isPast && e.eventKind === "exam" && "is-exam"
+                    ],
+                    dataset: { slot: courseColorSlot(e.item.courseId) }
+                  },
                   h("span", { class: "td-chip-dot" }),
                   h("span", { class: "td-chip-time", text: formatTime(e.item.dueAt, cardCtx.timeZone) }),
                   h("span", { class: "td-chip-title", text: e.item.title })

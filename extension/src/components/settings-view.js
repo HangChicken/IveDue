@@ -36,6 +36,7 @@ export function createSettingsView(ctx) {
   const enabled = getEnabledCourseIdSet(courses, prefIds) || new Set();
   const tzPref = state[STORAGE_KEYS.DISPLAY_TIME_ZONE] || "America/Toronto";
   const themePref = state[STORAGE_KEYS.THEME] || "auto";
+  const badgePref = state[STORAGE_KEYS.BADGE_MODE] || "soon";
   const systemTz = resolveDisplayTimeZone("system");
 
   const toggleCourse = (id, on) => {
@@ -106,6 +107,16 @@ export function createSettingsView(ctx) {
     ], tzPref === "system" ? "system" : "America/Toronto", (v) => ctx.onPrefs({ displayTimeZone: v }))
   );
 
+  const badgeCard = card(
+    "Toolbar badge",
+    "Choose what count shows on the Chrome toolbar icon. Routine class sessions are never counted.",
+    segmented("Toolbar badge", [
+      { value: "soon", label: "Due soon (7d)" },
+      { value: "urgent", label: "Urgent only (48h)" },
+      { value: "off", label: "Off" }
+    ], ["soon", "urgent", "off"].includes(badgePref) ? badgePref : "soon", (v) => ctx.onPrefs({ badgeMode: v }))
+  );
+
   const themeCard = card(
     "Appearance",
     null,
@@ -161,5 +172,5 @@ export function createSettingsView(ctx) {
     h("p", { class: "td-set-desc", text: "Read-only: it never submits, edits or marks anything in Canvas. Check-offs live only in this browser. Incognito windows aren’t supported (they use a separate sign-in)." })
   );
 
-  return h("div", { class: "td-settings" }, courseCard, tzCard, themeCard, dataCard, aboutCard);
+  return h("div", { class: "td-settings" }, courseCard, badgeCard, tzCard, themeCard, dataCard, aboutCard);
 }

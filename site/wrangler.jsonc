@@ -1,0 +1,11 @@
+// Cloudflare Worker config for https://ivedue.hangchicken.com
+// Deploy with (after Steve confirms): cd site && npx --yes wrangler@4 deploy
+{
+  "name": "ivedue",
+  "main": "ivedue-worker.js",
+  "compatibility_date": "2026-11-01",
+  "routes": [
+    { "pattern": "ivedue.hangchicken.com", "custom_domain": true }
+  ],
+  "observability": { "enabled": true }
+}

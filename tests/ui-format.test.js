@@ -8,12 +8,16 @@ import assert from "node:assert/strict";
 import {
   buildDueModel,
   buildMonthGrid,
+  eventBadgeInfo,
+  filterEntries,
   formatDueDateTime,
+  formatEventTimeRange,
   formatRelative,
   getDdlChangeInfo,
   getEnabledCourseIdSet,
   getLockInfo,
   groupEntriesByDateKey,
+  pickBestEventLink,
   selectAnnouncements,
   shiftMonth,
   submissionTypeLabels,
@@ -210,5 +214,90 @@ describe("Handoff #006/#007 fixes", () => {
     const courses = [{ id: "1", defaultEnabled: true }, { id: "2", defaultEnabled: true, accessRestricted: true }];
     assert.deepEqual([...getEnabledCourseIdSet(courses, null)], ["1"]);
     assert.deepEqual([...getEnabledCourseIdSet(courses, ["1", "2"])], ["1"]);
+  });
+});
+
+describe("event classification, smart jump links & time ranges", () => {
+  const now = new Date("2026-11-29T17:00:00Z");
+
+  test("eventBadgeInfo distinguishes Exam, Class, Office Hours, Review, Presentation, Event", () => {
+    assert.deepEqual(eventBadgeInfo({ source: "calendar_event", title: "9047-2 Exam" }), { label: "Exam", tone: "exam" });
+    assert.deepEqual(eventBadgeInfo({ source: "calendar_event", title: "9084-Ivey Essentials Finance (Session 10)" }), { label: "Class", tone: "subtle" });
+    assert.deepEqual(eventBadgeInfo({ source: "calendar_event", title: "TA Office Hours" }), { label: "Office Hours", tone: "neutral" });
+    assert.deepEqual(eventBadgeInfo({ source: "calendar_event", title: "Final Exam Review" }), { label: "Review", tone: "neutral" });
+    assert.deepEqual(eventBadgeInfo({ source: "calendar_event", title: "Team Pitch Presentation" }), { label: "Presentation", tone: "accent" });
+    assert.deepEqual(eventBadgeInfo({ source: "calendar_event", title: "Guest Speaker" }), { label: "Event", tone: "neutral" });
+    assert.equal(eventBadgeInfo({ source: "assignment", title: "Case Memo" }), null);
+  });
+
+  test("buildDueModel excludes routine Class sessions from urgent count while keeping Exams & Assignments", () => {
+    const model = buildDueModel({
+      dues: [
+        due("assignment-1", "2026-11-30T04:59:59Z", { title: "DIGITAL LEADERSHIP HANDBOOK" }),
+        due("calendar_event-exam", "2026-12-01T14:00:00Z", { source: "calendar_event", title: "9047-2 Exam", submissionTypes: ["none"] }),
+        due("calendar_event-s10", "2026-11-30T14:40:00Z", { source: "calendar_event", title: "9084-Ivey Essentials Finance (Session 10)", submissionTypes: ["none"] }),
+        due("calendar_event-s11", "2026-12-01T16:30:00Z", { source: "calendar_event", title: "9086-Ivey Essentials Operations (Session 10)", submissionTypes: ["none"] })
+      ],
+      now,
+      timeZone: TZ
+    });
+    assert.equal(model.counts.urgent, 2);
+    assert.equal(model.counts.upcomingExams, 1);
+    assert.equal(model.counts.upcomingClasses, 2);
+    assert.equal(filterEntries(model.entries, "tasks").length, 2);
+    assert.equal(filterEntries(model.entries, "classes").length, 2);
+  });
+
+  test("pickBestEventLink jumps straight to Session Page or Modules and falls back to Calendar when empty", () => {
+    const sessionEv = {
+      source: "calendar_event",
+      title: "9084-Ivey Essentials Finance (Session 10)",
+      assignmentUrl: "https://learn.ivey.ca/calendar?event_id=6001&include_contexts=course_1001"
+    };
+
+    // Pattern 1: direct Session Details page link in description
+    const directPage = pickBestEventLink(sessionEv, [
+      { href: "https://learn.ivey.ca/courses/1001/pages/7001", text: "Session 10 Details", kind: "page", host: "learn.ivey.ca" }
+    ]);
+    assert.equal(directPage.url, "https://learn.ivey.ca/courses/1001/pages/7001");
+    assert.equal(directPage.shortLabel, "Session");
+    assert.equal(directPage.isDirectContent, true);
+
+    // Pattern 2: "Navigate to Modules... Home Page" prefers Modules over Course Home
+    const modulesFirst = pickBestEventLink(sessionEv, [
+      { href: "https://learn.ivey.ca/courses/1001", text: "Home Page", kind: "canvas", host: "learn.ivey.ca" },
+      { href: "https://learn.ivey.ca/courses/1001/modules", text: "Modules", kind: "module", host: "learn.ivey.ca" }
+    ]);
+    assert.equal(modulesFirst.url, "https://learn.ivey.ca/courses/1001/modules");
+    assert.equal(modulesFirst.shortLabel, "Modules");
+    assert.equal(modulesFirst.isDirectContent, true);
+
+    // Pattern 3: Exam with no content links (or only external/bare-home links) stays on Calendar
+    const examEv = {
+      source: "calendar_event",
+      title: "9047-2 Exam",
+      assignmentUrl: "https://learn.ivey.ca/calendar?event_id=6003&include_contexts=course_1001"
+    };
+    const fallback = pickBestEventLink(examEv, [
+      { href: "https://evil.example/courses/1001/pages/9", text: "Phish", kind: "external", host: "evil.example" },
+      { href: "https://learn.ivey.ca/courses/1001", text: "Home Page", kind: "canvas", host: "learn.ivey.ca" }
+    ]);
+    assert.equal(fallback.url, examEv.assignmentUrl);
+    assert.equal(fallback.shortLabel, "Calendar");
+    assert.equal(fallback.isCalendarFallback, true);
+  });
+
+  test("formatEventTimeRange formats same-day ranges in display timezone and degrades gracefully", () => {
+    const full = formatEventTimeRange("2026-11-30T14:40:00Z", "2026-11-30T16:00:00Z", TZ);
+    assert.equal(full.hasRange, true);
+    assert.equal(full.text, "Mon, Nov 30 · 9:40 AM – 11:00 AM");
+
+    const compact = formatEventTimeRange("2026-11-30T14:40:00Z", "2026-11-30T16:00:00Z", TZ, { compact: true });
+    assert.equal(compact.hasRange, true);
+    assert.equal(compact.text, "9:40 AM – 11:00 AM");
+
+    const noEnd = formatEventTimeRange("2026-11-30T14:40:00Z", null, TZ);
+    assert.equal(noEnd.hasRange, false);
+    assert.equal(noEnd.text, "Mon, Nov 30 · 9:40 AM");
   });
 });

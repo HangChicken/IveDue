@@ -35,6 +35,12 @@ globalThis.chrome = {
 const { h, extLink } = await import("../extension/src/utils/dom.js");
 const { firstRunState, bannerDuplicatesFirstRun } = await import("../extension/src/components/empty-states.js");
 const { createController } = await import("../extension/src/utils/controller.js");
+const { buildDueModel, selectNotifications } = await import("../extension/src/utils/format.js");
+const { createDueCard } = await import("../extension/src/components/timeline-card.js");
+const { createAnnouncementList } = await import("../extension/src/components/announcements.js");
+const { createNotificationsView } = await import("../extension/src/components/notifications-view.js");
+const { createPopupDueList } = await import("../extension/src/components/popup-due-list.js");
+const { createCalendarView } = await import("../extension/src/components/calendar-view.js");
 
 function v(state, extra = {}) {
   return {
@@ -149,5 +155,298 @@ describe("controller", () => {
     onSend = async () => ({ ok: false, status: "session_expired", error: "401" });
     await ctl.refresh();
     assert.equal(last.bgUnavailable, false, "a real SW answer (even a failure) clears the flag");
+  });
+});
+
+describe("smart calendar_event cards & inline announcements", () => {
+  const now = new Date("2026-11-29T17:00:00Z");
+  const baseCtx = (expandedIds = new Set(), compact = false) => ({
+    timeZone: "America/Toronto",
+    timeZoneLabel: "EST",
+    now,
+    compact,
+    expandedIds,
+    onToggle: () => {},
+    onExpand: () => {},
+    onAckDdl: () => {},
+    onResetOverride: () => {}
+  });
+
+  test("calendar_event with Modules/Session link jumps straight to content instead of Canvas Calendar", () => {
+    const model = buildDueModel({
+      dues: [
+        {
+          id: "calendar_event-6001",
+          source: "calendar_event",
+          courseId: "1001",
+          courseCode: "9084-2 IEF",
+          courseName: "9084-Ivey Essentials Finance",
+          title: "9084-Ivey Essentials Finance (Session 10)",
+          dueAt: "2026-11-30T14:40:00Z",
+          endAt: "2026-11-30T16:00:00Z",
+          locationName: "1340",
+          submissionTypes: ["none"],
+          descriptionRawHtml: '<p>Navigate to <a href="/courses/1001/modules">Modules</a> and go to Session 10.<br><a href="/courses/1001">Home Page</a></p>',
+          assignmentUrl: "https://learn.ivey.ca/calendar?event_id=6001&include_contexts=course_1001",
+          courseContentUrl: "https://learn.ivey.ca/courses/1001/modules",
+          courseContentLabel: "Modules",
+          autoCompleted: false
+        },
+        {
+          id: "calendar_event-6003",
+          source: "calendar_event",
+          courseId: "1001",
+          courseCode: "9047-2 DT",
+          courseName: "9047-Digital Transformation",
+          title: "9047-2 Exam",
+          dueAt: "2026-12-01T14:00:00Z",
+          endAt: "2026-12-01T18:30:00Z",
+          locationName: "Room 101",
+          submissionTypes: ["none"],
+          descriptionRawHtml: "Exam",
+          assignmentUrl: "https://learn.ivey.ca/calendar?event_id=6003&include_contexts=course_1001",
+          courseContentUrl: "https://learn.ivey.ca/courses/1001/external_tools/501",
+          courseContentLabel: "Session Summary",
+          autoCompleted: false
+        }
+      ],
+      now,
+      timeZone: "America/Toronto"
+    });
+
+    const sessionEntry = model.entries.find((e) => e.item.id === "calendar_event-6001");
+    const sessionCard = createDueCard(sessionEntry, baseCtx(new Set(["calendar_event-6001"])));
+    const sessionJump = sessionCard.querySelector(".td-jump");
+    assert.equal(sessionJump.getAttribute("href"), "https://learn.ivey.ca/courses/1001/modules");
+    assert.match(sessionCard.querySelector(".td-badge--subtle").textContent, /^Class$/);
+    assert.match(sessionCard.querySelector(".td-loc").textContent, /1340/);
+    assert.match(sessionCard.querySelector(".td-due").textContent, /9:40 AM – 11:00 AM/);
+    // Expanded drawer keeps a fallback link to Calendar without duplicating Modules
+    const footerHrefs = Array.from(sessionCard.querySelectorAll(".td-drawer-footer a")).map((a) => a.getAttribute("href"));
+    assert.deepEqual(footerHrefs, [
+      "https://learn.ivey.ca/courses/1001/modules",
+      "https://learn.ivey.ca/calendar?event_id=6001&include_contexts=course_1001"
+    ]);
+
+    const examEntry = model.entries.find((e) => e.item.id === "calendar_event-6003");
+    const examCard = createDueCard(examEntry, baseCtx());
+    assert.equal(examCard.classList.contains("is-exam"), true);
+    assert.match(examCard.querySelector(".td-badge--exam").textContent, /^Exam$/);
+    assert.equal(examCard.querySelector(".td-jump").getAttribute("href"), "https://learn.ivey.ca/calendar?event_id=6003&include_contexts=course_1001");
+  });
+
+  test("announcements with messageRawHtml expand inline with XSS sanitization", () => {
+    const anns = [
+      {
+        id: "ann-5001",
+        courseId: "1001",
+        courseCode: "BUS 101-A",
+        title: "Clarification about the Week 9 Case Assignment",
+        postedAt: "2026-11-17T16:23:22Z",
+        url: "https://learn.ivey.ca/courses/1001/discussion_topics/5001",
+        readState: "unread",
+        isUrgentKeyword: true,
+        authorName: "Course Instructor",
+        messageRawHtml: '<p>Updated prompt!</p><script>alert(1)</script><a href="courses/1001/files/9">Rubric</a>'
+      }
+    ];
+    let toggledId = null;
+    const ul = createAnnouncementList(anns, {
+      timeZone: "America/Toronto",
+      expandedIds: new Set(["ann-5001"]),
+      onToggle: (id) => { toggledId = id; }
+    });
+    const body = ul.querySelector(".td-ann-body");
+    assert.ok(body, "expanded announcement renders inline body");
+    assert.equal(body.querySelector("script"), null, "script tag stripped by DOMPurify");
+    assert.match(body.textContent, /Updated prompt!/);
+    assert.match(body.textContent, /Posted by Course Instructor/);
+    assert.equal(body.querySelector(".td-prose a").getAttribute("href"), "https://learn.ivey.ca/courses/1001/files/9");
+    ul.querySelector(".td-ann-trigger").click();
+    assert.equal(toggledId, "ann-5001");
+  });
+
+  test("popup due list renders adaptive filter bar and calendar highlights Exam chips", () => {
+    const model = buildDueModel({
+      dues: [
+        {
+          id: "assignment-1",
+          source: "assignment",
+          courseId: "1001",
+          courseCode: "9047-2 DT",
+          title: "DIGITAL LEADERSHIP HANDBOOK",
+          dueAt: "2026-11-30T04:59:59Z",
+          pointsPossible: 35,
+          submissionTypes: ["online_upload"],
+          assignmentUrl: "https://learn.ivey.ca/courses/1001/assignments/1",
+          courseContentUrl: "https://learn.ivey.ca/courses/1001/modules",
+          courseContentLabel: "Modules",
+          autoCompleted: false
+        },
+        {
+          id: "calendar_event-exam",
+          source: "calendar_event",
+          courseId: "1001",
+          courseCode: "9047-2 DT",
+          title: "9047-2 Exam",
+          dueAt: "2026-12-01T14:00:00Z",
+          submissionTypes: ["none"],
+          assignmentUrl: "https://learn.ivey.ca/calendar?event_id=9",
+          courseContentUrl: "https://learn.ivey.ca/courses/1001/modules",
+          courseContentLabel: "Modules",
+          autoCompleted: false
+        },
+        {
+          id: "calendar_event-s10",
+          source: "calendar_event",
+          courseId: "1001",
+          courseCode: "9084-2 IEF",
+          title: "9084-Ivey Essentials Finance (Session 10)",
+          dueAt: "2026-11-30T14:40:00Z",
+          submissionTypes: ["none"],
+          assignmentUrl: "https://learn.ivey.ca/calendar?event_id=10",
+          courseContentUrl: "https://learn.ivey.ca/courses/1001/modules",
+          courseContentLabel: "Modules",
+          autoCompleted: false
+        }
+      ],
+      now,
+      timeZone: "America/Toronto"
+    });
+
+    let pickedFilter = null;
+    const popAll = createPopupDueList(model, baseCtx(new Set(), true), {
+      onOpenFull: () => {},
+      filter: "all",
+      onFilter: (f) => { pickedFilter = f; }
+    });
+    assert.equal(popAll.querySelectorAll(".td-filter-pill").length, 3);
+    assert.equal(popAll.querySelectorAll(".td-card").length, 3);
+    // Compact popup cards now display points for assignments
+    assert.match(popAll.querySelector(".td-pts").textContent, /35 pts/);
+    popAll.querySelector('[data-focus-key="filter:tasks"]').click();
+    assert.equal(pickedFilter, "tasks");
+
+    const popTasks = createPopupDueList(model, baseCtx(new Set(), true), {
+      onOpenFull: () => {},
+      filter: "tasks",
+      onFilter: () => {}
+    });
+    assert.equal(popTasks.querySelectorAll(".td-card").length, 2);
+
+    const calEl = createCalendarView({
+      model,
+      cal: { year: 2026, month: 12, selectedKey: "2026-12-01" },
+      todayKey: "2026-11-29",
+      cardCtx: baseCtx(),
+      onNavigate: () => {},
+      onSelectDay: () => {}
+    });
+    assert.ok(calEl.querySelector(".td-chip.is-exam"), "Exam chip highlighted in month calendar");
+  });
+
+  test("sessionModule upgrades jump link to #context_module_<id> and renders inline Session Coursework", () => {
+    const model = buildDueModel({
+      dues: [
+        {
+          id: "calendar_event-6888",
+          source: "calendar_event",
+          courseId: "6888",
+          courseCode: "9084-2 IEF",
+          courseName: "9084-Ivey Essentials Finance",
+          title: "9084-Ivey Essentials Finance (Session 10)",
+          dueAt: "2026-11-30T14:40:00Z",
+          endAt: "2026-11-30T16:00:00Z",
+          locationName: "1340",
+          submissionTypes: ["none"],
+          descriptionRawHtml: '<p>Navigate to <a href="/courses/6888/modules">Modules</a> and go to Session 10.<br><a href="/courses/6888">Home Page</a></p>',
+          assignmentUrl: "https://learn.ivey.ca/calendar?event_id=6888&include_contexts=course_6888",
+          courseContentUrl: "https://learn.ivey.ca/courses/6888/modules",
+          courseContentLabel: "Modules",
+          sessionModule: {
+            id: "20130",
+            name: "Session #10: Introduction to Capital Markets - Debt and Bonds",
+            sessionNumber: 10,
+            topic: "Introduction to Capital Markets - Debt and Bonds",
+            moduleUrl: "https://learn.ivey.ca/courses/6888/modules#context_module_20130",
+            items: [
+              { id: "1", title: "Prep Work", type: "SubHeader", url: null },
+              { id: "2", title: "Lecture: Debt and Bonds", type: "Page", url: "https://learn.ivey.ca/courses/6888/modules/items/125358" }
+            ]
+          },
+          autoCompleted: false
+        }
+      ],
+      now,
+      timeZone: "America/Toronto"
+    });
+
+    const card = createDueCard(model.entries[0], baseCtx(new Set(["calendar_event-6888"])));
+    assert.equal(card.querySelector(".td-jump").getAttribute("href"), "https://learn.ivey.ca/courses/6888/modules#context_module_20130");
+    assert.equal(card.querySelector(".td-jump-text").textContent, "Session #10");
+    assert.equal(card.querySelector(".td-subtitle").textContent, "Introduction to Capital Markets - Debt and Bonds");
+    assert.match(card.querySelector(".td-mod-box").textContent, /Session #10 Coursework/);
+    assert.equal(
+      card.querySelector(".td-mod-box a").getAttribute("href"),
+      "https://learn.ivey.ca/courses/6888/modules/items/125358"
+    );
+  });
+
+  test("createNotificationsView renders Grades, DDL, Announcements & Inbox with XSS sanitization and mark-all-read", () => {
+    const rawNotifs = [
+      {
+        id: "notif-sub-1",
+        category: "grade",
+        courseId: "1001",
+        courseCode: "9084-2 IEF",
+        title: "Case Analysis 1",
+        createdAt: "2026-11-28T01:15:00Z",
+        url: "https://learn.ivey.ca/courses/1001/assignments/3005/submissions/1",
+        unread: true,
+        isUrgent: false,
+        authorName: "Course Instructor",
+        score: 18.5,
+        pointsPossible: 20,
+        grade: "18.5",
+        bodyRawHtml: "<p>Great sensitivity analysis!</p><img src=x onerror=alert(1)>"
+      },
+      {
+        id: "notif-conv-9",
+        category: "inbox",
+        courseId: "1001",
+        courseCode: "9084-2 IEF",
+        title: "Team 4 Slides",
+        createdAt: "2026-11-28T02:00:00Z",
+        url: "https://learn.ivey.ca/conversations/9",
+        unread: true,
+        isUrgent: false,
+        authorName: null,
+        score: null,
+        pointsPossible: null,
+        grade: null,
+        bodyRawHtml: "<p>Uploaded final deck.</p>"
+      }
+    ];
+
+    const notifModel = selectNotifications(rawNotifs, [], new Set(["1001"]), {});
+    assert.equal(notifModel.counts.unread, 2);
+    assert.equal(notifModel.counts.grade, 1);
+    assert.equal(notifModel.counts.inbox, 1);
+
+    let markedIds = null;
+    const viewEl = createNotificationsView(notifModel, {
+      timeZone: "America/Toronto",
+      expandedIds: new Set(["notif-sub-1"]),
+      onCategory: () => {},
+      onToggle: () => {},
+      onMarkAllRead: (ids) => { markedIds = ids; }
+    });
+
+    assert.match(viewEl.querySelector(".td-badge--score").textContent, /^18\.5 \/ 20$/);
+    assert.equal(viewEl.querySelector(".td-ann-body img[onerror]"), null);
+    assert.match(viewEl.querySelector(".td-ann-body").textContent, /Great sensitivity analysis!/);
+
+    viewEl.querySelector('[data-focus-key="notif:markall"]').click();
+    assert.deepEqual(markedIds.sort(), ["notif-conv-9", "notif-sub-1"]);
   });
 });

@@ -20,11 +20,15 @@ export const STORAGE_KEYS = Object.freeze({
   CATALOG_COURSES: "catalog.courses",
   CATALOG_LAST_SYNC: "catalog.lastSync",
   CATALOG_TABS_CACHE: "catalog.tabsCacheByCourseId",
+  CATALOG_MODULES_CACHE: "catalog.modulesCacheByCourseId",
   ENABLED_COURSE_IDS: "prefs.enabledCourseIds",
   DISPLAY_TIME_ZONE: "prefs.displayTimeZone",
   THEME: "prefs.theme",
+  BADGE_MODE: "prefs.badgeMode",
   TERM_DUES: "term.dues",
   TERM_ANNOUNCEMENTS: "term.announcements",
+  TERM_NOTIFICATIONS: "term.notifications",
+  SEEN_NOTIFICATION_IDS: "term.seenNotificationIds",
   MANUAL_OVERRIDES: "term.manualOverrides",
   KNOWN_IDS: "term.knownIds",
   DUE_SNAPSHOT_BY_ID: "term.dueSnapshotById",
@@ -53,11 +57,15 @@ export function createDefaultState() {
     [STORAGE_KEYS.CATALOG_COURSES]: [],
     [STORAGE_KEYS.CATALOG_LAST_SYNC]: null,
     [STORAGE_KEYS.CATALOG_TABS_CACHE]: {},
+    [STORAGE_KEYS.CATALOG_MODULES_CACHE]: {},
     [STORAGE_KEYS.ENABLED_COURSE_IDS]: null,
     [STORAGE_KEYS.DISPLAY_TIME_ZONE]: DEFAULT_TIME_ZONE,
     [STORAGE_KEYS.THEME]: "auto",
+    [STORAGE_KEYS.BADGE_MODE]: "soon",
     [STORAGE_KEYS.TERM_DUES]: [],
     [STORAGE_KEYS.TERM_ANNOUNCEMENTS]: [],
+    [STORAGE_KEYS.TERM_NOTIFICATIONS]: [],
+    [STORAGE_KEYS.SEEN_NOTIFICATION_IDS]: {},
     [STORAGE_KEYS.MANUAL_OVERRIDES]: {},
     [STORAGE_KEYS.KNOWN_IDS]: {},
     [STORAGE_KEYS.DUE_SNAPSHOT_BY_ID]: {},
@@ -180,12 +188,23 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
         raw[STORAGE_KEYS.CATALOG_TABS_CACHE] && typeof raw[STORAGE_KEYS.CATALOG_TABS_CACHE] === "object"
           ? raw[STORAGE_KEYS.CATALOG_TABS_CACHE]
           : {},
+      [STORAGE_KEYS.CATALOG_MODULES_CACHE]:
+        raw[STORAGE_KEYS.CATALOG_MODULES_CACHE] && typeof raw[STORAGE_KEYS.CATALOG_MODULES_CACHE] === "object"
+          ? raw[STORAGE_KEYS.CATALOG_MODULES_CACHE]
+          : {},
       [STORAGE_KEYS.TERM_DUES]: Array.isArray(raw[STORAGE_KEYS.TERM_DUES])
         ? raw[STORAGE_KEYS.TERM_DUES]
         : [],
       [STORAGE_KEYS.TERM_ANNOUNCEMENTS]: Array.isArray(raw[STORAGE_KEYS.TERM_ANNOUNCEMENTS])
         ? raw[STORAGE_KEYS.TERM_ANNOUNCEMENTS]
         : [],
+      [STORAGE_KEYS.TERM_NOTIFICATIONS]: Array.isArray(raw[STORAGE_KEYS.TERM_NOTIFICATIONS])
+        ? raw[STORAGE_KEYS.TERM_NOTIFICATIONS]
+        : [],
+      [STORAGE_KEYS.SEEN_NOTIFICATION_IDS]:
+        raw[STORAGE_KEYS.SEEN_NOTIFICATION_IDS] && typeof raw[STORAGE_KEYS.SEEN_NOTIFICATION_IDS] === "object"
+          ? raw[STORAGE_KEYS.SEEN_NOTIFICATION_IDS]
+          : {},
       [STORAGE_KEYS.MANUAL_OVERRIDES]:
         raw[STORAGE_KEYS.MANUAL_OVERRIDES] && typeof raw[STORAGE_KEYS.MANUAL_OVERRIDES] === "object"
           ? raw[STORAGE_KEYS.MANUAL_OVERRIDES]
@@ -236,9 +255,12 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
           [STORAGE_KEYS.CATALOG_COURSES]: [],
           [STORAGE_KEYS.CATALOG_LAST_SYNC]: null,
           [STORAGE_KEYS.CATALOG_TABS_CACHE]: {},
+          [STORAGE_KEYS.CATALOG_MODULES_CACHE]: {},
           [STORAGE_KEYS.ENABLED_COURSE_IDS]: null,
           [STORAGE_KEYS.TERM_DUES]: [],
           [STORAGE_KEYS.TERM_ANNOUNCEMENTS]: [],
+          [STORAGE_KEYS.TERM_NOTIFICATIONS]: [],
+          [STORAGE_KEYS.SEEN_NOTIFICATION_IDS]: {},
           [STORAGE_KEYS.MANUAL_OVERRIDES]: {},
           [STORAGE_KEYS.KNOWN_IDS]: {},
           [STORAGE_KEYS.DUE_SNAPSHOT_BY_ID]: {},
@@ -394,9 +416,44 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
   }
 
   /**
-   * Atomically update user preferences (`enabledCourseIds`, `displayTimeZone`, `theme`).
+   * Mark one notification item as locally read in IveDue (does not mutate Canvas).
    */
-  function updatePrefs({ enabledCourseIds, displayTimeZone, theme } = {}) {
+  function markNotificationSeen(id) {
+    return enqueueWrite(async () => {
+      const itemId = String(id);
+      const stored = await readRaw([STORAGE_KEYS.SEEN_NOTIFICATION_IDS]);
+      const seen = { ...(stored[STORAGE_KEYS.SEEN_NOTIFICATION_IDS] || {}) };
+      seen[itemId] = true;
+      await storageArea.set({
+        [STORAGE_KEYS.SCHEMA_VERSION]: SCHEMA_VERSION,
+        [STORAGE_KEYS.SEEN_NOTIFICATION_IDS]: seen
+      });
+      return { id: itemId, seenNotificationIds: seen };
+    });
+  }
+
+  /**
+   * Mark multiple notification IDs as locally read at once.
+   */
+  function markAllNotificationsSeen(ids = []) {
+    return enqueueWrite(async () => {
+      const stored = await readRaw([STORAGE_KEYS.SEEN_NOTIFICATION_IDS]);
+      const seen = { ...(stored[STORAGE_KEYS.SEEN_NOTIFICATION_IDS] || {}) };
+      for (const rawId of Array.isArray(ids) ? ids : []) {
+        if (rawId != null && rawId !== "") seen[String(rawId)] = true;
+      }
+      await storageArea.set({
+        [STORAGE_KEYS.SCHEMA_VERSION]: SCHEMA_VERSION,
+        [STORAGE_KEYS.SEEN_NOTIFICATION_IDS]: seen
+      });
+      return { seenNotificationIds: seen };
+    });
+  }
+
+  /**
+   * Atomically update user preferences (`enabledCourseIds`, `displayTimeZone`, `theme`, `badgeMode`).
+   */
+  function updatePrefs({ enabledCourseIds, displayTimeZone, theme, badgeMode } = {}) {
     return enqueueWrite(async () => {
       const patch = { [STORAGE_KEYS.SCHEMA_VERSION]: SCHEMA_VERSION };
       if (enabledCourseIds !== undefined) {
@@ -411,6 +468,9 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
       }
       if (theme !== undefined && ["light", "dark", "auto"].includes(theme)) {
         patch[STORAGE_KEYS.THEME] = theme;
+      }
+      if (badgeMode !== undefined && ["soon", "urgent", "off"].includes(badgeMode)) {
+        patch[STORAGE_KEYS.BADGE_MODE] = badgeMode;
       }
       await storageArea.set(patch);
       return getFullState();
@@ -460,11 +520,17 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
       if (result.tabsCacheByCourseId !== undefined) {
         patch[STORAGE_KEYS.CATALOG_TABS_CACHE] = result.tabsCacheByCourseId;
       }
+      if (result.modulesCacheByCourseId !== undefined) {
+        patch[STORAGE_KEYS.CATALOG_MODULES_CACHE] = result.modulesCacheByCourseId;
+      }
       if (result.dues !== undefined) {
         patch[STORAGE_KEYS.TERM_DUES] = stripCompletedFromDues(result.dues);
       }
       if (result.announcements !== undefined) {
         patch[STORAGE_KEYS.TERM_ANNOUNCEMENTS] = result.announcements;
+      }
+      if (result.notifications !== undefined) {
+        patch[STORAGE_KEYS.TERM_NOTIFICATIONS] = result.notifications;
       }
       if (result.knownIds !== undefined) {
         patch[STORAGE_KEYS.KNOWN_IDS] = result.knownIds;
@@ -497,8 +563,10 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
         [STORAGE_KEYS.CATALOG_COURSES]: [],
         [STORAGE_KEYS.CATALOG_LAST_SYNC]: null,
         [STORAGE_KEYS.CATALOG_TABS_CACHE]: {},
+        [STORAGE_KEYS.CATALOG_MODULES_CACHE]: {},
         [STORAGE_KEYS.TERM_DUES]: [],
         [STORAGE_KEYS.TERM_ANNOUNCEMENTS]: [],
+        [STORAGE_KEYS.TERM_NOTIFICATIONS]: [],
         [STORAGE_KEYS.KNOWN_IDS]: {},
         [STORAGE_KEYS.DUE_SNAPSHOT_BY_ID]: {},
         [STORAGE_KEYS.DDL_CHANGE_ACKS]: {},
@@ -507,11 +575,13 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
       };
       if (includeOverrides) {
         patch[STORAGE_KEYS.MANUAL_OVERRIDES] = {};
+        patch[STORAGE_KEYS.SEEN_NOTIFICATION_IDS] = {};
       }
       if (includePrefs) {
         patch[STORAGE_KEYS.ENABLED_COURSE_IDS] = null;
         patch[STORAGE_KEYS.DISPLAY_TIME_ZONE] = DEFAULT_TIME_ZONE;
         patch[STORAGE_KEYS.THEME] = "auto";
+        patch[STORAGE_KEYS.BADGE_MODE] = "soon";
       }
       await storageArea.set(patch);
       return getFullState();
@@ -526,6 +596,8 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
     clearManualOverride,
     ackDdlChange,
     markItemSeen,
+    markNotificationSeen,
+    markAllNotificationsSeen,
     updatePrefs,
     setSyncStatus,
     commitSyncTransaction,

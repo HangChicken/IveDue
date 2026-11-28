@@ -1,47 +1,42 @@
 # IveDue
 
-**Every `learn.ivey.ca` Canvas deadline, one click away.**
+**All your `learn.ivey.ca` deadlines, exams, and classes — one click away.**
 
-[**Live Demo & Overview → ivedue.hangchicken.com**](https://ivedue.hangchicken.com) · [**Privacy Policy**](https://ivedue.hangchicken.com/privacy)
+[**Overview & Demo → ivedue.hangchicken.com**](https://ivedue.hangchicken.com) · [**Privacy Policy**](https://ivedue.hangchicken.com/privacy)
 
-> **Disclaimer:** IveDue is an independent student project and is **not** affiliated with, endorsed by, or sponsored by Ivey Business School, Western University, or Instructure (Canvas).
-
----
-
-## Why IveDue?
-
-Canvas at Ivey spreads course materials across custom **Session Summary** LTI tools, **Modules**, **Syllabi**, and **Announcements**—while group assignments submitted by one teammate leave a permanent red **Missing** badge on everyone else's dashboard.
-
-- **0 ms Instant Timeline & Calendar** — Renders immediately from `chrome.storage.local` while syncing silently in a Manifest V3 Service Worker.
-- **Adaptive Dual Deep-Links** — Automatically probes `/courses/:id/tabs` per course to pair every task card with both `Open Assignment ↗` and the course's real content hub (`Open Session Summary ↗` / `Open Modules ↗` / `Open Syllabus ↗`).
-- **1-Click Group "Fake Missing" Check-Off** — Local atomic `manualOverrides` state machine lets you clear team hand-ins permanently without ever bouncing back on re-sync.
-- **Locked to `America/Toronto` Time** — Travelling across time zones? `11:59 PM` Toronto deadlines (`T04:59:59Z`) stay on the right calendar day via `Intl.DateTimeFormat`, including across DST transitions.
-- **Smart Course & Past-Event Denoising** — Auto-mutes Career, Community, Conference, and unopened next-term shells; moves past non-submittable class events into a collapsed `Past` fold so red badges stay meaningful.
+> **Note:** IveDue is an independent student project and is **not** affiliated with, endorsed by, or sponsored by Ivey Business School, Western University, or Instructure (Canvas).
 
 ---
 
-## Architecture & Security
+## What it does
 
-- **Zero-Build Vanilla Stack (`~97 KB` zip)** — Pure `Manifest V3`, native ES Modules, modular CSS custom properties, inline SVG icons, and locally vendored `DOMPurify 3.5.0`. No bundler, no framework, no CDN scripts.
-- **100% Local & Read-Only** — Only `GET` requests to `https://learn.ivey.ca/api/v1/*` with `Accept: application/json+canvas-string-ids`. Zero backend servers, zero analytics, zero DOM injection (`content_scripts` free).
-- **Render-Time XSS Defense** — Strict `DOMPurify` allowlist returning live `DocumentFragment` nodes (`RETURN_DOM_FRAGMENT: true`, preventing mXSS round-trips), `https:`/`mailto:` protocol enforcement, and remote third-party `<img>` tags converted into plain links to block tracking pixels.
+Ivey courses scatter readings and deadlines across Session Summaries, Modules, Calendars, and Announcements — and group submissions turned in by a teammate often stay stuck as red **Missing** on everyone else's Canvas.
+
+IveDue brings everything into one clean popup and full-page schedule:
+
+- **Instant timeline & month calendar** — Opens straight from your browser toolbar with overdue, today, this week, and calendar views.
+- **Direct jumps to session content** — Jumps straight to assignments, session pages, Modules, or Session Summary instead of bouncing you through extra Canvas menus.
+- **Clear separation of deliverables, exams & classes** — Highlights exams and graded assignments while letting you filter routine class sessions in one click.
+- **One-click group check-off** — Check off team hand-ins locally so false "Missing" badges stay cleared across syncs.
+- **Stays on Toronto time** — Keeps `11:59 PM` deadlines on the right day even when travelling across time zones.
+- **Private & read-only** — Runs 100% in your browser using your existing Canvas login. No external servers, no tracking, never modifies Canvas.
 
 ---
 
-## Install Unpacked (Developer Mode)
+## Install (Developer Mode)
 
 1. Clone this repository:
    ```bash
    git clone https://github.com/HangChicken/IveDue.git
    ```
 2. Open `chrome://extensions` in Chrome and enable **Developer mode**.
-3. Click **Load unpacked** and select the **`extension/`** directory.
+3. Click **Load unpacked** and select the **`extension/`** folder.
 
 ---
 
-## Run Tests
+## Development & Tests
 
-IveDue ships with **108 unit & DOM sanitization tests** (using Node's built-in `node:test` and synthetic Canvas fixtures) verified across `America/Toronto`, `Asia/Shanghai`, `Asia/Seoul`, and `UTC`:
+Pure Chrome Manifest V3 + vanilla ES modules (no build step). Automated tests run with Node's built-in test runner:
 
 ```bash
 npm install

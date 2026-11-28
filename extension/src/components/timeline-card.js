@@ -1,7 +1,7 @@
 /**
  * Due card + inline detail drawer.
  * Two effortless actions on every card:
- *   1. ↗ direct jump to the Canvas item (assignmentUrl)
+ *   1. ↗ direct jump to the best Canvas target (assignment, session page/Modules, or calendar fallback)
  *   2. in-place drawer with sanitized instructions + fallback to the course content hub
  * Check-off is available on EVERY item (not gated on isGroupTask).
  */
@@ -11,23 +11,35 @@ import { getSanitizer } from "../utils/sanitize.js";
 import {
   courseBadgeText,
   courseColorSlot,
+  eventBadgeInfo,
   formatDueDateTime,
+  formatEventTimeRange,
   formatPoints,
   formatRelative,
   formatTime,
   getDdlChangeInfo,
   getLockInfo,
-  sourceLabel,
+  pickBestEventLink,
   submissionTypeLabels
 } from "../utils/format.js";
 
-const OPEN_LABEL_BY_SOURCE = {
-  assignment: "Open assignment",
-  calendar_event: "Open event",
-  wiki_page: "Open page",
-  discussion_topic: "Open discussion",
-  planner_note: "Open in Canvas"
-};
+const eventLinksCache = new Map();
+const MAX_EVENT_LINK_CACHE = 250;
+
+function getSanitizedEventLinks(item) {
+  if (!item || item.source !== "calendar_event") return [];
+  const raw = typeof item.descriptionRawHtml === "string" ? item.descriptionRawHtml : "";
+  if (!raw || !/href\s*=/i.test(raw)) return [];
+  if (eventLinksCache.has(raw)) return eventLinksCache.get(raw);
+  const { links } = getSanitizer().sanitizeDescription(raw);
+  if (eventLinksCache.size >= MAX_EVENT_LINK_CACHE) eventLinksCache.clear();
+  eventLinksCache.set(raw, links);
+  return links;
+}
+
+function resolvePrimaryJump(item) {
+  return pickBestEventLink(item, getSanitizedEventLinks(item));
+}
 
 function badge(text, tone = "neutral", iconName = null, title = null) {
   return h("span", { class: `td-badge td-badge--${tone}`, attrs: { title } }, iconName ? icon(iconName, { size: 12 }) : null, text);
@@ -62,17 +74,16 @@ export function checkButton(entry, ctx) {
   );
 }
 
-function jumpButton(item, compact) {
-  const label = OPEN_LABEL_BY_SOURCE[item.source] || "Open in Canvas";
+function jumpButton(item, primary, compact) {
   return extLink(
-    item.assignmentUrl,
+    primary.url,
     {
-      class: "td-jump",
-      attrs: { "aria-label": `${label}: ${item.title}`, title: `${label} ↗` },
+      class: ["td-jump", primary.isDirectContent && "is-direct"],
+      attrs: { "aria-label": `${primary.label}: ${item.title}`, title: `${primary.label} ↗` },
       dataset: { focusKey: `jump:${item.id}` },
       on: { click: (ev) => ev.stopPropagation() }
     },
-    compact ? null : h("span", { class: "td-jump-text", text: "Open" }),
+    compact ? null : h("span", { class: "td-jump-text", text: primary.shortLabel }),
     icon("external", { size: 14 })
   );
 }
@@ -80,8 +91,8 @@ function jumpButton(item, compact) {
 function statusBadges(entry, ctx) {
   const { item, completed, isManual } = entry;
   const out = [];
-  const src = sourceLabel(item.source);
-  if (src) out.push(badge(src, "neutral"));
+  const kindBadge = eventBadgeInfo(item);
+  if (kindBadge) out.push(badge(kindBadge.label, kindBadge.tone));
   if (item.isNew && !completed) out.push(badge("New", "accent", "sparkle"));
   const ddl = getDdlChangeInfo(item, ctx.timeZone);
   if (ddl) out.push(badge("DDL changed", "warn", "clock", ddl.text));
@@ -98,20 +109,40 @@ function metaLine(entry, ctx) {
   const { item, cls } = entry;
   const parts = [];
   if (item.dueAt) {
-    const prefix = item.source === "calendar_event" ? "Starts " : "";
+    let timeText;
+    if (item.source === "calendar_event") {
+      const compactTime = ctx.compact && (cls.bucket === "today" || cls.bucket === "tomorrow");
+      const formatted = formatEventTimeRange(item.dueAt, item.endAt, ctx.timeZone, { compact: compactTime });
+      timeText = formatted.hasRange ? formatted.text : `Starts ${formatted.text}`;
+    } else {
+      timeText = ctx.compact ? formatCompactDue(entry, ctx) : formatDueDateTime(item.dueAt, ctx.timeZone);
+    }
+    const fullTitle = item.source === "calendar_event"
+      ? `${formatEventTimeRange(item.dueAt, item.endAt, ctx.timeZone).text} (${ctx.timeZoneLabel})`
+      : `${formatDueDateTime(item.dueAt, ctx.timeZone)} (${ctx.timeZoneLabel})`;
     parts.push(
       h(
         "span",
-        { class: ["td-due", `is-${entry.isPast ? "past" : cls.bucket}`], attrs: { title: `${formatDueDateTime(item.dueAt, ctx.timeZone)} (${ctx.timeZoneLabel})` } },
-        `${prefix}${ctx.compact ? formatCompactDue(entry, ctx) : formatDueDateTime(item.dueAt, ctx.timeZone)}`
+        { class: ["td-due", `is-${entry.isPast ? "past" : cls.bucket}`], attrs: { title: fullTitle } },
+        timeText
       )
     );
     if (!entry.completed) parts.push(h("span", { class: "td-rel", text: formatRelative(item.dueAt, ctx.now, ctx.timeZone) }));
   } else {
     parts.push(h("span", { class: "td-due is-no_due_date", text: "No due date" }));
   }
+  if (item.locationName) {
+    parts.push(
+      h(
+        "span",
+        { class: "td-loc", attrs: { title: `Location: ${item.locationName}` } },
+        icon("mapPin", { size: 11 }),
+        item.locationName
+      )
+    );
+  }
   const pts = formatPoints(item.pointsPossible);
-  if (pts && !ctx.compact) parts.push(h("span", { text: pts }));
+  if (pts) parts.push(h("span", { class: "td-pts", text: pts }));
   if (!ctx.compact && item.source === "assignment") {
     const types = submissionTypeLabels(item.submissionTypes);
     if (types.length) parts.push(h("span", { class: "td-types", text: types.join(" · ") }));
@@ -130,7 +161,7 @@ function formatCompactDue(entry, ctx) {
   return formatDueDateTime(entry.item.dueAt, ctx.timeZone);
 }
 
-function buildDrawer(entry, ctx) {
+function buildDrawer(entry, ctx, primary) {
   const { item } = entry;
   const drawer = h("div", { class: "td-drawer", attrs: { id: `drawer-${item.id}`, role: "region", "aria-label": `Details for ${item.title}` } });
   const sanitizer = getSanitizer();
@@ -156,6 +187,41 @@ function buildDrawer(entry, ctx) {
 
   const lock = getLockInfo(item, ctx.now, ctx.timeZone);
   if (lock) drawer.append(h("div", { class: `td-note td-note--${lock.tone === "locked" ? "danger" : lock.tone}` }, icon("lock", { size: 14 }), h("span", { class: "td-note-text", text: lock.text })));
+
+  if (Array.isArray(item.sessionModule?.items) && item.sessionModule.items.length) {
+    const modBox = h("div", { class: "td-mod-box" });
+    modBox.append(
+      h(
+        "div",
+        { class: "td-links-title" },
+        item.sessionModule.sessionNumber
+          ? `Session #${item.sessionModule.sessionNumber} Coursework`
+          : "Session Coursework"
+      )
+    );
+    const list = h("ul", { class: "td-mod-list" });
+    for (const mi of item.sessionModule.items) {
+      if (mi.type === "SubHeader") {
+        list.append(h("li", { class: "td-mod-sub", text: mi.title }));
+      } else {
+        list.append(
+          h(
+            "li",
+            { class: "td-mod-item" },
+            extLink(
+              mi.url,
+              { class: "td-link-row" },
+              icon(mi.type === "Assignment" || mi.type === "Quiz" ? "check" : "link", { size: 13 }),
+              h("span", { text: mi.title }),
+              mi.type && mi.type !== "Page" ? h("span", { class: "td-link-host", text: mi.type }) : null
+            )
+          )
+        );
+      }
+    }
+    modBox.append(list);
+    drawer.append(modBox);
+  }
 
   const body = h("div", { class: "td-prose", dataset: { scrollKey: `prose:${item.id}` } });
   if (item.lockedForUser) {
@@ -201,9 +267,18 @@ function buildDrawer(entry, ctx) {
 
   const footer = h("div", { class: "td-drawer-footer" });
   footer.append(
-    extLink(item.assignmentUrl, { class: "td-btn td-btn--primary", dataset: { focusKey: `open:${item.id}` } }, `${OPEN_LABEL_BY_SOURCE[item.source] || "Open in Canvas"}`, icon("external", { size: 14 })),
-    extLink(item.courseContentUrl, { class: "td-btn", dataset: { focusKey: `hub:${item.id}` } }, `Open ${item.courseContentLabel || "Course Home"}`, icon("external", { size: 14 }))
+    extLink(primary.url, { class: "td-btn td-btn--primary", dataset: { focusKey: `open:${item.id}` } }, primary.label, icon("external", { size: 14 }))
   );
+  if (item.courseContentUrl && item.courseContentUrl !== primary.url) {
+    footer.append(
+      extLink(item.courseContentUrl, { class: "td-btn", dataset: { focusKey: `hub:${item.id}` } }, `Open ${item.courseContentLabel || "Course Home"}`, icon("external", { size: 14 }))
+    );
+  }
+  if (primary.isDirectContent && item.assignmentUrl && item.assignmentUrl !== primary.url) {
+    footer.append(
+      extLink(item.assignmentUrl, { class: "td-btn td-btn--ghost", dataset: { focusKey: `cal:${item.id}` } }, "Open in Calendar", icon("calendar", { size: 14 }))
+    );
+  }
   if (entry.isManual) {
     footer.append(
       h(
@@ -224,13 +299,14 @@ function buildDrawer(entry, ctx) {
 }
 
 /**
- * @param entry { item, completed, isManual, cls }
+ * @param entry { item, completed, isManual, isPast, eventKind, isClassSession, cls }
  * @param ctx { timeZone, timeZoneLabel, now, compact, expandedIds:Set, onToggle, onExpand, onAckDdl, onResetOverride }
  */
 export function createDueCard(entry, ctx) {
   const { item, completed, cls } = entry;
   const expanded = ctx.expandedIds.has(item.id);
   const tone = completed ? "done" : entry.isPast ? "past" : cls.bucket;
+  const primary = resolvePrimaryJump(item);
 
   const titleBtn = h(
     "button",
@@ -240,17 +316,30 @@ export function createDueCard(entry, ctx) {
       dataset: { focusKey: `card:${item.id}` },
       on: { click: () => ctx.onExpand(item.id) }
     },
-    h("div", { class: "td-card-top" }, courseChip(item), statusBadges(entry, ctx)),
+    h("div", { class: "td-card-top" }, courseChip(item), statusBadges(entry, ctx), icon("chevronDown", { size: 13, className: "td-card-chevron" })),
     h("div", { class: "td-title", text: item.title || "Untitled" }),
+    item.sessionModule?.topic
+      ? h("div", { class: "td-subtitle", text: item.sessionModule.topic })
+      : null,
     metaLine(entry, ctx)
   );
 
   const card = h(
     "li",
-    { class: ["td-card", `is-${tone}`, expanded && "is-expanded", ctx.compact && "is-compact"], dataset: { id: item.id } },
-    h("div", { class: "td-card-row" }, checkButton(entry, ctx), titleBtn, jumpButton(item, ctx.compact))
+    {
+      class: [
+        "td-card",
+        `is-${tone}`,
+        !completed && !entry.isPast && entry.eventKind === "exam" && "is-exam",
+        !completed && !entry.isPast && entry.isClassSession && "is-class",
+        expanded && "is-expanded",
+        ctx.compact && "is-compact"
+      ],
+      dataset: { id: item.id }
+    },
+    h("div", { class: "td-card-row" }, checkButton(entry, ctx), titleBtn, jumpButton(item, primary, ctx.compact))
   );
-  if (expanded) card.append(buildDrawer(entry, ctx));
+  if (expanded) card.append(buildDrawer(entry, ctx, primary));
   return card;
 }
 

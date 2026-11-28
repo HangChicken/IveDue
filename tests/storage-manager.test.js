@@ -93,7 +93,7 @@ test("ensureOwnerUser wipes term.*, catalog.*, and enabledCourseIds on cross-acc
   assert.equal(first.switched, false);
 
   await sm.setManualOverride("assignment-3002", true);
-  await sm.updatePrefs({ enabledCourseIds: ["1001"], theme: "dark" });
+  await sm.updatePrefs({ enabledCourseIds: ["1001"], theme: "dark", badgeMode: "urgent" });
   await sm.commitSyncTransaction(() => ({
     catalogCourses: [{ id: "1001", name: "Course A" }],
     dues: [{ id: "assignment-3002", autoCompleted: false }],
@@ -127,8 +127,9 @@ test("ensureOwnerUser wipes term.*, catalog.*, and enabledCourseIds on cross-acc
   assert.deepEqual(state[STORAGE_KEYS.CATALOG_COURSES], []);
   assert.equal(state[STORAGE_KEYS.ENABLED_COURSE_IDS], null);
   assert.equal(state[STORAGE_KEYS.TERM_LAST_SYNC], null);
-  // Device UI theme preference stays intact
+  // Device UI theme & badgeMode preferences stay intact
   assert.equal(state[STORAGE_KEYS.THEME], "dark");
+  assert.equal(state[STORAGE_KEYS.BADGE_MODE], "urgent");
 });
 
 test("ackDdlChange and markItemSeen clear UI badges immediately and persist acks", async () => {

@@ -332,6 +332,11 @@ export function createCanvasClient({
       return fetchPaginated(`/api/v1/courses/${cid}/tabs?per_page=100`);
     },
 
+    async getCourseModules(courseId) {
+      const cid = encodeURIComponent(String(courseId));
+      return fetchPaginated(`/api/v1/courses/${cid}/modules?include[]=items&per_page=100`);
+    },
+
     async getCourseAssignmentGroups(courseId) {
       const cid = encodeURIComponent(String(courseId));
       return fetchPaginated(
@@ -361,6 +366,18 @@ export function createCanvasClient({
         contextCodes
       );
       return fetchPaginated(url);
+    },
+
+    async getActivityStream({ perPage = 40 } = {}) {
+      const n = Math.max(1, Math.min(100, Number(perPage) || 40));
+      const { data } = await requestJson(`/api/v1/users/self/activity_stream?per_page=${n}`);
+      return Array.isArray(data) ? data : [];
+    },
+
+    async getConversations({ perPage = 20 } = {}) {
+      const n = Math.max(1, Math.min(100, Number(perPage) || 20));
+      const { data } = await requestJson(`/api/v1/conversations?per_page=${n}`);
+      return Array.isArray(data) ? data : [];
     }
   };
 }
