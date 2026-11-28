@@ -1,6 +1,6 @@
 # IveDue
 
-**All your `learn.ivey.ca` deadlines, exams, and classes — one click away.**
+**Free Ivey Canvas due tracker, grade & What-If calculator, and Session #N hub — one click away.**
 
 [**Overview & Demo → ivedue.hangchicken.com**](https://ivedue.hangchicken.com) · [**Privacy Policy**](https://ivedue.hangchicken.com/privacy)
 
@@ -12,14 +12,14 @@
 
 Ivey courses scatter readings and deadlines across Session Summaries, Modules, Calendars, and Announcements — and group submissions turned in by a teammate often stay stuck as red **Missing** on everyone else's Canvas.
 
-IveDue brings everything into one clean popup and full-page schedule:
+IveDue brings everything into one clean popup and full-page workspace:
 
-- **Instant timeline & month calendar** — Opens straight from your browser toolbar with overdue, today, this week, and calendar views.
-- **Direct jumps to session content** — Jumps straight to assignments, session pages, Modules, or Session Summary instead of bouncing you through extra Canvas menus.
-- **Clear separation of deliverables, exams & classes** — Highlights exams and graded assignments while letting you filter routine class sessions in one click.
+- **Unified timeline, month calendar & `.ics` export** — Opens straight from your browser toolbar with overdue, today, this week, calendar views, instant search (`/`), and one-click `.ics` export for Apple/Google/Outlook Calendar.
+- **Direct Session #N coursework hub** — Jumps straight to `#context_module_<id>`, Prep/Post Work items, or Session Summary LTI instead of bouncing you through extra Canvas menus.
+- **Smart Ungraded standing & What-If simulator** — Supports both weighted syllabus groups and 100-point Ivey courses without letting pending finals drag down your current percentage, plus classroom-privacy score masking (`•••%`).
+- **Unified Updates feed** — Merges posted grades, deadline changes, course announcements, and Canvas Inbox messages in one noise-free feed.
 - **One-click group check-off** — Check off team hand-ins locally so false "Missing" badges stay cleared across syncs.
-- **Stays on Toronto time** — Keeps `11:59 PM` deadlines on the right day even when travelling across time zones.
-- **Private & read-only** — Runs 100% in your browser using your existing Canvas login. No external servers, no tracking, never modifies Canvas.
+- **Stays on Toronto time & 100% local** — Keeps `11:59 PM` deadlines on the right day across time zones and runs completely inside your browser with read-only Canvas API access.
 
 ---
 
@@ -45,6 +45,8 @@ npm test
 
 ---
 
-## License & Credits
+## License & Open-Source Credits
 
-MIT License. Built by [Steve Jin](https://hangchicken.com). Inspired by UWaterloo's [WatToDue](https://wattodue.ca).
+MIT License. Built by [Steve Jin](https://hangchicken.com).
+
+- HTML sanitization for untrusted Canvas rich text is powered locally by [**DOMPurify**](https://github.com/cure53/DOMPurify) (`@cure53`, Apache-2.0 / MPL-2.0).

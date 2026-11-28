@@ -323,7 +323,7 @@ export function createCanvasClient({
 
     async getActiveCourses() {
       return fetchPaginated(
-        "/api/v1/courses?enrollment_state=active&include[]=term&per_page=100"
+        "/api/v1/courses?enrollment_state=active&include[]=term&include[]=total_scores&per_page=100"
       );
     },
 

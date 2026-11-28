@@ -25,7 +25,9 @@ export const STORAGE_KEYS = Object.freeze({
   DISPLAY_TIME_ZONE: "prefs.displayTimeZone",
   THEME: "prefs.theme",
   BADGE_MODE: "prefs.badgeMode",
+  HIDE_GRADES: "prefs.hideGrades",
   TERM_DUES: "term.dues",
+  TERM_GRADES: "term.grades",
   TERM_ANNOUNCEMENTS: "term.announcements",
   TERM_NOTIFICATIONS: "term.notifications",
   SEEN_NOTIFICATION_IDS: "term.seenNotificationIds",
@@ -62,7 +64,9 @@ export function createDefaultState() {
     [STORAGE_KEYS.DISPLAY_TIME_ZONE]: DEFAULT_TIME_ZONE,
     [STORAGE_KEYS.THEME]: "auto",
     [STORAGE_KEYS.BADGE_MODE]: "soon",
+    [STORAGE_KEYS.HIDE_GRADES]: false,
     [STORAGE_KEYS.TERM_DUES]: [],
+    [STORAGE_KEYS.TERM_GRADES]: [],
     [STORAGE_KEYS.TERM_ANNOUNCEMENTS]: [],
     [STORAGE_KEYS.TERM_NOTIFICATIONS]: [],
     [STORAGE_KEYS.SEEN_NOTIFICATION_IDS]: {},
@@ -195,6 +199,10 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
       [STORAGE_KEYS.TERM_DUES]: Array.isArray(raw[STORAGE_KEYS.TERM_DUES])
         ? raw[STORAGE_KEYS.TERM_DUES]
         : [],
+      [STORAGE_KEYS.TERM_GRADES]: Array.isArray(raw[STORAGE_KEYS.TERM_GRADES])
+        ? raw[STORAGE_KEYS.TERM_GRADES]
+        : [],
+      [STORAGE_KEYS.HIDE_GRADES]: Boolean(raw[STORAGE_KEYS.HIDE_GRADES]),
       [STORAGE_KEYS.TERM_ANNOUNCEMENTS]: Array.isArray(raw[STORAGE_KEYS.TERM_ANNOUNCEMENTS])
         ? raw[STORAGE_KEYS.TERM_ANNOUNCEMENTS]
         : [],
@@ -258,6 +266,7 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
           [STORAGE_KEYS.CATALOG_MODULES_CACHE]: {},
           [STORAGE_KEYS.ENABLED_COURSE_IDS]: null,
           [STORAGE_KEYS.TERM_DUES]: [],
+          [STORAGE_KEYS.TERM_GRADES]: [],
           [STORAGE_KEYS.TERM_ANNOUNCEMENTS]: [],
           [STORAGE_KEYS.TERM_NOTIFICATIONS]: [],
           [STORAGE_KEYS.SEEN_NOTIFICATION_IDS]: {},
@@ -453,7 +462,7 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
   /**
    * Atomically update user preferences (`enabledCourseIds`, `displayTimeZone`, `theme`, `badgeMode`).
    */
-  function updatePrefs({ enabledCourseIds, displayTimeZone, theme, badgeMode } = {}) {
+  function updatePrefs({ enabledCourseIds, displayTimeZone, theme, badgeMode, hideGrades } = {}) {
     return enqueueWrite(async () => {
       const patch = { [STORAGE_KEYS.SCHEMA_VERSION]: SCHEMA_VERSION };
       if (enabledCourseIds !== undefined) {
@@ -471,6 +480,9 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
       }
       if (badgeMode !== undefined && ["soon", "urgent", "off"].includes(badgeMode)) {
         patch[STORAGE_KEYS.BADGE_MODE] = badgeMode;
+      }
+      if (typeof hideGrades === "boolean") {
+        patch[STORAGE_KEYS.HIDE_GRADES] = hideGrades;
       }
       await storageArea.set(patch);
       return getFullState();
@@ -526,6 +538,9 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
       if (result.dues !== undefined) {
         patch[STORAGE_KEYS.TERM_DUES] = stripCompletedFromDues(result.dues);
       }
+      if (result.grades !== undefined) {
+        patch[STORAGE_KEYS.TERM_GRADES] = Array.isArray(result.grades) ? result.grades : [];
+      }
       if (result.announcements !== undefined) {
         patch[STORAGE_KEYS.TERM_ANNOUNCEMENTS] = result.announcements;
       }
@@ -565,6 +580,7 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
         [STORAGE_KEYS.CATALOG_TABS_CACHE]: {},
         [STORAGE_KEYS.CATALOG_MODULES_CACHE]: {},
         [STORAGE_KEYS.TERM_DUES]: [],
+        [STORAGE_KEYS.TERM_GRADES]: [],
         [STORAGE_KEYS.TERM_ANNOUNCEMENTS]: [],
         [STORAGE_KEYS.TERM_NOTIFICATIONS]: [],
         [STORAGE_KEYS.KNOWN_IDS]: {},
@@ -582,6 +598,7 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
         patch[STORAGE_KEYS.DISPLAY_TIME_ZONE] = DEFAULT_TIME_ZONE;
         patch[STORAGE_KEYS.THEME] = "auto";
         patch[STORAGE_KEYS.BADGE_MODE] = "soon";
+        patch[STORAGE_KEYS.HIDE_GRADES] = false;
       }
       await storageArea.set(patch);
       return getFullState();

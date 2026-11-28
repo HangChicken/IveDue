@@ -1,4 +1,4 @@
-import { h, icon } from "../utils/dom.js";
+import { h, icon, extLink } from "../utils/dom.js";
 import { STORAGE_KEYS } from "../utils/store.js";
 import { courseColorSlot, formatDueDateTime, getEnabledCourseIdSet, resolveDisplayTimeZone } from "../utils/format.js";
 
@@ -29,8 +29,8 @@ function segmented(name, options, current, onChange) {
 /**
  * @param ctx { state, ui: { confirmWipe:boolean, busy:string|null }, onPrefs(prefs), onClearCache(includeOverrides), onConfirmWipe(bool) }
  */
-export function createSettingsView(ctx) {
-  const { state, ui } = ctx;
+export function createSettingsView(ctx = {}) {
+  const { state = {}, ui = {} } = ctx;
   const courses = state[STORAGE_KEYS.CATALOG_COURSES] || [];
   const prefIds = state[STORAGE_KEYS.ENABLED_COURSE_IDS];
   const enabled = getEnabledCourseIdSet(courses, prefIds) || new Set();
@@ -140,6 +140,19 @@ export function createSettingsView(ctx) {
     h(
       "div",
       { class: "td-set-actions" },
+      typeof ctx.onExportIcs === "function"
+        ? h(
+            "button",
+            {
+              class: "td-btn td-btn--sm",
+              attrs: { type: "button", title: "Download upcoming deadlines and exams as an .ics calendar file" },
+              dataset: { focusKey: "export:ics" },
+              on: { click: () => ctx.onExportIcs() }
+            },
+            icon("download", { size: 13 }),
+            "Export .ics calendar"
+          )
+        : null,
       h("button", {
         class: "td-btn td-btn--sm",
         attrs: { type: "button", disabled: ui.busy === "clear" ? true : null },
@@ -165,12 +178,59 @@ export function createSettingsView(ctx) {
     )
   );
 
-  const aboutCard = card(
-    "About",
-    null,
-    h("p", { class: "td-set-desc", text: "IveDue is an independent student tool. It is not affiliated with, endorsed by, or sponsored by Ivey Business School, Western University, or Instructure." }),
-    h("p", { class: "td-set-desc", text: "Read-only: it never submits, edits or marks anything in Canvas. Check-offs live only in this browser. Incognito windows aren’t supported (they use a separate sign-in)." })
+  const faqItems = [
+    [
+      "Why does Canvas still say “Missing” after my teammate submitted our group report?",
+      "When an instructor creates a regular Canvas assignment without linking Canvas Group Sets, only the uploader’s account turns green. Check it off once in IveDue — your local override never bounces back on sync."
+    ],
+    [
+      "Does IveDue ever see my Western/Ivey password or Duo 2FA?",
+      "Never. IveDue runs 100% locally in Chrome and reuses your existing signed-in learn.ivey.ca session to make read-only GET requests. Nothing leaves your browser."
+    ],
+    [
+      "How are course grades calculated when finals aren’t graded yet?",
+      "Grades use Smart Ungraded standing: pending assessments are excluded from the active denominator until graded (unless you type a local What-If score to test scenarios)."
+    ],
+    [
+      "What happens to 11:59 PM deadlines when I travel across time zones?",
+      "Keep Time zone set to America/Toronto while travelling so 11:59 PM Eastern deadlines stay anchored to the exact Toronto calendar day."
+    ],
+    [
+      "Which browsers are supported, and why not Incognito?",
+      "Works in Google Chrome, Arc, Brave, and Edge. Incognito windows use an isolated cookie jar without your Canvas sign-in, so they aren’t supported."
+    ]
+  ];
+
+  const faqCard = card(
+    "Common questions",
+    "Quick answers on how IveDue handles Canvas quirks and privacy.",
+    h(
+      "div",
+      { class: "td-faq-list" },
+      faqItems.map(([q, a]) =>
+        h(
+          "details",
+          { class: "td-faq-item" },
+          h("summary", { class: "td-faq-q" }, h("span", { text: q }), icon("chevronDown", { size: 14, className: "td-faq-chev" })),
+          h("p", { class: "td-faq-a", text: a })
+        )
+      )
+    )
   );
 
-  return h("div", { class: "td-settings" }, courseCard, badgeCard, tzCard, themeCard, dataCard, aboutCard);
+  const aboutCard = card(
+    "About & Open-Source Credits",
+    null,
+    h("p", { class: "td-set-desc", text: "IveDue is an independent student tool. It is not affiliated with, endorsed by, or sponsored by Ivey Business School, Western University, or Instructure." }),
+    h("p", { class: "td-set-desc", text: "Read-only: it never submits, edits or marks anything in Canvas. Check-offs and What-If scores live only in this browser." }),
+    h(
+      "p",
+      { class: "td-set-desc td-credits" },
+      "HTML sanitization powered by ",
+      extLink("https://github.com/cure53/DOMPurify", {}, "DOMPurify (@cure53)"),
+      " under Apache-2.0 / MPL-2.0."
+    )
+  );
+
+  return h("div", { class: "td-settings" }, courseCard, badgeCard, tzCard, themeCard, dataCard, faqCard, aboutCard);
 }

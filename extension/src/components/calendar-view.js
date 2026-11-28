@@ -29,6 +29,19 @@ export function createCalendarView(ctx) {
     h(
       "div",
       { class: "td-cal-nav" },
+      typeof ctx.onExportIcs === "function"
+        ? h(
+            "button",
+            {
+              class: "td-btn td-btn--ghost td-btn--sm",
+              attrs: { type: "button", title: "Export open deadlines & exams as .ics" },
+              dataset: { focusKey: "cal:ics" },
+              on: { click: () => ctx.onExportIcs() }
+            },
+            icon("download", { size: 13 }),
+            "Export .ics"
+          )
+        : null,
       h("button", { class: "td-icon-btn", attrs: { type: "button", "aria-label": "Previous month" }, dataset: { focusKey: "cal:prev" }, on: { click: () => ctx.onNavigate(-1) } }, icon("chevronLeft")),
       h("button", { class: "td-btn td-btn--sm", attrs: { type: "button" }, dataset: { focusKey: "cal:today" }, text: "Today", on: { click: () => ctx.onNavigate("today") } }),
       h("button", { class: "td-icon-btn", attrs: { type: "button", "aria-label": "Next month" }, dataset: { focusKey: "cal:next" }, on: { click: () => ctx.onNavigate(1) } }, icon("chevronRight"))

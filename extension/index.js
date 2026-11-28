@@ -2,20 +2,23 @@ import { h, icon, brandMark, clear } from "./src/utils/dom.js";
 import { createController } from "./src/utils/controller.js";
 import { STORAGE_KEYS, send, requestSync } from "./src/utils/store.js";
 import { filterEntries, formatSyncAge, monthOfDateKey, selectNotifications, shiftMonth, todayKey } from "./src/utils/format.js";
+import { buildIcsCalendar } from "./src/utils/ics.js";
 import { createStatusBanner } from "./src/components/status-banner.js";
 import { createCardList } from "./src/components/timeline-card.js";
 import { collapsible, sectionHeading } from "./src/components/section.js";
 import { createNotificationsView } from "./src/components/notifications-view.js";
+import { createGradesView } from "./src/components/grades-view.js";
 import { createCalendarView } from "./src/components/calendar-view.js";
 import { createSettingsView } from "./src/components/settings-view.js";
 import { bannerDuplicatesFirstRun, firstRunState } from "./src/components/empty-states.js";
 
 const root = document.getElementById("app");
 
-// ---- Routing: #dues | #dues/calendar | #updates | #settings ----
+// ---- Routing: #dues | #dues/calendar | #grades | #updates | #settings ----
 function parseRoute() {
   const hash = location.hash.replace(/^#/, "");
   if (hash.startsWith("settings")) return { view: "settings", mode: "agenda" };
+  if (hash.startsWith("grades")) return { view: "grades", mode: "agenda" };
   if (hash.startsWith("updates")) return { view: "updates", mode: "agenda" };
   return { view: "dues", mode: hash === "dues/calendar" ? "calendar" : "agenda" };
 }
@@ -32,15 +35,70 @@ const cal = { year: null, month: null, selectedKey: null };
 const settingsUi = { confirmWipe: false, busy: null };
 let annInitialised = false;
 
+// Press "/" anywhere (outside inputs) to jump to instant search; Escape clears
+window.addEventListener("keydown", (ev) => {
+  const tag = ev.target?.tagName;
+  const inField = tag === "INPUT" || tag === "TEXTAREA" || ev.target?.isContentEditable;
+  if (ev.key === "/" && !inField && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+    const input = document.querySelector('[data-focus-key="topbar:search"]');
+    if (input) {
+      ev.preventDefault();
+      input.focus();
+    }
+  } else if (ev.key === "Escape" && ev.target?.dataset?.focusKey === "topbar:search") {
+    if (ctl.ui.searchQuery) {
+      ev.preventDefault();
+      ctl.setSearch("");
+    } else {
+      ev.target.blur();
+    }
+  }
+});
+
+function matchesDueSearch(entry, q) {
+  if (!q) return true;
+  const it = entry.item;
+  const hay = [
+    it.title,
+    it.courseCode,
+    it.courseName,
+    it.locationName,
+    it.sessionModule?.topic
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  return hay.includes(q);
+}
+
+function downloadIcs(v, ctl) {
+  const openEntries = v.model.entries.filter((e) => e.item.dueAt && !e.completed && !e.isPast);
+  if (!openEntries.length) {
+    ctl.showToast("No upcoming dated items to export.", "warn");
+    return;
+  }
+  const icsText = buildIcsCalendar(openEntries, { now: v.now });
+  const blob = new Blob([icsText], { type: "text/calendar;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = h("a", { attrs: { href: url, download: "ivedue-schedule.ics" } });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  ctl.showToast(`Exported ${openEntries.length} item${openEntries.length === 1 ? "" : "s"} to .ics`, "accent");
+}
+
 function navButton(key, label, iconName, active) {
   const targetHash =
     key === "settings"
       ? "#settings"
-      : key === "updates"
-        ? "#updates"
-        : route.mode === "calendar"
-          ? "#dues/calendar"
-          : "#dues";
+      : key === "grades"
+        ? "#grades"
+        : key === "updates"
+          ? "#updates"
+          : route.mode === "calendar"
+            ? "#dues/calendar"
+            : "#dues";
   return h(
     "button",
     {
@@ -64,6 +122,7 @@ function sidebar(v, unreadUpdates) {
       "nav",
       { class: "td-nav", attrs: { "aria-label": "Views" } },
       h("div", { class: "td-nav-row" }, navButton("dues", "Dues", "list", route.view === "dues"), urgent ? h("span", { class: ["td-count", v.model.counts.overdue && "is-danger"], text: String(urgent) }) : null),
+      navButton("grades", "Grades", "barChart", route.view === "grades"),
       h("div", { class: "td-nav-row" }, navButton("updates", "Updates", "megaphone", route.view === "updates"), unreadUpdates ? h("span", { class: "td-count is-accent", text: String(unreadUpdates) }) : null),
       navButton("settings", "Settings", "settings", route.view === "settings")
     ),
@@ -71,6 +130,36 @@ function sidebar(v, unreadUpdates) {
       h("div", { text: v.state[STORAGE_KEYS.USER]?.name || "" }),
       h("div", { class: "td-muted", text: "Not affiliated with Ivey, Western or Instructure." })
     )
+  );
+}
+
+function searchBox(ctl) {
+  const showSearch = route.view === "dues" || route.view === "grades" || route.view === "updates";
+  if (!showSearch || (route.view === "dues" && route.mode === "calendar")) return null;
+  const q = ctl.ui.searchQuery || "";
+  return h(
+    "div",
+    { class: "td-search" },
+    icon("search", { size: 14, className: "td-search-ic" }),
+    h("input", {
+      class: "td-search-input",
+      type: "search",
+      value: q,
+      attrs: { placeholder: "Search…", "aria-label": "Search items (press / to focus)" },
+      dataset: { focusKey: "topbar:search" },
+      on: { input: (ev) => ctl.setSearch(ev.target.value) }
+    }),
+    q
+      ? h(
+          "button",
+          {
+            class: "td-search-clear",
+            attrs: { type: "button", "aria-label": "Clear search" },
+            on: { click: () => ctl.setSearch("") }
+          },
+          icon("x", { size: 12 })
+        )
+      : h("kbd", { class: "td-search-kbd", text: "/" })
   );
 }
 
@@ -102,14 +191,21 @@ function topbar(v, ctl) {
             )
           )
         )
-      : route.view === "updates"
+      : route.view === "grades"
         ? h(
             "div",
             { class: "td-topbar-left" },
-            h("h1", { class: "td-page-title", text: "Updates" }),
-            h("span", { class: "td-muted td-sync-age", text: "Grades, DDL changes, announcements & Inbox" })
+            h("h1", { class: "td-page-title", text: "Grades" }),
+            h("span", { class: "td-muted td-sync-age", text: "Weighted & points standing + What-If" })
           )
-        : h("div", { class: "td-topbar-left" }, h("h1", { class: "td-page-title", text: "Settings" }));
+        : route.view === "updates"
+          ? h(
+              "div",
+              { class: "td-topbar-left" },
+              h("h1", { class: "td-page-title", text: "Updates" }),
+              h("span", { class: "td-muted td-sync-age", text: "Grades, DDL changes, announcements & Inbox" })
+            )
+          : h("div", { class: "td-topbar-left" }, h("h1", { class: "td-page-title", text: "Settings" }));
 
   return h(
     "header",
@@ -118,6 +214,7 @@ function topbar(v, ctl) {
     h(
       "div",
       { class: "td-topbar-right" },
+      searchBox(ctl),
       h("span", { class: "td-muted td-sync-age", text: v.syncing ? "Syncing…" : formatSyncAge(v.state[STORAGE_KEYS.TERM_LAST_SYNC], v.now) }),
       h("span", { class: "td-tz-pill", attrs: { title: `All times shown in ${v.timeZone}` }, text: v.timeZoneLabel }),
       h(
@@ -168,15 +265,21 @@ function agendaView(v, ctl) {
   const bar = agendaFilterBar(v, ctl);
   if (bar) out.push(bar);
   const effectiveFilter = bar ? ctl.ui.filter : "all";
+  const q = String(ctl.ui.searchQuery || "").trim().toLowerCase();
   let anyOpen = false;
   for (const s of v.model.sections) {
-    const entries = filterEntries(s.entries, effectiveFilter);
+    const entries = filterEntries(s.entries, effectiveFilter).filter((e) => matchesDueSearch(e, q));
     if (!entries.length) continue;
     anyOpen = true;
     out.push(h("section", { class: "td-section" }, sectionHeading(s.label, entries.length, s.key), createCardList(entries, cardCtx)));
   }
   if (!anyOpen) {
-    out.push(h("div", { class: "td-empty td-empty--lg" }, icon("check", { size: 22 }), h("p", { text: v.state[STORAGE_KEYS.TERM_DUES].length ? "Nothing dated is left. Nice." : "No dues yet." })));
+    const msg = q
+      ? `No open items match “${ctl.ui.searchQuery.trim()}”.`
+      : v.state[STORAGE_KEYS.TERM_DUES].length
+        ? "Nothing dated is left. Nice."
+        : "No dues yet.";
+    out.push(h("div", { class: "td-empty td-empty--lg" }, icon("check", { size: 22 }), h("p", { text: msg })));
   }
   out.push(
     collapsible({
@@ -223,6 +326,7 @@ function calendarView(v, ctl) {
     cal,
     todayKey: tKey,
     cardCtx: ctl.cardCtx(v),
+    onExportIcs: () => downloadIcs(v, ctl),
     onNavigate: (delta) => {
       if (delta === "today") {
         cal.selectedKey = tKey;
@@ -292,11 +396,20 @@ function announcementsFold(v, ctl, notifModel) {
 function updatesView(v, ctl, notifModel) {
   const first = firstRunState(v, { onRetry: () => ctl.refresh(), large: true });
   if (first) return [first];
+  const q = String(ctl.ui.searchQuery || "").trim().toLowerCase();
+  const filteredModel = q
+    ? {
+        ...notifModel,
+        items: notifModel.items.filter((n) =>
+          `${n.title || ""} ${n.courseCode || ""} ${n.authorName || ""}`.toLowerCase().includes(q)
+        )
+      }
+    : notifModel;
   return [
     h(
       "section",
       { class: "td-set-card td-updates-card" },
-      createNotificationsView(notifModel, {
+      createNotificationsView(filteredModel, {
         timeZone: v.timeZone,
         activeCategory: ctl.ui.notifFilter,
         expandedIds: ctl.ui.expandedAnnIds,
@@ -305,6 +418,30 @@ function updatesView(v, ctl, notifModel) {
         onMarkAllRead: ctl.markAllNotificationsRead
       })
     )
+  ];
+}
+
+function gradesView(v, ctl) {
+  const first = firstRunState(v, { onRetry: () => ctl.refresh(), large: true });
+  if (first) return [first];
+  return [
+    createGradesView({
+      grades: v.state[STORAGE_KEYS.TERM_GRADES],
+      enabledCourseIds: v.enabled,
+      hideGrades: Boolean(v.state[STORAGE_KEYS.HIDE_GRADES]),
+      whatIfScores: ctl.ui.whatIfScores,
+      expandedCourseIds: ctl.ui.expandedGradeCourseIds,
+      searchQuery: ctl.ui.searchQuery,
+      timeZone: v.timeZone,
+      onToggleCourse: ctl.toggleGradeCourse,
+      onToggleHide: async (hideGrades) => {
+        const res = await send({ type: "updatePrefs", prefs: { hideGrades }, resync: false });
+        if (!res?.ok) ctl.showToast("Couldn’t save preference.", "warn");
+        else ctl.rerender();
+      },
+      onWhatIf: ctl.setWhatIf,
+      onResetWhatIf: ctl.clearWhatIf
+    })
   ];
 }
 
@@ -337,6 +474,7 @@ function settingsView(v, ctl) {
       settingsUi.confirmWipe = on;
       ctl.rerender();
     },
+    onExportIcs: () => downloadIcs(v, ctl),
     onClearCache: async (includeOverrides) => {
       settingsUi.busy = "clear";
       settingsUi.confirmWipe = false;
@@ -363,15 +501,17 @@ function render(v, controller) {
     v.state[STORAGE_KEYS.SEEN_NOTIFICATION_IDS],
     { category: controller.ui.notifFilter, limit: 50 }
   );
-  const banner = bannerDuplicatesFirstRun(v) && (route.view === "dues" || route.view === "updates")
+  const banner = bannerDuplicatesFirstRun(v) && (route.view === "dues" || route.view === "grades" || route.view === "updates")
     ? null
     : createStatusBanner(status, { hasData: v.state[STORAGE_KEYS.TERM_DUES].length > 0, onRetry: () => controller.refresh(), bgUnavailable: v.bgUnavailable });
   const content =
     route.view === "settings"
       ? [settingsView(v, controller)]
-      : route.view === "updates"
-        ? updatesView(v, controller, notifModel)
-        : duesView(v, controller, notifModel);
+      : route.view === "grades"
+        ? gradesView(v, controller)
+        : route.view === "updates"
+          ? updatesView(v, controller, notifModel)
+          : duesView(v, controller, notifModel);
   const toast = controller.ui.toast ? h("div", { class: `td-toast td-toast--${controller.ui.toast.tone}`, attrs: { role: "status" }, text: controller.ui.toast.text }) : null;
 
   document.title = v.model.counts.urgent ? `(${v.model.counts.urgent}) IveDue` : "IveDue";

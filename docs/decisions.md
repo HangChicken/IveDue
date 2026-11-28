@@ -8,3 +8,5 @@
 - 2026-11-28 · 将 `ivedue.hangchicken.com` Worker 迁入本库 `site/` 并去技术黑话重写文案 · 让插件本体与产品页在同一仓库维护，面向普通商学院学生直白传达价值。
 - 2026-11-28 · 对启用课程缓存 `/courses/:id/modules?include[]=items`（6h TTL），将 `Session N` 日历事件自动绑定到 `Session #N` 模块并剥离 `End: ...` 模板页 · 让原本只写“去 Modules 看”的课程也能一键直达 `#context_module_<id>` 并在抽屉内直接点开 Prep/Post Work。
 - 2026-11-28 · 合并 `/announcements`、`/users/self/activity_stream` 与 `/conversations` 为统一 `Updates` 流（清洗邮件签名尾巴，支持本地已读标记而不写回 Canvas） · 零新增权限覆盖成绩、DDL 变动、公告与站内信，严格维持只读承诺。
+- 2026-11-28 · 课程成绩计算同时兼容加权 `assignment_groups`（`group_weight > 0`）与 Ivey 常见的无权重 100 分制课程，统一采用 Smart Ungraded 分母并支持纯内存 What-If 模拟与 `hideGrades` 教室防窥开关 · 零新增 API 权限即可解决商学院学生查真实均分、算期末目标分与课堂防窥三大痛点。
+- 2026-11-28 · 现阶段移除 `README.md` 与 `site/` 中对 WatToDue 的提及，同时为内置开源库 `@cure53/DOMPurify` 在官网、README 与插件 Settings 补齐超链接致谢 · 按作者规划等 IveDue 形成完整独立特色后再做专门鸣谢，并保持开源合规透明。

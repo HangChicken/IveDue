@@ -137,7 +137,7 @@ test("fetchPaginated follows Link rel=next across multiple pages with per_page=1
           body: JSON.stringify([{ id: "3" }, { id: "4" }]),
           // Intentional cycle back to page 1 to verify cycle guard
           headers: {
-            link: '<https://learn.ivey.ca/api/v1/courses?enrollment_state=active&include[]=term&per_page=100>; rel="next"'
+            link: '<https://learn.ivey.ca/api/v1/courses?enrollment_state=active&include[]=term&include[]=total_scores&per_page=100>; rel="next"'
           }
         });
       }

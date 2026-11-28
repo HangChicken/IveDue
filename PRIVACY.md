@@ -12,12 +12,12 @@ IveDue has no backend server. Everything it reads stays inside your own browser 
 When you are signed in to `learn.ivey.ca`, IveDue uses your existing browser session to make **read-only** `GET` requests to the Canvas API on `https://learn.ivey.ca` only:
 - Your Canvas user ID and display name (solely to keep cached data isolated if another account signs in on the same browser profile);
 - Active courses, their visible navigation tabs, and course module outlines;
-- Assignments, due dates, submission status/scores, calendar events, planner items, course announcements, recent activity notifications, and Canvas Inbox message summaries.
+- Assignments, due dates, submission status, assignment group weights and scores, calendar events, planner items, course announcements, recent activity notifications, and Canvas Inbox message summaries.
 
 It never submits, edits, deletes, or marks anything in Canvas. It never reads your password and only accesses `learn.ivey.ca` (and Canvas's own file-storage domain when an assignment description embeds a Canvas-hosted image).
 
 ## 3. Where Data Is Stored
-- All cached items, settings (enabled courses, time zone, theme), and manual check-offs are stored locally in `chrome.storage.local`.
+- All cached items, settings (enabled courses, toolbar badge mode, grade privacy toggle, time zone, theme), and manual check-offs are stored locally in `chrome.storage.local`.
 - Zero external servers, zero analytics, zero telemetry, zero remote code.
 - Third-party images inside assignment descriptions are converted into plain links so external tracking pixels are never loaded automatically.
 

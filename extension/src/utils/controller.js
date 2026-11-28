@@ -19,10 +19,13 @@ export function createController({ render }) {
     pending: new Map(), // id -> boolean
     expandedIds: new Set(),
     expandedAnnIds: new Set(),
+    expandedGradeCourseIds: new Set(),
     openFolds: new Set(),
     filter: "all", // "all" | "tasks" | "classes"
     notifFilter: "all", // "all" | "grade" | "ddl" | "announcement" | "inbox"
     popupTab: "dues", // "dues" | "updates"
+    searchQuery: "",
+    whatIfScores: {}, // itemId -> number
     localSyncing: false,
     bgUnavailable: false, // SW didn't answer the last sync request
     toast: null
@@ -222,6 +225,43 @@ export function createController({ render }) {
       if (!Array.isArray(ids) || !ids.length) return;
       await send({ type: "markAllNotificationsSeen", ids });
       await reload();
+    },
+
+    setSearch(query) {
+      const next = String(query || "");
+      if (ui.searchQuery === next) return;
+      ui.searchQuery = next;
+      rerender();
+    },
+
+    toggleGradeCourse(courseId) {
+      const cid = String(courseId);
+      if (ui.expandedGradeCourseIds.has(cid)) ui.expandedGradeCourseIds.delete(cid);
+      else ui.expandedGradeCourseIds.add(cid);
+      rerender();
+    },
+
+    setWhatIf(itemId, rawValue) {
+      const key = String(itemId);
+      const trimmed = String(rawValue ?? "").trim();
+      if (trimmed === "") {
+        if (!Object.prototype.hasOwnProperty.call(ui.whatIfScores, key)) return;
+        const next = { ...ui.whatIfScores };
+        delete next[key];
+        ui.whatIfScores = next;
+        rerender();
+        return;
+      }
+      const parsed = Number(trimmed);
+      if (!Number.isFinite(parsed) || parsed < 0) return;
+      ui.whatIfScores = { ...ui.whatIfScores, [key]: parsed };
+      rerender();
+    },
+
+    clearWhatIf() {
+      if (!Object.keys(ui.whatIfScores).length) return;
+      ui.whatIfScores = {};
+      rerender();
     },
 
     cardCtx(v, { compact = false } = {}) {

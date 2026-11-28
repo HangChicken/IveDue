@@ -108,7 +108,14 @@ const ICON_PATHS = {
   undo: ["M9 14L4 9l5-5", "M4 9h10a6 6 0 0 1 0 12h-3"],
   mail: ["M4 6h16v12H4z", "M4 7l8 6 8-6"],
   history: ["M4 12a8 8 0 1 0 2.4-5.7L4 8.5", "M4 4v4.5h4.5", "M12 8v4l3 2"],
-  mapPin: ["M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10z", "M12 11h.01"]
+  mapPin: ["M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10z", "M12 11h.01"],
+  barChart: ["M4 20h16", "M8 16v-5", "M12 16V7", "M16 16v-8"],
+  search: ["M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z", "M20 20l-4.2-4.2"],
+  download: ["M12 4v11", "M7.5 11.5L12 16l4.5-4.5", "M4 20h16"],
+  eye: ["M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7z", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"],
+  eyeOff: ["M3 3l18 18", "M10.6 10.6a2 2 0 0 0 2.8 2.8", "M9.9 5.2A10.5 10.5 0 0 1 12 5c6.2 0 10 7 10 7a17.5 17.5 0 0 1-4 4.9", "M6.3 6.3C3.8 8.1 2 12 2 12s3.8 7 10 7a10.4 10.4 0 0 0 5.4-1.5"],
+  helpCircle: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M9.5 9.2a2.5 2.5 0 0 1 4.8.8c0 1.6-2.3 2.1-2.3 3.5", "M12 17h.01"],
+  x: ["M6 6l12 12", "M18 6L6 18"]
 };
 
 export function icon(name, { size = 16, label = null, className = "" } = {}) {
@@ -152,16 +159,33 @@ export function brandMark(size = 20) {
   return svg;
 }
 
-/** Preserve keyboard focus across full re-renders using data-focus-key. */
+/** Preserve keyboard focus (and text input caret position) across full re-renders using data-focus-key. */
 export function captureFocus() {
   const el = document.activeElement;
-  return el && el.dataset ? el.dataset.focusKey || null : null;
+  const key = el && el.dataset ? el.dataset.focusKey || null : null;
+  if (!key) return null;
+  const hasSelection = typeof el.selectionStart === "number" && typeof el.selectionEnd === "number";
+  return {
+    key,
+    start: hasSelection ? el.selectionStart : null,
+    end: hasSelection ? el.selectionEnd : null
+  };
 }
 
-export function restoreFocus(key) {
+export function restoreFocus(saved) {
+  if (!saved) return;
+  const key = typeof saved === "string" ? saved : saved.key;
   if (!key) return;
   const el = document.querySelector(`[data-focus-key="${CSS.escape(key)}"]`);
-  if (el && typeof el.focus === "function") el.focus({ preventScroll: true });
+  if (!el || typeof el.focus !== "function") return;
+  el.focus({ preventScroll: true });
+  if (typeof saved === "object" && saved.start !== null && typeof el.setSelectionRange === "function") {
+    try {
+      el.setSelectionRange(saved.start, saved.end ?? saved.start);
+    } catch {
+      // Ignore input types that do not support selection ranges
+    }
+  }
 }
 
 /** Preserve inner scroll positions ([data-scroll-key]) across full re-renders. */

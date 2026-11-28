@@ -442,6 +442,91 @@ export function mapAssignmentGroupsToDueItems(
   return { dues, assignmentIds, quizIds };
 }
 
+function extractOfficialScore(rawCourse) {
+  const enrollments = Array.isArray(rawCourse?.enrollments) ? rawCourse.enrollments : [];
+  for (const enr of enrollments) {
+    if (!enr) continue;
+    const score = enr.computed_current_score;
+    if (typeof score === "number" && Number.isFinite(score)) {
+      return score;
+    }
+  }
+  return null;
+}
+
+/**
+ * Map a course's `assignment_groups?include[]=assignments&include[]=submission` payload
+ * into a structured `CourseGradeSummary` for the Grades & What-If view.
+ */
+export function mapCourseGradeSummary(
+  groups,
+  course,
+  rawCourse = null,
+  { origin = CANVAS_ORIGIN } = {}
+) {
+  if (!course) return null;
+  const cid = encodeURIComponent(String(course.id));
+  const gradesUrl = absolutizeCanvasUrl(`/courses/${cid}/grades`, origin) || course.contentTabUrl;
+  const mappedGroups = [];
+
+  for (const group of Array.isArray(groups) ? groups : []) {
+    if (!group || group.id == null) continue;
+    const rawAssignments = Array.isArray(group.assignments) ? group.assignments : [];
+    const items = [];
+
+    for (const a of rawAssignments) {
+      if (!a || a.id == null || a.published === false) continue;
+      const rawId = String(a.id);
+      const sub = a.submission && typeof a.submission === "object" ? a.submission : null;
+      const score =
+        typeof sub?.score === "number" && Number.isFinite(sub.score) ? sub.score : null;
+      const grade =
+        sub?.grade != null && String(sub.grade).trim() !== "" ? String(sub.grade).trim() : null;
+      const pointsPossible =
+        typeof a.points_possible === "number" && Number.isFinite(a.points_possible)
+          ? a.points_possible
+          : null;
+
+      items.push({
+        id: `assignment-${rawId}`,
+        title: String(a.name || "Untitled Assignment").trim(),
+        dueAt: a.due_at || null,
+        pointsPossible,
+        score,
+        grade,
+        excused: Boolean(sub?.excused),
+        missing: Boolean(sub?.missing),
+        omitFromFinalGrade: Boolean(a.omit_from_final_grade),
+        url:
+          absolutizeCanvasUrl(a.html_url, origin) ||
+          absolutizeCanvasUrl(`/courses/${cid}/assignments/${encodeURIComponent(rawId)}`, origin)
+      });
+    }
+
+    if (!items.length && !(typeof group.group_weight === "number" && group.group_weight > 0)) {
+      continue;
+    }
+
+    mappedGroups.push({
+      id: String(group.id),
+      name: String(group.name || "Assignments").trim(),
+      weight: typeof group.group_weight === "number" ? group.group_weight : 0,
+      items
+    });
+  }
+
+  return {
+    courseId: String(course.id),
+    courseCode: course.courseCode || course.name,
+    courseName: course.name,
+    termName: course.termName ?? null,
+    gradesUrl,
+    applyGroupWeights: Boolean(rawCourse?.apply_assignment_group_weights),
+    officialCurrentScore: extractOfficialScore(rawCourse),
+    groups: mappedGroups
+  };
+}
+
 /**
  * Supplement ONLY non-assignment items from `/planner/items`:
  * - Drops `announcement`, `assignment`, `quiz` (NEVER emits `quiz-` prefix!)
@@ -1288,11 +1373,17 @@ export function createSyncService({
       const plannerItems = plannerSettled.status === "fulfilled" ? plannerSettled.value : [];
       const plannerCompletionSignals = buildPlannerCompletionSignals(plannerItems);
 
-      // 5. Build DueItem[] from primary assignment_groups
+      // 5. Build DueItem[] and CourseGradeSummary[] from primary assignment_groups
+      const rawCoursesById = new Map(
+        (Array.isArray(rawCourses) ? rawCourses : [])
+          .filter((c) => c && c.id != null)
+          .map((c) => [String(c.id), c])
+      );
       const coursesById = new Map(enabledCourses.map((c) => [c.id, c]));
       const allAssignmentIds = new Set();
       const allQuizIds = new Set();
       const primaryDues = [];
+      const mappedGrades = [];
 
       for (let i = 0; i < perCourseResults.length; i += 1) {
         const course = enabledCourses[i];
@@ -1306,6 +1397,14 @@ export function createSyncService({
           primaryDues.push(...dues);
           for (const id of assignmentIds) allAssignmentIds.add(id);
           for (const qid of quizIds) allQuizIds.add(qid);
+
+          const gradeSummary = mapCourseGradeSummary(
+            settled.value.groups,
+            course,
+            rawCoursesById.get(course.id) || null,
+            { origin: canvasClient.origin }
+          );
+          if (gradeSummary) mappedGrades.push(gradeSummary);
         } else {
           failedCourseIds.push(course.id);
           if (!(settled.reason instanceof CanvasPermissionError)) {
@@ -1356,9 +1455,11 @@ export function createSyncService({
       //    (re-reads freshest knownIds / ddlChangeAcks / dueSnapshotById; NEVER overwrites manualOverrides!)
       const finalState = await storageManager.commitSyncTransaction((freshState) => {
         const prevDues = freshState[STORAGE_KEYS.TERM_DUES] || [];
+        const prevGrades = freshState[STORAGE_KEYS.TERM_GRADES] || [];
         let duesToReconcile = rawCombinedDues;
+        let gradesToSave = mappedGrades;
 
-        // Preserve previously cached dues for courses that had a transient (non-403/404) failure
+        // Preserve previously cached dues & grades for courses that had a transient (non-403/404) failure
         if (transientFailedCourseIds.size > 0 && !ownerResult.switched) {
           const existingIds = new Set(duesToReconcile.map((d) => d.id));
           const preserved = prevDues.filter(
@@ -1366,6 +1467,13 @@ export function createSyncService({
           );
           if (preserved.length > 0) {
             duesToReconcile = [...duesToReconcile, ...preserved];
+          }
+          const existingGradeCourseIds = new Set(gradesToSave.map((g) => g.courseId));
+          const preservedGrades = prevGrades.filter(
+            (g) => transientFailedCourseIds.has(g.courseId) && !existingGradeCourseIds.has(g.courseId)
+          );
+          if (preservedGrades.length > 0) {
+            gradesToSave = [...gradesToSave, ...preservedGrades];
           }
         }
 
@@ -1385,6 +1493,7 @@ export function createSyncService({
           tabsCacheByCourseId: updatedTabsCache,
           modulesCacheByCourseId: updatedModulesCache,
           dues: reconciled.dues,
+          grades: gradesToSave,
           announcements:
             mappedAnnouncements !== null
               ? mappedAnnouncements

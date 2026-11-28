@@ -1,13 +1,14 @@
 主写手：Antigravity
 
 ## Status
-- 2026-11-28：`v1.1.0` 已通过实测、推送 GitHub，并已部署新版 `https://ivedue.hangchicken.com`（含精简首页与更新后的 `/privacy`）；商店更新包 `ivedue-v1.1.0.zip` 已本地生成就绪：
-  1. **介绍文案精简与站点迁入（#1）**：重写 `README.md` 为直白学生向表达；将 `ivedue.hangchicken.com` Worker 迁入 `site/`（`site/ivedue-worker.js`、`site/wrangler.jsonc`、`site/assets/`）并去技术黑话重写首页与交互预览；同步更新 `PRIVACY.md` 与 `/privacy` 数据说明。
-  2. **工具栏角标去噪与三档切换（#2）**：常规课不计入工具栏角标；Settings 新增 **Toolbar badge**（`Due soon (7d)` / `Urgent only (48h)` / `Off`）。
-  3. **日历事件直达 Session 课件 + 事件细分（#3）**：接入 `/courses/:id/modules?include[]=items`（6h 缓存），自动将 `(Session N)` 匹配到对应 `Session #N` 模块——右侧 `↗` 直跳 `#context_module_<id>`，卡片显示当节主题副标题，展开抽屉直接列出 `Prep Work / Post Work` 课件直达链接（自动剔除 `End: ...` 模板占位页）；同时将事件细分为 `Exam`（琥珀色高亮）/ `Class` / `Office Hours` / `Review` / `Presentation` / `Event`，并展示时间段与教室。
-  4. **统一通知中心 Updates（#4）**：零新增权限接入官方只读 `/users/self/activity_stream` 与 `/conversations`，与 `/announcements` 去重合并为 `Updates` 流（支持 **成绩 `Grades`、DDL/新作业变更 `DDL`、课程公告 `Announcements`、站内信 `Inbox`** 分类筛选、清洗邮件长尾巴、原地安全展开及本地一键标已读）。
-  5. **用户视角 UI 升级（#5）**：Popup 顶部新增 `Schedule / Updates` 切换（带未读数角标），列表支持 `All / Due & Exams / Classes` 筛选，Popup 卡片直接展示分值、时间段与教室；Full View 侧栏新增独立 `#updates` 页。
-- 测试：`node --test` **120/120** 通过（`America/Toronto` / `Asia/Shanghai` / `Asia/Seoul` / `UTC` 四时区全绿）。
+- 2026-11-28：`v1.1.0` 第二批升级已通过实测、重新打包 `ivedue-v1.1.0.zip`、部署线上 `https://ivedue.hangchicken.com` 并推送 GitHub：
+  1. **Grades & What-If 成绩推演 + 教室防窥（`#grades`）**：复用既有 `assignment_groups` + `courses?include[]=total_scores`（零新增权限），同时支持加权大纲组（`group_weight`）与 Ivey 常见 100 分制课程；采用 **Smart Ungraded** 口径（未出分期末不拉低当前均分），支持任意作业本地输入 **What-If** 分数实时推演，并提供一键 **Hide scores（`•••%`）** 教室防窥模式。
+  2. **全局即时搜索（`/`）与一键 `.ics` 日历导出**：Full View 顶部新增即时搜索框（按 `/` 聚焦、`Esc` 清空，跨 `Dues`、`Grades`、`Updates` 实时过滤）；Calendar 与 Settings 新增纯本地 RFC 5545 `.ics` 导出，一键导入 Apple / Google / Outlook 日历。
+  3. **双端 Common Questions (FAQ) 与开源致谢**：插件 `Settings` 与官网同步内置折叠式 `Common questions`；在 `README.md`、插件 `Settings` 与官网底部明确附上 `@cure53/DOMPurify` 超链接致谢，并按现阶段要求移除全部 `WatToDue` 字样。
+  4. **官网全面升级（`site/ivedue-worker.js`）**：升级 Omnibox 搜索匹配 `<title>` 与 `/icon.svg` 路由、注入 Schema.org `SoftwareApplication` + `FAQPage` JSON-LD、采用暖调径向画布 + 双栏 Hero 4 视图实时交互工作台（`01 Dues / 02 Session #10 / 03 Grades What-If / 04 Updates`）+ `Inside the Extension` 导览 + `No Backend` 三步数据流图 + `/terms` 页面。
+  5. **第一批 `v1.1.0` 底座**：Session `#N` 模块直达与 `Prep/Post Work` 抽屉、事件细分（`Exam` / `Class` 等）、统一通知流 `Updates`（成绩/DDL/公告/站内信）、工具栏角标三档切换。
+- 测试：`node --test` **124/124** 通过（`America/Toronto` / `Asia/Shanghai` / `Asia/Seoul` / `UTC` 四时区全绿）。
 
 ## Next
 - 等 Chrome Web Store 上的 `v1.0.0` 初审通过后，上传本地 `ivedue-v1.1.0.zip` 作为更新包，并在 `site/ivedue-worker.js` 中将安装按钮切换为正式商店链接。
+- 后续可选功能池（来自 Inbox #8 盘点）：Course Files 课件搜索与一键批量打包 ZIP（可内嵌 `101arrowz/fflate` 并致谢）、Learning Team 小组名册速查（`/api/v1/users/self/groups`）；等 IveDue 形成完整独立特色后再补上对 WatToDue 的专门鸣谢。
