@@ -1,0 +1,113 @@
+[
+  {
+    "context_type": "Course",
+    "course_id": "1001",
+    "context_name": "1001-Digital Strategy",
+    "plannable_type": "announcement",
+    "plannable_id": "5001",
+    "plannable_date": "2026-11-17T16:23:22Z",
+    "html_url": "/courses/1001/discussion_topics/5001",
+    "new_activity": true,
+    "planner_override": null,
+    "submissions": false,
+    "plannable": {
+      "id": "5001",
+      "title": "Clarification about the Week 9 Case Assignment",
+      "read_state": "unread",
+      "created_at": "2026-11-17T16:23:22Z",
+      "updated_at": "2026-11-17T16:23:22Z"
+    }
+  },
+  {
+    "context_type": "Course",
+    "course_id": "1001",
+    "context_name": "1001-Digital Strategy",
+    "plannable_type": "calendar_event",
+    "plannable_id": "6001",
+    "plannable_date": "2026-11-19T16:30:00Z",
+    "html_url": "https://learn.ivey.ca/calendar?event_id=6001&include_contexts=course_1001",
+    "new_activity": false,
+    "planner_override": null,
+    "submissions": false,
+    "plannable": {
+      "id": "6001",
+      "title": "1001-Digital Strategy (Session 9)",
+      "description": "<p><a title=\"November 19, 2026 Details (Session 9)\" href=\"courses/1001/pages/7001\" data-api-endpoint=\"https://learn.ivey.ca/api/v1/courses/1001/pages/7001\" data-api-returntype=\"Page\">November 19, 2026 Details (Session 9)</a></p>",
+      "start_at": "2026-11-19T16:30:00Z",
+      "end_at": "2026-11-19T19:30:00Z",
+      "all_day": false,
+      "location_name": "Room 101"
+    }
+  },
+  {
+    "context_type": "Course",
+    "course_id": "1001",
+    "context_name": "1001-Digital Strategy",
+    "plannable_type": "calendar_event",
+    "plannable_id": "6002",
+    "plannable_date": "2026-11-26T16:30:00Z",
+    "html_url": "https://learn.ivey.ca/calendar?event_id=6002&include_contexts=course_1001",
+    "new_activity": false,
+    "planner_override": null,
+    "submissions": false,
+    "plannable": {
+      "id": "6002",
+      "title": "1001-Digital Strategy (Session 10)",
+      "description": "<p><a title=\"November 26, 2026 Details (Session 10)\" href=\"courses/1001/pages/7002\" data-api-endpoint=\"https://learn.ivey.ca/api/v1/courses/1001/pages/7002\" data-api-returntype=\"Page\">November 26, 2026 Details (Session 10)</a></p>",
+      "start_at": "2026-11-26T16:30:00Z",
+      "end_at": "2026-11-26T19:30:00Z",
+      "all_day": false,
+      "location_name": "Room 101"
+    }
+  },
+  {
+    "context_type": "Course",
+    "course_id": "1001",
+    "context_name": "1001-Digital Strategy",
+    "plannable_type": "assignment",
+    "plannable_id": "3002",
+    "plannable_date": "2026-11-30T04:59:59Z",
+    "html_url": "/courses/1001/assignments/3002",
+    "new_activity": false,
+    "planner_override": null,
+    "submissions": {
+      "submitted": false,
+      "excused": false,
+      "graded": false,
+      "late": false,
+      "missing": false,
+      "needs_grading": false,
+      "has_feedback": false,
+      "redo_request": false,
+      "posted_at": null
+    },
+    "plannable": {
+      "id": "3002",
+      "title": "Team Strategy Report",
+      "due_at": "2026-11-30T04:59:59Z",
+      "lock_at": null,
+      "points_possible": 35
+    }
+  },
+  {
+    "context_type": "Course",
+    "course_id": "1001",
+    "context_name": "1001-Digital Strategy",
+    "plannable_type": "calendar_event",
+    "plannable_id": "6003",
+    "plannable_date": "2026-12-01T14:00:00Z",
+    "html_url": "https://learn.ivey.ca/calendar?event_id=6003&include_contexts=course_1001",
+    "new_activity": false,
+    "planner_override": null,
+    "submissions": false,
+    "plannable": {
+      "id": "6003",
+      "title": "BUS 101 Final Exam",
+      "description": "Exam",
+      "start_at": "2026-12-01T14:00:00Z",
+      "end_at": "2026-12-01T18:30:00Z",
+      "all_day": false,
+      "location_name": "TBD"
+    }
+  }
+]

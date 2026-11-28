@@ -1,0 +1,22 @@
+[
+  {
+    "id": "5001",
+    "context_code": "course_1001",
+    "title": "Clarification about the Week 9 Case Assignment",
+    "message": "<p>Hi everyone, please review the updated discussion prompts before Thursday's class session.</p>",
+    "posted_at": "2026-11-17T16:23:22Z",
+    "created_at": "2026-11-17T16:23:22Z",
+    "html_url": "https://learn.ivey.ca/courses/1001/discussion_topics/5001",
+    "url": "https://learn.ivey.ca/courses/1001/discussion_topics/5001",
+    "is_announcement": true,
+    "read_state": "unread",
+    "published": true,
+    "user_name": "Course Instructor",
+    "author": {
+      "id": "200001",
+      "display_name": "Course Instructor",
+      "avatar_image_url": "",
+      "html_url": "https://learn.ivey.ca/users/200001"
+    }
+  }
+]

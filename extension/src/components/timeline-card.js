@@ -1,0 +1,259 @@
+/**
+ * Due card + inline detail drawer.
+ * Two effortless actions on every card:
+ *   1. ↗ direct jump to the Canvas item (assignmentUrl)
+ *   2. in-place drawer with sanitized instructions + fallback to the course content hub
+ * Check-off is available on EVERY item (not gated on isGroupTask).
+ */
+
+import { h, icon, extLink } from "../utils/dom.js";
+import { getSanitizer } from "../utils/sanitize.js";
+import {
+  courseBadgeText,
+  courseColorSlot,
+  formatDueDateTime,
+  formatPoints,
+  formatRelative,
+  formatTime,
+  getDdlChangeInfo,
+  getLockInfo,
+  sourceLabel,
+  submissionTypeLabels
+} from "../utils/format.js";
+
+const OPEN_LABEL_BY_SOURCE = {
+  assignment: "Open assignment",
+  calendar_event: "Open event",
+  wiki_page: "Open page",
+  discussion_topic: "Open discussion",
+  planner_note: "Open in Canvas"
+};
+
+function badge(text, tone = "neutral", iconName = null, title = null) {
+  return h("span", { class: `td-badge td-badge--${tone}`, attrs: { title } }, iconName ? icon(iconName, { size: 12 }) : null, text);
+}
+
+export function courseChip(item) {
+  return h(
+    "span",
+    { class: "td-course", attrs: { title: item.courseName || "" }, dataset: { slot: courseColorSlot(item.courseId) } },
+    h("span", { class: "td-course-dot", attrs: { "aria-hidden": "true" } }),
+    courseBadgeText(item)
+  );
+}
+
+export function checkButton(entry, ctx) {
+  const { item, completed } = entry;
+  const label = completed ? `Mark “${item.title}” as not done` : `Mark “${item.title}” as done`;
+  return h(
+    "button",
+    {
+      class: ["td-check", completed && "is-checked"],
+      attrs: { type: "button", role: "checkbox", "aria-checked": completed ? "true" : "false", "aria-label": label, title: completed ? "Mark as not done" : "Mark as done" },
+      dataset: { focusKey: `check:${item.id}` },
+      on: {
+        click: (ev) => {
+          ev.stopPropagation();
+          ctx.onToggle(item.id, !completed);
+        }
+      }
+    },
+    icon("check", { size: 13 })
+  );
+}
+
+function jumpButton(item, compact) {
+  const label = OPEN_LABEL_BY_SOURCE[item.source] || "Open in Canvas";
+  return extLink(
+    item.assignmentUrl,
+    {
+      class: "td-jump",
+      attrs: { "aria-label": `${label}: ${item.title}`, title: `${label} ↗` },
+      dataset: { focusKey: `jump:${item.id}` },
+      on: { click: (ev) => ev.stopPropagation() }
+    },
+    compact ? null : h("span", { class: "td-jump-text", text: "Open" }),
+    icon("external", { size: 14 })
+  );
+}
+
+function statusBadges(entry, ctx) {
+  const { item, completed, isManual } = entry;
+  const out = [];
+  const src = sourceLabel(item.source);
+  if (src) out.push(badge(src, "neutral"));
+  if (item.isNew && !completed) out.push(badge("New", "accent", "sparkle"));
+  const ddl = getDdlChangeInfo(item, ctx.timeZone);
+  if (ddl) out.push(badge("DDL changed", "warn", "clock", ddl.text));
+  if (item.missing && !completed) out.push(badge("Missing", "danger", null, "Canvas marks this as missing. If it was submitted by your group, check it off."));
+  if (item.late) out.push(badge("Late", "warn"));
+  if (item.excused) out.push(badge("Excused", "neutral"));
+  if (item.isGroupTask) out.push(badge("Group", "neutral", "users"));
+  if (isManual && completed && !item.autoCompleted) out.push(badge("Checked off", "accent", "check", "Checked off manually — Canvas still shows it as not submitted"));
+  if (item.lockedForUser) out.push(badge("Locked", "neutral", "lock"));
+  return out;
+}
+
+function metaLine(entry, ctx) {
+  const { item, cls } = entry;
+  const parts = [];
+  if (item.dueAt) {
+    const prefix = item.source === "calendar_event" ? "Starts " : "";
+    parts.push(
+      h(
+        "span",
+        { class: ["td-due", `is-${entry.isPast ? "past" : cls.bucket}`], attrs: { title: `${formatDueDateTime(item.dueAt, ctx.timeZone)} (${ctx.timeZoneLabel})` } },
+        `${prefix}${ctx.compact ? formatCompactDue(entry, ctx) : formatDueDateTime(item.dueAt, ctx.timeZone)}`
+      )
+    );
+    if (!entry.completed) parts.push(h("span", { class: "td-rel", text: formatRelative(item.dueAt, ctx.now, ctx.timeZone) }));
+  } else {
+    parts.push(h("span", { class: "td-due is-no_due_date", text: "No due date" }));
+  }
+  const pts = formatPoints(item.pointsPossible);
+  if (pts && !ctx.compact) parts.push(h("span", { text: pts }));
+  if (!ctx.compact && item.source === "assignment") {
+    const types = submissionTypeLabels(item.submissionTypes);
+    if (types.length) parts.push(h("span", { class: "td-types", text: types.join(" · ") }));
+  }
+  const withSep = [];
+  parts.forEach((p, i) => {
+    if (i) withSep.push(h("span", { class: "td-sep", attrs: { "aria-hidden": "true" }, text: "·" }));
+    withSep.push(p);
+  });
+  return h("div", { class: "td-meta" }, withSep);
+}
+
+function formatCompactDue(entry, ctx) {
+  const b = entry.cls.bucket;
+  if (b === "today" || b === "tomorrow") return formatTime(entry.item.dueAt, ctx.timeZone);
+  return formatDueDateTime(entry.item.dueAt, ctx.timeZone);
+}
+
+function buildDrawer(entry, ctx) {
+  const { item } = entry;
+  const drawer = h("div", { class: "td-drawer", attrs: { id: `drawer-${item.id}`, role: "region", "aria-label": `Details for ${item.title}` } });
+  const sanitizer = getSanitizer();
+
+  const ddl = getDdlChangeInfo(item, ctx.timeZone);
+  if (ddl) {
+    drawer.append(
+      h(
+        "div",
+        { class: "td-note td-note--warn" },
+        icon("clock", { size: 14 }),
+        h("span", { class: "td-note-text" }, item.dueAt ? `Due date changed: ${ddl.from} → ${ddl.to}` : `Due date removed (was ${ddl.from})`),
+        h("button", {
+          class: "td-btn td-btn--ghost td-btn--sm",
+          attrs: { type: "button" },
+          dataset: { focusKey: `ack:${item.id}` },
+          text: "Got it",
+          on: { click: () => ctx.onAckDdl(item) }
+        })
+      )
+    );
+  }
+
+  const lock = getLockInfo(item, ctx.now, ctx.timeZone);
+  if (lock) drawer.append(h("div", { class: `td-note td-note--${lock.tone === "locked" ? "danger" : lock.tone}` }, icon("lock", { size: 14 }), h("span", { class: "td-note-text", text: lock.text })));
+
+  const body = h("div", { class: "td-prose", dataset: { scrollKey: `prose:${item.id}` } });
+  if (item.lockedForUser) {
+    const why = sanitizer.toPlainText(item.lockExplanation || "") || "This item isn’t open to students yet.";
+    body.append(h("p", { class: "td-locked-msg" }, icon("lock", { size: 14 }), h("span", { text: why })));
+  } else {
+    const { fragment, links, isEmpty } = sanitizer.sanitizeDescription(item.descriptionRawHtml);
+    if (isEmpty) {
+      body.append(h("p", { class: "td-empty-desc", text: `No instructions posted here. Check ${item.courseContentLabel || "the course page"} for details.` }));
+    } else {
+      body.append(fragment);
+      const canvasLinks = links.filter((l) => l.href !== item.assignmentUrl);
+      if (canvasLinks.length) {
+        drawer.dataset.links = String(canvasLinks.length);
+        body.append(
+          h(
+            "div",
+            { class: "td-links" },
+            h("div", { class: "td-links-title", text: "Links in this description" }),
+            h(
+              "ul",
+              {},
+              canvasLinks.slice(0, 12).map((l) =>
+                h(
+                  "li",
+                  {},
+                  extLink(
+                    l.href,
+                    { class: "td-link-row", allowMailto: true },
+                    icon(l.kind === "external" ? "external" : l.kind === "email" ? "mail" : "link", { size: 13 }),
+                    h("span", { text: l.text }),
+                    l.kind === "external" && l.host ? h("span", { class: "td-link-host", text: l.host }) : null
+                  )
+                )
+              )
+            )
+          )
+        );
+      }
+    }
+  }
+  drawer.append(body);
+
+  const footer = h("div", { class: "td-drawer-footer" });
+  footer.append(
+    extLink(item.assignmentUrl, { class: "td-btn td-btn--primary", dataset: { focusKey: `open:${item.id}` } }, `${OPEN_LABEL_BY_SOURCE[item.source] || "Open in Canvas"}`, icon("external", { size: 14 })),
+    extLink(item.courseContentUrl, { class: "td-btn", dataset: { focusKey: `hub:${item.id}` } }, `Open ${item.courseContentLabel || "Course Home"}`, icon("external", { size: 14 }))
+  );
+  if (entry.isManual) {
+    footer.append(
+      h(
+        "button",
+        {
+          class: "td-btn td-btn--ghost",
+          attrs: { type: "button", title: "Forget your manual check-off and follow Canvas’s submission status again" },
+          dataset: { focusKey: `reset:${item.id}` },
+          on: { click: () => ctx.onResetOverride(item.id) }
+        },
+        icon("undo", { size: 14 }),
+        "Use Canvas status"
+      )
+    );
+  }
+  drawer.append(footer);
+  return drawer;
+}
+
+/**
+ * @param entry { item, completed, isManual, cls }
+ * @param ctx { timeZone, timeZoneLabel, now, compact, expandedIds:Set, onToggle, onExpand, onAckDdl, onResetOverride }
+ */
+export function createDueCard(entry, ctx) {
+  const { item, completed, cls } = entry;
+  const expanded = ctx.expandedIds.has(item.id);
+  const tone = completed ? "done" : entry.isPast ? "past" : cls.bucket;
+
+  const titleBtn = h(
+    "button",
+    {
+      class: "td-card-main",
+      attrs: { type: "button", "aria-expanded": expanded ? "true" : "false", "aria-controls": `drawer-${item.id}` },
+      dataset: { focusKey: `card:${item.id}` },
+      on: { click: () => ctx.onExpand(item.id) }
+    },
+    h("div", { class: "td-card-top" }, courseChip(item), statusBadges(entry, ctx)),
+    h("div", { class: "td-title", text: item.title || "Untitled" }),
+    metaLine(entry, ctx)
+  );
+
+  const card = h(
+    "li",
+    { class: ["td-card", `is-${tone}`, expanded && "is-expanded", ctx.compact && "is-compact"], dataset: { id: item.id } },
+    h("div", { class: "td-card-row" }, checkButton(entry, ctx), titleBtn, jumpButton(item, ctx.compact))
+  );
+  if (expanded) card.append(buildDrawer(entry, ctx));
+  return card;
+}
+
+export function createCardList(entries, ctx) {
+  return h("ul", { class: "td-list", attrs: { role: "list" } }, entries.map((e) => createDueCard(e, ctx)));
+}

@@ -1,0 +1,11 @@
+[
+  { "id": "home", "label": "Home", "type": "internal", "html_url": "/courses/1001", "visibility": "public", "hidden": false },
+  { "id": "announcements", "label": "Announcements", "type": "internal", "html_url": "/courses/1001/announcements", "visibility": "public", "hidden": false },
+  { "id": "syllabus", "label": "Syllabus", "type": "internal", "html_url": "/courses/1001/assignments/syllabus", "visibility": "public", "hidden": false },
+  { "id": "context_external_tool_501", "label": "Session Summary", "type": "external", "html_url": "/courses/1001/external_tools/501", "visibility": "member", "hidden": false },
+  { "id": "assignments", "label": "Assignments", "type": "internal", "html_url": "/courses/1001/assignments", "visibility": "public", "hidden": false },
+  { "id": "discussions", "label": "Discussions", "type": "internal", "html_url": "/courses/1001/discussion_topics", "visibility": "public", "hidden": false },
+  { "id": "grades", "label": "Grades", "type": "internal", "html_url": "/courses/1001/grades", "visibility": "public", "hidden": false },
+  { "id": "people", "label": "People", "type": "internal", "html_url": "/courses/1001/users", "visibility": "public", "hidden": false },
+  { "id": "context_external_tool_502", "label": "Course Outline", "type": "external", "html_url": "/courses/1001/external_tools/502", "visibility": "member", "hidden": false }
+]

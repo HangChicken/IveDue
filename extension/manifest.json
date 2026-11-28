@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "IveDue",
+  "short_name": "IveDue",
+  "version": "1.0.0",
+  "description": "Read-only Canvas due tracker for learn.ivey.ca. Independent student project, not affiliated with Ivey, Western or Instructure.",
+  "permissions": [
+    "storage",
+    "alarms"
+  ],
+  "host_permissions": [
+    "https://learn.ivey.ca/*"
+  ],
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "IveDue",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

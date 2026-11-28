@@ -1,0 +1,71 @@
+[
+  {
+    "id": "2001",
+    "name": "Assignments",
+    "position": 1,
+    "group_weight": 0,
+    "assignments": [
+      {
+        "id": "3001",
+        "course_id": "1001",
+        "assignment_group_id": "2001",
+        "name": "Class Contribution",
+        "description": "<p>Synthetic fixture description for an undated in-class participation grade.</p>",
+        "due_at": null,
+        "unlock_at": null,
+        "lock_at": null,
+        "locked_for_user": false,
+        "points_possible": 30,
+        "group_category_id": null,
+        "submission_types": ["none"],
+        "html_url": "https://learn.ivey.ca/courses/1001/assignments/3001",
+        "published": true,
+        "workflow_state": "published",
+        "submission": {
+          "id": "90001",
+          "assignment_id": "3001",
+          "user_id": "100001",
+          "workflow_state": "unsubmitted",
+          "submitted_at": null,
+          "missing": false,
+          "late": false,
+          "excused": null
+        }
+      },
+      {
+        "id": "3002",
+        "course_id": "1001",
+        "assignment_group_id": "2001",
+        "name": "Team Strategy Report",
+        "description": "<p>Prepare a <strong>team strategy report</strong> summarizing course frameworks. Refer to the <a href=\"/courses/1001/files/9001\">project rubric</a>.</p><p><strong>Due Date: November 29th, 2026 at 11:59pm</strong></p>",
+        "due_at": "2026-11-30T04:59:59Z",
+        "unlock_at": null,
+        "lock_at": null,
+        "locked_for_user": false,
+        "points_possible": 35,
+        "group_category_id": "4001",
+        "submission_types": ["online_upload"],
+        "html_url": "https://learn.ivey.ca/courses/1001/assignments/3002",
+        "published": true,
+        "workflow_state": "published",
+        "submission": {
+          "id": "90002",
+          "assignment_id": "3002",
+          "user_id": "100001",
+          "workflow_state": "unsubmitted",
+          "submitted_at": null,
+          "missing": false,
+          "late": false,
+          "excused": null
+        }
+      }
+    ]
+  },
+  {
+    "id": "2002",
+    "name": "Imported Assignments",
+    "position": 2,
+    "group_weight": 0,
+    "assignments": []
+  }
+]

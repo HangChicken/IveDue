@@ -1,0 +1,362 @@
+/**
+ * Pure, DOM-free view-model helpers for the UI layer.
+ * All calendar math goes through M1 date-utils (Intl + explicit timeZone) — never local getDate().
+ */
+
+import {
+  DEFAULT_TIME_ZONE,
+  addCalendarDays,
+  calendarDayDiff,
+  classifyDueBucket,
+  getDateKeyInTimeZone,
+  resolveTimeZone
+} from "../services/date-utils.js";
+import { computeEffectiveCompleted } from "../services/storage-manager.js";
+import { isPastNonSubmittable } from "./due-rules.js";
+
+const fmtCache = new Map();
+function fmt(timeZone, options) {
+  const key = `${timeZone}|${JSON.stringify(options)}`;
+  let f = fmtCache.get(key);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-US", { timeZone, ...options });
+    fmtCache.set(key, f);
+  }
+  return f;
+}
+
+function toDate(iso) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+export function resolveDisplayTimeZone(pref) {
+  return resolveTimeZone(pref || DEFAULT_TIME_ZONE);
+}
+
+/** "Sun, Nov 29 · 11:59 PM" */
+export function formatDueDateTime(iso, timeZone = DEFAULT_TIME_ZONE) {
+  const d = toDate(iso);
+  if (!d) return "";
+  const tz = resolveTimeZone(timeZone);
+  const date = fmt(tz, { weekday: "short", month: "short", day: "numeric" }).format(d);
+  return `${date} · ${formatTime(iso, tz)}`;
+}
+
+/** "11:59 PM" */
+export function formatTime(iso, timeZone = DEFAULT_TIME_ZONE) {
+  const d = toDate(iso);
+  if (!d) return "";
+  return fmt(resolveTimeZone(timeZone), { hour: "numeric", minute: "2-digit" }).format(d);
+}
+
+/** "Nov 29" */
+export function formatShortDate(iso, timeZone = DEFAULT_TIME_ZONE) {
+  const d = toDate(iso);
+  if (!d) return "";
+  return fmt(resolveTimeZone(timeZone), { month: "short", day: "numeric" }).format(d);
+}
+
+/** "EST" / "EDT" / "GMT+8" for the given instant */
+export function timeZoneShortName(timeZone = DEFAULT_TIME_ZONE, at = new Date()) {
+  const tz = resolveTimeZone(timeZone);
+  const part = fmt(tz, { timeZoneName: "short" })
+    .formatToParts(at)
+    .find((p) => p.type === "timeZoneName");
+  return part ? part.value : tz;
+}
+
+/** Calendar-date heading from a "YYYY-MM-DD" key: "Sunday, November 29" */
+export function formatDayHeading(dateKey, { withYear = false } = {}) {
+  const [y, m, d] = String(dateKey).split("-").map(Number);
+  const opts = { weekday: "long", month: "long", day: "numeric" };
+  if (withYear) opts.year = "numeric";
+  return fmt("UTC", opts).format(new Date(Date.UTC(y, m - 1, d)));
+}
+
+/** "November 2026" */
+export function formatMonthTitle(year, month) {
+  return fmt("UTC", { month: "long", year: "numeric" }).format(new Date(Date.UTC(year, month - 1, 1)));
+}
+
+/**
+ * Human relative urgency, e.g. "in 45 min", "in 6h", "tomorrow", "in 3 days", "2h ago", "3 days ago".
+ * Day granularity is calendar-based in `timeZone`.
+ */
+export function formatRelative(iso, now = new Date(), timeZone = DEFAULT_TIME_ZONE) {
+  const d = toDate(iso);
+  if (!d) return "";
+  const diffMs = d.getTime() - now.getTime();
+  const cls = classifyDueBucket(iso, now, timeZone);
+  const absMin = Math.round(Math.abs(diffMs) / 60_000);
+  if (diffMs >= 0) {
+    if (absMin < 60) return `in ${Math.max(absMin, 1)} min`;
+    if (cls.dayDiff === 0) return `in ${Math.round(absMin / 60)}h`;
+    if (cls.dayDiff === 1) return "tomorrow";
+    return `in ${cls.dayDiff} days`;
+  }
+  if (absMin < 60) return `${Math.max(absMin, 1)} min ago`;
+  // Same calendar day (incl. 25h DST fall-back days) → hours, never "0 days ago"
+  if (absMin < 24 * 60 || cls.dayDiff === 0) return `${Math.round(absMin / 60)}h ago`;
+  const days = Math.abs(cls.dayDiff);
+  return days === 1 ? "yesterday" : `${days} days ago`;
+}
+
+/**
+ * Enabled course set for UI filtering.
+ * `enabledCourseIds === null` → courses flagged `defaultEnabled`.
+ * Returns null when no catalog is known yet (show everything).
+ */
+export function getEnabledCourseIdSet(courses, enabledCourseIds) {
+  const list = Array.isArray(courses) ? courses : [];
+  // Mirror the SW: date-restricted courses are never synced, whatever the prefs say.
+  const restricted = new Set(list.filter((c) => c && c.accessRestricted).map((c) => String(c.id)));
+  if (Array.isArray(enabledCourseIds)) {
+    return new Set(enabledCourseIds.map(String).filter((id) => !restricted.has(id)));
+  }
+  if (list.length === 0) return null;
+  return new Set(list.filter((c) => c && c.defaultEnabled && !c.accessRestricted).map((c) => String(c.id)));
+}
+
+export const AGENDA_SECTIONS = Object.freeze([
+  { key: "overdue", label: "Overdue" },
+  { key: "today", label: "Today" },
+  { key: "tomorrow", label: "Tomorrow" },
+  { key: "this_week", label: "Next 7 days" },
+  { key: "later", label: "Later" }
+]);
+
+/**
+ * Build the Agenda view-model.
+ * effectiveCompleted is computed here at render time — never stored.
+ */
+export function buildDueModel({
+  dues = [],
+  manualOverrides = {},
+  now = new Date(),
+  timeZone = DEFAULT_TIME_ZONE,
+  enabledCourseIds = null
+} = {}) {
+  const tz = resolveTimeZone(timeZone);
+  const entries = [];
+  for (const item of Array.isArray(dues) ? dues : []) {
+    if (!item || typeof item.id !== "string") continue;
+    // Personal planner notes carry courseId "" and are never filtered by course prefs.
+    if (enabledCourseIds && item.courseId && !enabledCourseIds.has(String(item.courseId))) continue;
+    const completed = computeEffectiveCompleted(item, manualOverrides);
+    const cls = classifyDueBucket(item.dueAt, now, tz);
+    const isManual = Object.prototype.hasOwnProperty.call(manualOverrides || {}, item.id);
+    const isPast = !completed && isPastNonSubmittable(item, now);
+    entries.push({ item, completed, isManual, isPast, cls });
+  }
+
+  const byKey = Object.fromEntries(AGENDA_SECTIONS.map((s) => [s.key, []]));
+  const noDue = [];
+  const completed = [];
+  const past = [];
+  for (const e of entries) {
+    if (e.completed) completed.push(e);
+    else if (e.cls.bucket === "no_due_date") noDue.push(e);
+    else if (e.isPast) past.push(e);
+    else byKey[e.cls.bucket].push(e);
+  }
+
+  const asc = (a, b) => Date.parse(a.item.dueAt) - Date.parse(b.item.dueAt);
+  for (const list of Object.values(byKey)) list.sort(asc);
+  noDue.sort((a, b) => String(a.item.courseCode).localeCompare(String(b.item.courseCode)) || String(a.item.title).localeCompare(String(b.item.title)));
+  past.sort((a, b) => Date.parse(b.item.dueAt) - Date.parse(a.item.dueAt));
+  completed.sort((a, b) => {
+    const da = a.item.dueAt ? Date.parse(a.item.dueAt) : -Infinity;
+    const db = b.item.dueAt ? Date.parse(b.item.dueAt) : -Infinity;
+    return db - da;
+  });
+
+  const sections = AGENDA_SECTIONS.map((s) => ({ ...s, entries: byKey[s.key] }));
+  const urgent = byKey.overdue.length + byKey.today.length + byKey.tomorrow.length + byKey.this_week.length;
+  return {
+    entries,
+    sections,
+    noDue,
+    past,
+    completed,
+    counts: {
+      total: entries.length,
+      open: entries.length - completed.length - past.length,
+      urgent,
+      overdue: byKey.overdue.length,
+      noDue: noDue.length,
+      past: past.length,
+      completed: completed.length
+    }
+  };
+}
+
+/** lockAt / unlockAt messaging. Returns null or { tone: "locked"|"warn"|"muted", text } */
+export function getLockInfo(item, now = new Date(), timeZone = DEFAULT_TIME_ZONE) {
+  if (!item) return null;
+  const unlock = toDate(item.unlockAt);
+  if (unlock && unlock.getTime() > now.getTime()) {
+    return { tone: "muted", text: `Opens ${formatDueDateTime(item.unlockAt, timeZone)}` };
+  }
+  const lock = toDate(item.lockAt);
+  if (!lock) return null;
+  const due = toDate(item.dueAt);
+  const nowMs = now.getTime();
+  if (lock.getTime() <= nowMs) {
+    return { tone: "locked", text: `Closed ${formatDueDateTime(item.lockAt, timeZone)}` };
+  }
+  if (due && Math.abs(lock.getTime() - due.getTime()) < 60_000) {
+    return { tone: "muted", text: "Hard deadline · no late submissions" };
+  }
+  if (due && due.getTime() <= nowMs) {
+    return { tone: "warn", text: `Late submissions until ${formatDueDateTime(item.lockAt, timeZone)}` };
+  }
+  const soon = lock.getTime() - nowMs < 48 * 3_600_000;
+  return { tone: soon ? "warn" : "muted", text: `Closes ${formatDueDateTime(item.lockAt, timeZone)}` };
+}
+
+/** DDL-changed info for the badge, or null. */
+export function getDdlChangeInfo(item, timeZone = DEFAULT_TIME_ZONE) {
+  if (!item || !item.dueChangedAt) return null;
+  const from = item.previousDueAt ? formatDueDateTime(item.previousDueAt, timeZone) : "no due date";
+  const to = item.dueAt ? formatDueDateTime(item.dueAt, timeZone) : "no due date";
+  return { from, to, text: item.dueAt ? `Moved from ${from}` : "Due date removed" };
+}
+
+const SUBMISSION_LABELS = Object.freeze({
+  online_upload: "File upload",
+  online_text_entry: "Text entry",
+  online_url: "Website URL",
+  media_recording: "Media",
+  student_annotation: "Annotation",
+  online_quiz: "Quiz",
+  external_tool: "External tool",
+  discussion_topic: "Discussion",
+  on_paper: "On paper",
+  none: "No submission",
+  not_graded: "Not graded",
+  wiki_page: "Page"
+});
+
+export function submissionTypeLabels(types) {
+  if (!Array.isArray(types)) return [];
+  const out = [];
+  for (const t of types) {
+    if (typeof t !== "string" || !t) continue;
+    const label = SUBMISSION_LABELS[t] || t.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+    if (!out.includes(label)) out.push(label);
+  }
+  return out;
+}
+
+const SOURCE_LABELS = Object.freeze({
+  assignment: null,
+  calendar_event: "Event",
+  planner_note: "Note",
+  wiki_page: "Page",
+  discussion_topic: "Discussion"
+});
+
+export function sourceLabel(source) {
+  return SOURCE_LABELS[source] ?? null;
+}
+
+export function formatPoints(points) {
+  if (typeof points !== "number" || !Number.isFinite(points)) return "";
+  const n = Number.isInteger(points) ? String(points) : points.toFixed(1).replace(/\.0$/, "");
+  return `${n} pt${points === 1 ? "" : "s"}`;
+}
+
+export function courseBadgeText(item) {
+  const code = String(item?.courseCode || "").trim();
+  return code || String(item?.courseName || "Course").trim();
+}
+
+/** Deterministic 0..7 accent slot for a course id (stable across sessions). */
+export function courseColorSlot(courseId) {
+  let h = 0;
+  for (const ch of String(courseId)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h % 8;
+}
+
+/** { year, month } of a "YYYY-MM-DD" key */
+export function monthOfDateKey(dateKey) {
+  const [year, month] = String(dateKey).split("-").map(Number);
+  return { year, month };
+}
+
+export function shiftMonth(year, month, delta) {
+  const idx = year * 12 + (month - 1) + delta;
+  return { year: Math.floor(idx / 12), month: (idx % 12) + 1 };
+}
+
+/**
+ * Month grid of whole weeks (5 or 6 rows × 7) as "YYYY-MM-DD" keys. Pure calendar math.
+ * weekStartsOn: 0 = Sunday, 1 = Monday.
+ */
+export function buildMonthGrid(year, month, { weekStartsOn = 0 } = {}) {
+  const firstKey = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-01`;
+  const firstDow = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
+  const lead = (firstDow - weekStartsOn + 7) % 7;
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const rows = Math.ceil((lead + daysInMonth) / 7);
+  const start = addCalendarDays(firstKey, -lead);
+  const weeks = [];
+  for (let r = 0; r < rows; r++) {
+    const week = [];
+    for (let c = 0; c < 7; c++) {
+      const dateKey = addCalendarDays(start, r * 7 + c);
+      const [, m, d] = dateKey.split("-").map(Number);
+      week.push({ dateKey, day: d, inMonth: m === month });
+    }
+    weeks.push(week);
+  }
+  return weeks;
+}
+
+export function weekdayLabels({ weekStartsOn = 0 } = {}) {
+  const base = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  return [...base.slice(weekStartsOn), ...base.slice(0, weekStartsOn)];
+}
+
+/** Group dated entries by their dateKey in the display timezone. */
+export function groupEntriesByDateKey(entries) {
+  const map = new Map();
+  for (const e of entries || []) {
+    const key = e?.cls?.dateKey;
+    if (!key) continue;
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(e);
+  }
+  for (const list of map.values()) list.sort((a, b) => Date.parse(a.item.dueAt) - Date.parse(b.item.dueAt));
+  return map;
+}
+
+export function todayKey(now = new Date(), timeZone = DEFAULT_TIME_ZONE) {
+  return getDateKeyInTimeZone(now, resolveTimeZone(timeZone));
+}
+
+export function daysBetweenKeys(a, b) {
+  return calendarDayDiff(a, b);
+}
+
+/** Announcements to show: enabled courses, newest first, capped. */
+export function selectAnnouncements(announcements, enabledCourseIds, { limit = 8 } = {}) {
+  const list = (Array.isArray(announcements) ? announcements : []).filter(
+    (a) => a && (!enabledCourseIds || enabledCourseIds.has(String(a.courseId)))
+  );
+  list.sort((a, b) => (Date.parse(b.postedAt) || 0) - (Date.parse(a.postedAt) || 0));
+  return list.slice(0, limit);
+}
+
+export function formatSyncAge(iso, now = new Date()) {
+  const d = toDate(iso);
+  if (!d) return "Never synced";
+  const min = Math.round((now.getTime() - d.getTime()) / 60_000);
+  if (min < 1) return "Synced just now";
+  if (min < 60) return `Synced ${min} min ago`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `Synced ${h}h ago`;
+  return `Synced ${Math.round(h / 24)}d ago`;
+}
