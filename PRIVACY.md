@@ -17,7 +17,7 @@ When you are signed in to `learn.ivey.ca`, IveDue uses your existing browser ses
 It never submits, edits, deletes, or marks anything in Canvas. It never reads your password and only accesses `learn.ivey.ca` (and Canvas's own file-storage domain when an assignment description embeds a Canvas-hosted image).
 
 ## 3. Where Data Is Stored
-- All cached items, settings (enabled courses, toolbar badge mode, grade privacy toggle, time zone, theme), and manual check-offs are stored locally in `chrome.storage.local`.
+- All cached items, settings (enabled courses, toolbar badge mode, local syllabus/Contribution weights, grade privacy toggle, time zone, theme), and manual check-offs are stored locally in `chrome.storage.local`.
 - Zero external servers, zero analytics, zero telemetry, zero remote code.
 - Third-party images inside assignment descriptions are converted into plain links so external tracking pixels are never loaded automatically.
 

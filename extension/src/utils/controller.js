@@ -20,6 +20,7 @@ export function createController({ render }) {
     expandedIds: new Set(),
     expandedAnnIds: new Set(),
     expandedGradeCourseIds: new Set(),
+    editingAllocCourseIds: new Set(),
     openFolds: new Set(),
     filter: "all", // "all" | "tasks" | "classes"
     notifFilter: "all", // "all" | "grade" | "ddl" | "announcement" | "inbox"
@@ -238,6 +239,13 @@ export function createController({ render }) {
       const cid = String(courseId);
       if (ui.expandedGradeCourseIds.has(cid)) ui.expandedGradeCourseIds.delete(cid);
       else ui.expandedGradeCourseIds.add(cid);
+      rerender();
+    },
+
+    toggleAllocEditor(courseId) {
+      const cid = String(courseId);
+      if (ui.editingAllocCourseIds.has(cid)) ui.editingAllocCourseIds.delete(cid);
+      else ui.editingAllocCourseIds.add(cid);
       rerender();
     },
 

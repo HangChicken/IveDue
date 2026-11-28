@@ -424,16 +424,43 @@ function updatesView(v, ctl, notifModel) {
 function gradesView(v, ctl) {
   const first = firstRunState(v, { onRetry: () => ctl.refresh(), large: true });
   if (first) return [first];
+  const currentAllocations = v.state[STORAGE_KEYS.GRADE_ALLOCATIONS] || {};
   return [
     createGradesView({
       grades: v.state[STORAGE_KEYS.TERM_GRADES],
       enabledCourseIds: v.enabled,
       hideGrades: Boolean(v.state[STORAGE_KEYS.HIDE_GRADES]),
       whatIfScores: ctl.ui.whatIfScores,
+      gradeAllocations: currentAllocations,
       expandedCourseIds: ctl.ui.expandedGradeCourseIds,
+      editingAllocCourseIds: ctl.ui.editingAllocCourseIds,
       searchQuery: ctl.ui.searchQuery,
       timeZone: v.timeZone,
       onToggleCourse: ctl.toggleGradeCourse,
+      onToggleAllocEditor: ctl.toggleAllocEditor,
+      onSaveAllocation: async (courseId, nextAlloc) => {
+        const updated = { ...currentAllocations };
+        if (
+          !nextAlloc ||
+          (!nextAlloc.contributionWeight &&
+            (!nextAlloc.groupWeights || !Object.keys(nextAlloc.groupWeights).length))
+        ) {
+          delete updated[courseId];
+        } else {
+          updated[courseId] = nextAlloc;
+        }
+        const res = await send({
+          type: "updatePrefs",
+          prefs: { gradeAllocations: updated },
+          resync: false
+        });
+        if (!res?.ok) {
+          ctl.showToast("Couldn’t save syllabus weights.", "warn");
+          return;
+        }
+        ctl.ui.editingAllocCourseIds.delete(String(courseId));
+        ctl.showToast(nextAlloc ? "Saved local syllabus weights" : "Reset to Canvas defaults", "accent");
+      },
       onToggleHide: async (hideGrades) => {
         const res = await send({ type: "updatePrefs", prefs: { hideGrades }, resync: false });
         if (!res?.ok) ctl.showToast("Couldn’t save preference.", "warn");

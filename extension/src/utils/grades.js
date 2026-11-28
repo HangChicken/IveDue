@@ -1,13 +1,16 @@
 /**
- * Pure, dependency-free Course Grade & What-If calculator (`extension/src/utils/grades.js`).
+ * Pure, dependency-free Course Grade, What-If & Ivey Syllabus Allocation calculator
+ * (`extension/src/utils/grades.js`).
  *
- * Handles both syllabus models used on learn.ivey.ca:
- *   1. Weighted Assignment Groups (`weighted === true`, when group weights > 0):
- *      Computes each active group's percentage over graded (or What-If) items, then normalizes
- *      over the sum of weights of groups that have at least one graded/What-If item ("Smart Ungraded").
- *   2. Points-Based Courses (`weighted === false`, common at Ivey where total points = 100):
- *      Computes total earned points / total graded (or What-If) pointsPossible, while also
- *      reporting total graded points vs remaining ungraded points.
+ * Handles three syllabus models encountered on learn.ivey.ca:
+ *   1. Weighted Assignment Groups (`group_weight > 0` in Canvas)
+ *   2. Points-Based Courses (`group_weight === 0`, common at Ivey where deliverables sum to 100 pts)
+ *   3. Local Syllabus / Contribution Allocation (`courseAllocation`):
+ *      Because many Ivey courses define Class Contribution (30%–50%) and final category weights
+ *      inside PDF Course Outlines rather than Canvas's gradebook, students can optionally specify
+ *      `contributionWeight`, `contributionScore`, and/or `groupWeights` locally.
+ *      - If `contributionWeight > 0` and Canvas groups have 0 explicit weights, the remaining
+ *        `(100 - contributionWeight)%` is automatically assigned across graded Canvas coursework!
  */
 
 export function isItemGraded(item) {
@@ -15,14 +18,20 @@ export function isItemGraded(item) {
   return typeof item.score === "number" && Number.isFinite(item.score);
 }
 
+function validWeight(n) {
+  return typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : null;
+}
+
 /**
- * Compute live course standing with optional local `whatIfScores` (`Record<itemId, number>`).
+ * Compute live course standing with optional local `whatIfScores` (`Record<itemId, number>`)
+ * and optional saved `courseAllocation` (`{ contributionWeight?, contributionScore?, groupWeights? }`).
  */
-export function computeCourseStanding(courseGrade, whatIfScores = {}) {
+export function computeCourseStanding(courseGrade, whatIfScores = {}, courseAllocation = null) {
   if (!courseGrade || !Array.isArray(courseGrade.groups)) {
     return {
       percent: null,
       isWhatIf: false,
+      hasCustomAllocation: false,
       weighted: false,
       earnedPoints: 0,
       gradedPoints: 0,
@@ -36,23 +45,61 @@ export function computeCourseStanding(courseGrade, whatIfScores = {}) {
   }
 
   const whatIf = whatIfScores && typeof whatIfScores === "object" ? whatIfScores : {};
-  const totalGroupWeight = courseGrade.groups.reduce(
-    (acc, g) => acc + (typeof g.weight === "number" && g.weight > 0 ? g.weight : 0),
-    0
+  const alloc = courseAllocation && typeof courseAllocation === "object" ? courseAllocation : null;
+  const customGroupWeights =
+    alloc?.groupWeights && typeof alloc.groupWeights === "object" ? alloc.groupWeights : {};
+  const contribWeight =
+    validWeight(alloc?.contributionWeight) !== null && alloc.contributionWeight > 0
+      ? Math.min(100, alloc.contributionWeight)
+      : 0;
+  const hasCustomGroupWeights = Object.values(customGroupWeights).some(
+    (v) => typeof v === "number" && Number.isFinite(v) && v > 0
   );
-  const weighted = Boolean(courseGrade.applyGroupWeights || totalGroupWeight > 0);
+  const hasCustomAllocation = Boolean(contribWeight > 0 || hasCustomGroupWeights);
 
+  const rawGroups = [...courseGrade.groups];
+  if (contribWeight > 0) {
+    const cid = String(courseGrade.courseId || "course");
+    const savedScore =
+      typeof alloc?.contributionScore === "number" && Number.isFinite(alloc.contributionScore)
+        ? alloc.contributionScore
+        : null;
+    rawGroups.push({
+      id: `contrib-group:${cid}`,
+      name: "Class Contribution (Syllabus)",
+      weight: contribWeight,
+      isCustomContribution: true,
+      items: [
+        {
+          id: `contrib:${cid}`,
+          title: "Class Contribution (from Course Outline)",
+          pointsPossible: 100,
+          score: savedScore,
+          excused: false,
+          omitFromFinalGrade: false,
+          isCustomContribution: true
+        }
+      ]
+    });
+  }
+
+  // First pass: evaluate items & points per group
   let totalEarnedPts = 0;
   let totalGradedPts = 0;
   let totalCoursePts = 0;
-  let weightedSum = 0;
-  let activeWeightSum = 0;
+  let canvasGradedEarned = 0;
+  let canvasGradedPossible = 0;
   let gradedCount = 0;
   let totalCount = 0;
   let isWhatIf = false;
 
-  const groupSummaries = courseGrade.groups.map((group) => {
-    const weight = typeof group.weight === "number" && group.weight > 0 ? group.weight : 0;
+  const evaluatedGroups = rawGroups.map((group) => {
+    const overrideW = group.isCustomContribution
+      ? contribWeight
+      : validWeight(customGroupWeights[group.id]);
+    const baseW = typeof group.weight === "number" && group.weight > 0 ? group.weight : 0;
+    const weight = overrideW !== null ? overrideW : baseW;
+
     let gEarned = 0;
     let gGradedPossible = 0;
     let gTotalPossible = 0;
@@ -72,15 +119,21 @@ export function computeCourseStanding(courseGrade, whatIfScores = {}) {
       if (active && pts > 0) {
         gTotalPossible += pts;
         gTotalCount += 1;
-        totalCoursePts += pts;
+        if (!group.isCustomContribution) {
+          totalCoursePts += pts;
+        }
         totalCount += 1;
 
         if (effectiveScore !== null) {
           gEarned += effectiveScore;
           gGradedPossible += pts;
           gGradedCount += 1;
-          totalEarnedPts += effectiveScore;
-          totalGradedPts += pts;
+          if (!group.isCustomContribution) {
+            totalEarnedPts += effectiveScore;
+            totalGradedPts += pts;
+            canvasGradedEarned += effectiveScore;
+            canvasGradedPossible += pts;
+          }
           gradedCount += 1;
           if (hasWhatIf) isWhatIf = true;
         }
@@ -96,15 +149,11 @@ export function computeCourseStanding(courseGrade, whatIfScores = {}) {
     });
 
     const groupPercent = gGradedPossible > 0 ? (gEarned / gGradedPossible) * 100 : null;
-    if (weighted && weight > 0 && groupPercent !== null) {
-      weightedSum += groupPercent * weight;
-      activeWeightSum += weight;
-    }
-
     return {
       id: group.id,
       name: group.name,
       weight,
+      isCustomContribution: Boolean(group.isCustomContribution),
       percent: groupPercent,
       earnedPoints: gEarned,
       gradedPoints: gGradedPossible,
@@ -115,6 +164,45 @@ export function computeCourseStanding(courseGrade, whatIfScores = {}) {
     };
   });
 
+  // Check if non-contribution groups have any explicit weights
+  const nonContribWeightSum = evaluatedGroups
+    .filter((g) => !g.isCustomContribution)
+    .reduce((acc, g) => acc + g.weight, 0);
+
+  const weighted = Boolean(
+    courseGrade.applyGroupWeights || nonContribWeightSum > 0 || contribWeight > 0
+  );
+
+  let weightedSum = 0;
+  let activeWeightSum = 0;
+  let totalWeight = nonContribWeightSum + contribWeight;
+
+  if (weighted) {
+    // Auto-bridge: if student set Class Contribution % (e.g. 35%) on an unweighted Ivey course,
+    // automatically treat all Canvas deliverables combined as the remaining (100 - 35 = 65)%!
+    if (contribWeight > 0 && nonContribWeightSum === 0) {
+      const remainderWeight = Math.max(0, 100 - contribWeight);
+      totalWeight = remainderWeight + contribWeight;
+      if (remainderWeight > 0 && canvasGradedPossible > 0) {
+        const courseworkPct = (canvasGradedEarned / canvasGradedPossible) * 100;
+        weightedSum += courseworkPct * remainderWeight;
+        activeWeightSum += remainderWeight;
+      }
+      const contribGrp = evaluatedGroups.find((g) => g.isCustomContribution);
+      if (contribGrp && contribGrp.percent !== null) {
+        weightedSum += contribGrp.percent * contribWeight;
+        activeWeightSum += contribWeight;
+      }
+    } else {
+      for (const grp of evaluatedGroups) {
+        if (grp.weight > 0 && grp.percent !== null) {
+          weightedSum += grp.percent * grp.weight;
+          activeWeightSum += grp.weight;
+        }
+      }
+    }
+  }
+
   let percent = null;
   if (weighted) {
     if (activeWeightSum > 0) {
@@ -124,11 +212,10 @@ export function computeCourseStanding(courseGrade, whatIfScores = {}) {
     percent = (totalEarnedPts / totalGradedPts) * 100;
   }
 
-  // If no individual scores are posted yet (or instructor hides item weights) but Canvas provided
-  // an official computed score and no What-If is active, surface the official standing.
   if (
     percent === null &&
     !isWhatIf &&
+    !hasCustomAllocation &&
     typeof courseGrade.officialCurrentScore === "number" &&
     Number.isFinite(courseGrade.officialCurrentScore)
   ) {
@@ -138,15 +225,16 @@ export function computeCourseStanding(courseGrade, whatIfScores = {}) {
   return {
     percent: percent !== null ? Math.round(percent * 10) / 10 : null,
     isWhatIf,
+    hasCustomAllocation,
     weighted,
     earnedPoints: Math.round(totalEarnedPts * 100) / 100,
     gradedPoints: Math.round(totalGradedPts * 100) / 100,
     totalPoints: Math.round(totalCoursePts * 100) / 100,
     gradedWeight: Math.round(activeWeightSum * 10) / 10,
-    totalWeight: Math.round(totalGroupWeight * 10) / 10,
+    totalWeight: Math.round(totalWeight * 10) / 10,
     gradedCount,
     totalCount,
-    groupSummaries
+    groupSummaries: evaluatedGroups
   };
 }
 

@@ -26,6 +26,7 @@ export const STORAGE_KEYS = Object.freeze({
   THEME: "prefs.theme",
   BADGE_MODE: "prefs.badgeMode",
   HIDE_GRADES: "prefs.hideGrades",
+  GRADE_ALLOCATIONS: "prefs.gradeAllocations",
   TERM_DUES: "term.dues",
   TERM_GRADES: "term.grades",
   TERM_ANNOUNCEMENTS: "term.announcements",
@@ -65,6 +66,7 @@ export function createDefaultState() {
     [STORAGE_KEYS.THEME]: "auto",
     [STORAGE_KEYS.BADGE_MODE]: "soon",
     [STORAGE_KEYS.HIDE_GRADES]: false,
+    [STORAGE_KEYS.GRADE_ALLOCATIONS]: {},
     [STORAGE_KEYS.TERM_DUES]: [],
     [STORAGE_KEYS.TERM_GRADES]: [],
     [STORAGE_KEYS.TERM_ANNOUNCEMENTS]: [],
@@ -265,6 +267,7 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
           [STORAGE_KEYS.CATALOG_TABS_CACHE]: {},
           [STORAGE_KEYS.CATALOG_MODULES_CACHE]: {},
           [STORAGE_KEYS.ENABLED_COURSE_IDS]: null,
+          [STORAGE_KEYS.GRADE_ALLOCATIONS]: {},
           [STORAGE_KEYS.TERM_DUES]: [],
           [STORAGE_KEYS.TERM_GRADES]: [],
           [STORAGE_KEYS.TERM_ANNOUNCEMENTS]: [],
@@ -462,7 +465,7 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
   /**
    * Atomically update user preferences (`enabledCourseIds`, `displayTimeZone`, `theme`, `badgeMode`).
    */
-  function updatePrefs({ enabledCourseIds, displayTimeZone, theme, badgeMode, hideGrades } = {}) {
+  function updatePrefs({ enabledCourseIds, displayTimeZone, theme, badgeMode, hideGrades, gradeAllocations } = {}) {
     return enqueueWrite(async () => {
       const patch = { [STORAGE_KEYS.SCHEMA_VERSION]: SCHEMA_VERSION };
       if (enabledCourseIds !== undefined) {
@@ -483,6 +486,9 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
       }
       if (typeof hideGrades === "boolean") {
         patch[STORAGE_KEYS.HIDE_GRADES] = hideGrades;
+      }
+      if (gradeAllocations !== undefined && gradeAllocations && typeof gradeAllocations === "object") {
+        patch[STORAGE_KEYS.GRADE_ALLOCATIONS] = gradeAllocations;
       }
       await storageArea.set(patch);
       return getFullState();
@@ -599,6 +605,7 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
         patch[STORAGE_KEYS.THEME] = "auto";
         patch[STORAGE_KEYS.BADGE_MODE] = "soon";
         patch[STORAGE_KEYS.HIDE_GRADES] = false;
+        patch[STORAGE_KEYS.GRADE_ALLOCATIONS] = {};
       }
       await storageArea.set(patch);
       return getFullState();

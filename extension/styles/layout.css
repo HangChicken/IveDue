@@ -165,7 +165,26 @@
 .td-whatif-input:focus { outline: none; border-color: var(--td-accent); background: var(--td-surface); }
 .td-whatif-input.is-active { border-color: var(--td-warn); font-weight: 600; color: var(--td-warn); }
 .td-whatif-denom { min-width: 38px; text-align: left; color: var(--td-text-3); }
-.td-grade-foot { display: flex; justify-content: flex-end; padding-top: 4px; }
+.td-grade-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 6px; border-top: 1px solid var(--td-border); }
+.td-grade-foot-links { display: flex; align-items: center; gap: 6px; }
+
+.td-beta-note {
+  display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px;
+  border-radius: var(--td-radius); border: 1px solid var(--td-border);
+  background: var(--td-surface-2); font-size: 12.5px; color: var(--td-text-2); line-height: 1.5;
+}
+.td-beta-note .td-badge { flex: none; margin-top: 1px; }
+
+.td-alloc-box {
+  padding: 12px 14px; border-radius: var(--td-radius-sm);
+  border: 1px solid var(--td-border-strong); background: var(--td-surface-2); display: grid; gap: 8px;
+}
+.td-alloc-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.td-alloc-link { font-size: 12px; }
+.td-alloc-desc { margin: 0; font-size: 12px; }
+.td-alloc-grid { display: grid; gap: 6px; }
+.td-alloc-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--td-text); }
+.td-alloc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 4px; }
 
 @media (max-width: 760px) {
   .td-shell { grid-template-columns: 1fr; }

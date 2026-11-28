@@ -49,6 +49,19 @@ test("computeCourseStanding handles Ivey 100-pt unweighted courses + Smart Ungra
   assert.equal(sim.isWhatIf, true);
   assert.equal(sim.gradedPoints, 100);
   assert.equal(sim.percent, 85.5);
+
+  // Local Ivey Contribution allocation on unweighted course:
+  // Written coursework = 90% (assigned remaining 65% weight) + Contribution = 80% (35% weight) -> 86.5%
+  const withContribPending = computeCourseStanding(course, {}, { contributionWeight: 35, contributionScore: null });
+  assert.equal(withContribPending.hasCustomAllocation, true);
+  assert.equal(withContribPending.weighted, true);
+  assert.equal(withContribPending.gradedWeight, 65);
+  assert.equal(withContribPending.totalWeight, 100);
+  assert.equal(withContribPending.percent, 90);
+
+  const withContribScored = computeCourseStanding(course, {}, { contributionWeight: 35, contributionScore: 80 });
+  assert.equal(withContribScored.gradedWeight, 100);
+  assert.equal(withContribScored.percent, 86.5);
 });
 
 test("computeCourseStanding handles Weighted Assignment Groups with Smart Ungraded normalization", () => {
@@ -178,6 +191,8 @@ test("GradesView and SettingsView render privacy masking, What-If inputs, FAQ, a
       whatIfScores: {}
     });
     assert.match(gradesEl.textContent, /90%/);
+    assert.match(gradesEl.textContent, /Actively improving/);
+    assert.match(gradesEl.textContent, /Set syllabus \/ Contribution %/);
     assert.ok(gradesEl.querySelector(".td-whatif-input"));
 
     const maskedEl = createGradesView({

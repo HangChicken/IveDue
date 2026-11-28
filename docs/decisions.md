@@ -10,3 +10,5 @@
 - 2026-11-28 · 合并 `/announcements`、`/users/self/activity_stream` 与 `/conversations` 为统一 `Updates` 流（清洗邮件签名尾巴，支持本地已读标记而不写回 Canvas） · 零新增权限覆盖成绩、DDL 变动、公告与站内信，严格维持只读承诺。
 - 2026-11-28 · 课程成绩计算同时兼容加权 `assignment_groups`（`group_weight > 0`）与 Ivey 常见的无权重 100 分制课程，统一采用 Smart Ungraded 分母并支持纯内存 What-If 模拟与 `hideGrades` 教室防窥开关 · 零新增 API 权限即可解决商学院学生查真实均分、算期末目标分与课堂防窥三大痛点。
 - 2026-11-28 · 现阶段移除 `README.md` 与 `site/` 中对 WatToDue 的提及，同时为内置开源库 `@cure53/DOMPurify` 在官网、README 与插件 Settings 补齐超链接致谢 · 按作者规划等 IveDue 形成完整独立特色后再做专门鸣谢，并保持开源合规透明。
+- 2026-11-28 · 推翻仿 SaaS 双栏官网骨架，改用 Editorial Case-Brief 居中首屏 + 动效翻页画册（`translate3d` 轨道切换替代易被 `display: grid` 覆盖的 `[hidden]`）+ 单栏细线 Q&A · 建立与 WatToDue 截然不同的 Ivey 商学院编辑部气质，同时根治卡片不切换问题。
+- 2026-11-28 · 针对 Ivey 课程 `Class Contribution` 常只写在 PDF Course Outline 中的情况，采用“`chrome.storage.local` 每课自定义 Contribution %（单填自动把 `100 - c%` 分配给 Canvas 作业）+ 诚实标注 Actively improving”方案 · 避开纯前端脆弱的 PDF 解析，10 秒即可让成绩推演贴合真实大纲，同时对用户保持坦诚。

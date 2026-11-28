@@ -21,7 +21,12 @@ export async function readState() {
   for (const k of [STORAGE_KEYS.TERM_DUES, STORAGE_KEYS.TERM_ANNOUNCEMENTS, STORAGE_KEYS.CATALOG_COURSES]) {
     if (!Array.isArray(state[k])) state[k] = [];
   }
-  for (const k of [STORAGE_KEYS.MANUAL_OVERRIDES, STORAGE_KEYS.KNOWN_IDS, STORAGE_KEYS.DDL_CHANGE_ACKS]) {
+  for (const k of [
+    STORAGE_KEYS.MANUAL_OVERRIDES,
+    STORAGE_KEYS.KNOWN_IDS,
+    STORAGE_KEYS.DDL_CHANGE_ACKS,
+    STORAGE_KEYS.GRADE_ALLOCATIONS
+  ]) {
     if (!state[k] || typeof state[k] !== "object") state[k] = {};
   }
   return state;
