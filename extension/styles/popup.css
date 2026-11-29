@@ -38,16 +38,6 @@ body.td-popup .td-banner { margin: 10px 12px 0; }
 }
 
 .td-pop-body { flex: 1; overflow-y: auto; padding: 10px 12px 12px; }
-.td-pop-updates {
-  display: flex; align-items: center; gap: 7px; width: 100%; margin-bottom: 10px; padding: 7px 10px;
-  border: 1px solid var(--td-border); border-radius: var(--td-radius-sm); background: var(--td-surface);
-  color: var(--td-text); font-size: 12px; font-weight: 550; text-align: left; cursor: pointer;
-  transition: background 120ms var(--td-ease), border-color 120ms var(--td-ease);
-}
-.td-pop-updates:hover { background: var(--td-hover); border-color: var(--td-border-strong); }
-.td-pop-updates.is-urgent { border-color: color-mix(in srgb, var(--td-warn) 35%, var(--td-border)); }
-.td-pop-updates > .td-icon:first-child { color: var(--td-accent-text); }
-.td-pop-updates-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .td-pop-section + .td-pop-section { margin-top: 14px; }
 .td-pop-section .td-section-title { font-size: 11px; margin-bottom: 6px; }
 
@@ -61,7 +51,13 @@ body.td-popup .td-banner { margin: 10px 12px 0; }
 .td-card.is-compact .td-drawer-footer .td-btn { height: 28px; font-size: 12px; padding: 0 10px; }
 
 .td-pop-foot {
-  display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px;
   border-top: 1px solid var(--td-border); font-size: 11.5px; color: var(--td-text-2);
 }
+.td-pop-quick { display: flex; align-items: center; gap: 8px; }
+.td-pop-qbtn {
+  padding: 2px 4px; border: 0; border-bottom: 1.5px solid var(--td-accent);
+  background: transparent; color: var(--td-text); font-size: 11.5px; font-weight: 600; cursor: pointer;
+}
+.td-pop-qbtn:hover { color: var(--td-accent-text); }
 body.td-popup .td-toast { bottom: 44px; }

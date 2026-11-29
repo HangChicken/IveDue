@@ -1,0 +1,224 @@
+/* IveDue — Breakout Rooms Smart Assistant Bar (matches uwloo.ca Swiss-editorial clarity) */
+
+.ivedue-bo-bar {
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  border: 1px solid #d5d8d3;
+  border-bottom: 2px solid #0f5c4d;
+  border-radius: 10px;
+  background: #fafaf8;
+  color: #161817;
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  display: grid;
+  gap: 10px;
+}
+
+html[data-ivedue-dark="on"] .ivedue-bo-bar {
+  background: #181a19;
+  color: #eceee9;
+  border-color: #2c312e;
+  border-bottom-color: #4fb8a1;
+}
+
+.ivedue-bo-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ivedue-bo-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+}
+
+.ivedue-bo-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e8f2ef;
+  color: #0d5244;
+}
+
+html[data-ivedue-dark="on"] .ivedue-bo-pill {
+  background: #15302a;
+  color: #7fd3bf;
+}
+
+.ivedue-bo-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ivedue-bo-lbl {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #5f635e;
+  min-width: 78px;
+}
+
+html[data-ivedue-dark="on"] .ivedue-bo-lbl {
+  color: #939892;
+}
+
+.ivedue-bo-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ivedue-bo-chip {
+  padding: 4px 9px;
+  border: 1px solid #d0d2cc;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #161817;
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.ivedue-bo-chip:hover {
+  border-color: #0f5c4d;
+}
+
+.ivedue-bo-chip.is-active,
+.ivedue-bo-chip.is-good {
+  background: #e8f2ef;
+  border-color: #0f5c4d;
+  color: #0d5244;
+  font-weight: 650;
+}
+
+html[data-ivedue-dark="on"] .ivedue-bo-chip {
+  background: #222523;
+  border-color: #3b403d;
+  color: #eceee9;
+}
+
+html[data-ivedue-dark="on"] .ivedue-bo-chip.is-active,
+html[data-ivedue-dark="on"] .ivedue-bo-chip.is-good {
+  background: #15302a;
+  border-color: #4fb8a1;
+  color: #7fd3bf;
+}
+
+.ivedue-bo-busy {
+  font-size: 12px;
+  color: #5f635e;
+}
+
+html[data-ivedue-dark="on"] .ivedue-bo-busy {
+  color: #b6bab4;
+}
+
+.ivedue-bo-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed #d5d8d3;
+}
+
+html[data-ivedue-dark="on"] .ivedue-bo-form {
+  border-top-color: #2c312e;
+}
+
+.ivedue-bo-input,
+.ivedue-bo-select {
+  height: 29px;
+  padding: 0 8px;
+  border: 1px solid #c9ccc6;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #161817;
+  font-size: 12.5px;
+}
+
+.ivedue-bo-input--sm {
+  width: 82px;
+}
+
+.ivedue-bo-input--note {
+  width: 140px;
+}
+
+html[data-ivedue-dark="on"] .ivedue-bo-input,
+html[data-ivedue-dark="on"] .ivedue-bo-select {
+  background: #1c1f1d;
+  border-color: #3a403d;
+  color: #eceee9;
+}
+
+.ivedue-bo-btn {
+  height: 29px;
+  padding: 0 11px;
+  border: 1px solid #c9ccc6;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #161817;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ivedue-bo-btn--primary {
+  background: #0f5c4d;
+  border-color: #0f5c4d;
+  color: #ffffff;
+}
+
+html[data-ivedue-dark="on"] .ivedue-bo-btn {
+  background: #222523;
+  border-color: #3b403d;
+  color: #eceee9;
+}
+
+html[data-ivedue-dark="on"] .ivedue-bo-btn--primary {
+  background: #0f5c4d;
+  border-color: #177865;
+  color: #ffffff;
+}
+
+.ivedue-bo-saved {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ivedue-bo-status {
+  font-size: 12px;
+  font-weight: 600;
+  color: #0d5244;
+}
+
+html[data-ivedue-dark="on"] .ivedue-bo-status {
+  color: #7fd3bf;
+}
+
+/* Same-origin grid helper highlights (non-destructive) */
+.ivedue-grid-dim {
+  opacity: 0.28 !important;
+}
+
+.ivedue-grid-2h-hot {
+  outline: 2px solid #f59e0b !important;
+  outline-offset: -2px;
+}
+
+.ivedue-grid-col-busy {
+  background: rgba(180, 35, 24, 0.14) !important;
+}

@@ -122,6 +122,7 @@ test("requestJson sends Accept canvas-string-ids, credentials include, strips wh
   assert.equal(capturedUrl, "https://learn.ivey.ca/api/v1/users/self");
   assert.equal(capturedInit.method, "GET");
   assert.equal(capturedInit.credentials, "include");
+  assert.equal(capturedInit.redirect, "manual");
   assert.equal(capturedInit.headers.Accept, ACCEPT_HEADER);
   assert.equal(typeof self.id, "string");
   assert.equal(self.id, bigId);
@@ -203,19 +204,56 @@ test("SessionExpiredError triggers on 401, cross-host redirect, non-JSON HTML, a
     (err) => err instanceof SessionExpiredError && err.reason === "non_json_content_type"
   );
 
-  // 4. Online network TypeError (e.g. CORS-blocked SSO redirect)
+  // 4. Opaque SSO redirect (redirect: "manual") -> SessionExpiredError("sso_redirect")
+  const clientOpaqueRedirect = createCanvasClient({
+    fetchImpl: async () => ({
+      ok: false,
+      status: 0,
+      type: "opaqueredirect",
+      redirected: true,
+      url: `${CANVAS_ORIGIN}/api/v1/users/self`,
+      headers: new Headers(),
+      async text() {
+        return "";
+      }
+    })
+  });
+  await assert.rejects(
+    () => clientOpaqueRedirect.getSelf(),
+    (err) => err instanceof SessionExpiredError && err.reason === "sso_redirect"
+  );
+
+  // 5. Transient online network TypeError (e.g. laptop wake / Wi-Fi blip) retries once and recovers!
+  let wakeAttempts = 0;
+  const clientWakeRecover = createCanvasClient({
+    isOnline: () => true,
+    networkRetryDelayMs: 0,
+    sleep: async () => {},
+    fetchImpl: async () => {
+      wakeAttempts += 1;
+      if (wakeAttempts === 1) throw new TypeError("Failed to fetch");
+      return mockResponse({ body: JSON.stringify({ id: "100001", name: "Student" }) });
+    }
+  });
+  const recovered = await clientWakeRecover.getSelf();
+  assert.equal(wakeAttempts, 2);
+  assert.equal(recovered.id, "100001");
+
+  // 6. Persistent online network TypeError after retry -> OfflineError (not SessionExpiredError!)
+  let failNetworkAttempts = 0;
   const clientOnlineErr = createCanvasClient({
     isOnline: () => true,
+    networkRetryDelayMs: 0,
+    sleep: async () => {},
     fetchImpl: async () => {
+      failNetworkAttempts += 1;
       throw new TypeError("Failed to fetch");
     }
   });
-  await assert.rejects(
-    () => clientOnlineErr.getSelf(),
-    (err) => err instanceof SessionExpiredError && err.reason === "network_type_error"
-  );
+  await assert.rejects(() => clientOnlineErr.getSelf(), OfflineError);
+  assert.equal(failNetworkAttempts, 2);
 
-  // 5. Offline network TypeError -> OfflineError (not SessionExpiredError)
+  // 7. Offline network TypeError -> OfflineError immediately without retry
   const clientOffline = createCanvasClient({
     isOnline: () => false,
     fetchImpl: async () => {
@@ -224,7 +262,7 @@ test("SessionExpiredError triggers on 401, cross-host redirect, non-JSON HTML, a
   });
   await assert.rejects(() => clientOffline.getSelf(), OfflineError);
 
-  // 6. Server 502 HTML outage -> CanvasHttpError (not SessionExpiredError)
+  // 8. Server 502 HTML outage -> CanvasHttpError (not SessionExpiredError)
   const client502 = createCanvasClient({
     fetchImpl: async () =>
       mockResponse({

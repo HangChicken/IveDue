@@ -12,7 +12,7 @@ export function createStatusBanner(syncStatus, { hasData, onRetry, bgUnavailable
       "div",
       { class: "td-banner td-banner--warn", attrs: { role: "status" } },
       icon("alert", { size: 16 }),
-      h("div", { class: "td-banner-text" }, h("strong", { text: "Background service unavailable." }), h("span", { text: hasData ? " Showing cached data." : " Try again, or reload the extension." })),
+      h("div", { class: "td-banner-text" }, h("strong", { text: "Extension sync paused." }), h("span", { text: hasData ? " Showing cached data — click Retry, or close and reopen IveDue." : " Click Retry, or close and reopen IveDue." })),
       h("button", { class: "td-btn td-btn--ghost td-btn--sm", attrs: { type: "button" }, text: "Retry", on: { click: onRetry } })
     );
   }
@@ -23,7 +23,7 @@ export function createStatusBanner(syncStatus, { hasData, onRetry, bgUnavailable
       icon("logIn", { size: 16 }),
       h("div", { class: "td-banner-text" },
         h("strong", { text: "Sign in to learn.ivey.ca to refresh." }),
-        h("span", { text: hasData ? " Showing your last synced list." : " Your dues will appear here after you sign in." })
+        h("span", { text: hasData ? " Showing your last synced list. Opens Canvas and syncs automatically." : " Opens Canvas and syncs automatically once loaded." })
       ),
       extLink(SIGN_IN_URL, { class: "td-btn td-btn--primary td-btn--sm" }, "Sign in", icon("external", { size: 13 })),
       h("button", { class: "td-btn td-btn--ghost td-btn--sm", attrs: { type: "button" }, text: "Retry", on: { click: onRetry } })
@@ -43,8 +43,8 @@ export function createStatusBanner(syncStatus, { hasData, onRetry, bgUnavailable
       "div",
       { class: "td-banner td-banner--warn", attrs: { role: "status" } },
       icon("alert", { size: 16 }),
-      h("div", { class: "td-banner-text" }, h("strong", { text: "Couldn’t refresh from Canvas." }), h("span", { text: hasData ? " Showing cached data." : "" })),
-      h("button", { class: "td-btn td-btn--ghost td-btn--sm", attrs: { type: "button", title: syncStatus.errorMessage || "" }, text: "Retry", on: { click: onRetry } })
+      h("div", { class: "td-banner-text" }, h("strong", { text: "Couldn’t refresh from Canvas." }), h("span", { text: hasData ? " Showing cached data. Try again in a moment." : " Check your connection and try again." })),
+      h("button", { class: "td-btn td-btn--ghost td-btn--sm", attrs: { type: "button" }, text: "Retry", on: { click: onRetry } })
     );
   }
   const failed = Array.isArray(syncStatus?.failedCourseIds) ? syncStatus.failedCourseIds.length : 0;

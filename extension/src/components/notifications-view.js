@@ -4,7 +4,8 @@ import { courseColorSlot, formatScoreBadge, formatShortDate } from "../utils/for
 
 const CATEGORY_META = Object.freeze({
   grade: { label: "Grade", tone: "accent" },
-  ddl: { label: "DDL", tone: "warn" },
+  feedback: { label: "Feedback", tone: "info" },
+  ddl: { label: "Due date", tone: "warn" },
   announcement: { label: "Announcement", tone: "neutral" },
   inbox: { label: "Inbox", tone: "accent" }
 });
@@ -14,6 +15,7 @@ export function createNotificationsView(
   {
     timeZone,
     compact = false,
+    hideGrades = false,
     activeCategory = "all",
     expandedIds = new Set(),
     onCategory = null,
@@ -27,7 +29,8 @@ export function createNotificationsView(
   const tabs = [
     { key: "all", label: "All", count: counts.all },
     { key: "grade", label: "Grades", count: counts.grade },
-    { key: "ddl", label: "DDL", count: counts.ddl },
+    { key: "feedback", label: "Feedback", count: counts.feedback || 0 },
+    { key: "ddl", label: "Due dates", count: counts.ddl },
     { key: "announcement", label: compact ? "Posts" : "Announcements", count: counts.announcement },
     { key: "inbox", label: "Inbox", count: counts.inbox }
   ].filter((t) => t.key === "all" || t.count > 0);
@@ -79,7 +82,7 @@ export function createNotificationsView(
         "div",
         { class: "td-empty" },
         icon("inbox", { size: 20 }),
-        h("p", { text: counts.all ? "Nothing in this filter." : "No recent grades, DDL updates, or messages." })
+        h("p", { text: counts.all ? "Nothing in this filter." : "No recent grades, due date changes, or messages." })
       )
     );
     return wrap;
@@ -93,7 +96,14 @@ export function createNotificationsView(
       const canExpand = typeof onToggle === "function" && hasBody;
       const expanded = canExpand && expandedIds.has(n.id);
       const catMeta = CATEGORY_META[n.category] || CATEGORY_META.announcement;
-      const scoreText = formatScoreBadge(n);
+      const rawScoreText = formatScoreBadge(n);
+      const scoreBadge = rawScoreText
+        ? h("span", {
+            class: ["td-badge td-badge--score", hideGrades && "is-masked"],
+            attrs: hideGrades ? { "aria-label": "Grade hidden" } : null,
+            text: hideGrades ? "•••" : rawScoreText
+          })
+        : null;
 
       const mainParts = [
         h("span", {
@@ -107,7 +117,7 @@ export function createNotificationsView(
           n.courseCode || "Canvas"
         ),
         h("span", { class: `td-badge td-badge--${catMeta.tone}`, text: catMeta.label }),
-        scoreText ? h("span", { class: "td-badge td-badge--score", text: scoreText }) : null,
+        scoreBadge,
         h("span", { class: "td-ann-title", text: n.title || "Update" }),
         h("span", { class: "td-ann-date", text: formatShortDate(n.createdAt, timeZone) })
       ];

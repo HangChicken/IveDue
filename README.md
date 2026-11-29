@@ -14,12 +14,15 @@ Ivey courses scatter readings and deadlines across Session Summaries, Modules, C
 
 IveDue brings everything into one clean popup and full-page workspace:
 
-- **Unified timeline, month calendar & `.ics` export** — Opens straight from your browser toolbar with overdue, today, this week, calendar views, instant search (`/`), and one-click `.ics` export for Apple/Google/Outlook Calendar.
-- **Direct Session #N coursework hub** — Jumps straight to `#context_module_<id>`, Prep/Post Work items, or Session Summary LTI instead of bouncing you through extra Canvas menus.
-- **Smart Ungraded standing & What-If simulator** — Supports both weighted syllabus groups and 100-point Ivey courses without letting pending finals drag down your current percentage, plus classroom-privacy score masking (`•••%`).
-- **Unified Updates feed** — Merges posted grades, deadline changes, course announcements, and Canvas Inbox messages in one noise-free feed.
-- **One-click group check-off** — Check off team hand-ins locally so false "Missing" badges stay cleared across syncs.
-- **Stays on Toronto time & 100% local** — Keeps `11:59 PM` deadlines on the right day across time zones and runs completely inside your browser with read-only Canvas API access.
+- **Agenda, calendar & `.ics` export** — Opens straight from your browser toolbar with Overdue, Today, Next 7 days, month calendar, `ivey /` cross-workspace search (`/`), and one-click `.ics` export for Apple/Google/Outlook Calendar.
+- **Course Files search & one-click ZIP** — Filters slides, spreadsheets, and PDFs across active courses (including Session modules) and bundles selected files locally into a structured `.zip` via `fflate`.
+- **Learning Teams & Breakout Rooms** — Lists your Canvas Learning Teams with one-click teammate copy and adds a non-destructive 2-hour free-gap assistant above Ivey’s Breakout Rooms tool.
+- **Direct Session #N links & module items** — Jumps straight to each session’s module and lists Prep/Post Work inline instead of bouncing you through extra Canvas menus.
+- **Grades, Target Solver & Class Contribution** — Supports weighted groups, 100-point Ivey courses, drop-lowest rules, Class Contribution percentages, What-Ifs, and Target Grade calculations, plus global **Hide grades** (`•••%`).
+- **Canvas dark mode & tidy sidebar** — Optional matte charcoal dark theme and short readable Global Navigation labels on `learn.ivey.ca`, independently toggleable in Settings.
+- **Unified Updates feed** — Merges posted grades, professor submission comments (`Feedback`), due date changes, course announcements, and Canvas Inbox previews in one noise-free feed.
+- **Automatic term switching & one-click team check-off** — Opens upcoming terms within 14 days while keeping active finals visible, switches past terms off automatically, and keeps local team check-offs cleared across syncs.
+- **Toronto time by default & 100% local** — Keeps `11:59 PM` deadlines on the right day while showing local time when you travel, and runs completely inside your browser with read-only Canvas access.
 
 ---
 
@@ -56,3 +59,4 @@ npm test
 MIT License. Built by [Steve Jin](https://hangchicken.com).
 
 - HTML sanitization for untrusted Canvas rich text is powered locally by [**DOMPurify**](https://github.com/cure53/DOMPurify) (`@cure53`, Apache-2.0 / MPL-2.0).
+- Client-side ZIP bundling for Course Files is powered locally by [**fflate**](https://github.com/101arrowz/fflate) (`@101arrowz`, MIT).

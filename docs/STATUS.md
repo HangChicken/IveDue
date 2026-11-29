@@ -1,15 +1,26 @@
 主写手：Antigravity
 
 ## Status
-- 2026-11-28（正式上架 + 官网切换商店链接）：
-  - **Chrome Web Store 已公开上架**：`v1.0.0` 初审通过（Item ID `pjfgkhmjfdfnjiclomdpcolddppcjeio`，链接 `https://chromewebstore.google.com/detail/ivedue/pjfgkhmjfdfnjiclomdpcolddppcjeio`）；Steve 已上传 `ivedue-v1.1.0.zip` 提交 `v1.1.0` 更新审核（权限与 `v1.0.0` 完全一致）。
-  - **官网与文档已切换为正式商店链接并部署**：`site/ivedue-worker.js` 顶栏/首屏 CTA、页脚及 JSON-LD 全部指向正式 Chrome Web Store 链接、移除「审核中」安装弹窗，已部署至 `https://ivedue.hangchicken.com`（Worker Version `fb38ea34`）；`README.md` 同步以 Chrome Web Store 作为首选安装方式。
-- 2026-11-28：`v1.1.0` 第三批（去同质化编辑部风官网 + 动效翻页画册 + Ivey Contribution 本地权重与诚实说明）已完成并打包 `ivedue-v1.1.0.zip`：
-  1. **官网去同质化重做（`site/ivedue-worker.js`）**：改为契合 Ivey Case-Method 气质的 **Editorial Case-Brief 暖宣纸深林绿架构**——居中衬线首屏 + **4 页丝滑动效翻页画册（Flip-Deck Stage，支持按钮/章节/键盘 `←/→` 翻页及实时交互）** + 四宫格 Ivey 专属账本 + 单栏细线 Q&A；同时彻底修复此前 `.tour-card { display: grid }` 覆盖原生 `[hidden]` 的切换 bug。
-  2. **Ivey Contribution & Syllabus 权重本地补齐 + 诚实说明（`grades.js`、`grades-view.js`）**：支持每门课本地配置 `Class Contribution %`（单填即可自动将剩余权重分配给 Canvas 书面作业，持久化到 `chrome.storage.local`，并附 `Course Syllabus ↗` 直达），并在插件与官网醒目注明 **“Actively improving — 正在持续改进课程大纲数据获取”**。
-  3. **完整 `v1.1.0` 能力集**：Session `#N` 模块直达与 `Prep/Post Work` 抽屉、统一通知流 `Updates`（成绩/DDL/公告/站内信）、`Grades & What-If` + 教室防窥 `•••%`、全局 `/` 搜索、一键 `.ics` 导出、工具栏角标三档切换、`@cure53/DOMPurify` 致谢。
-- 测试：`node --test` **124/124** 通过（`America/Toronto` / `Asia/Shanghai` / `Asia/Seoul` / `UTC` 四时区全绿）。
+- 2026-11-28（`v1.3.0` Milestone A+B+C 全量落地：**已推送 `origin/main` 并部署官网 `https://ivedue.hangchicken.com`，待 Steve 手动上传 `ivedue-v1.3.0.zip` 至 Chrome Web Store**）：
+  1. **Milestone A — 插件本体能力全面补齐（零新增权限）**：
+     - **Course Files 全局搜索 + 一键批量 ZIP 打包**（`files-view.js` / `zip-packager.js` + 本地 vendored `fflate@0.8.3`）：支持按课程与扩展名（PDF/Slides/Excel/Docs）筛选，兼容关闭 Files 页的课程回退扫描模块 `File` 项，按 `<课程>/<Session或目录>/<文件名>` 打包 `.zip` 并单独列出被跳过文件直链。
+     - **Learning Team 小组名册速查与约房联动**（`teams-view.js`）：读取 `/api/v1/users/self/groups`（含成员缺失时二次拉取 `/groups/:id/users`），一键复制队友姓名/邮箱，汇集已记录的 Breakout Room 预订并支持导出单条 `.ics`。
+     - **教授批改评语接入 Updates**（`sync-service.js` / `notifications-view.js`）：拉取 `submission_comments` 过滤本人回复并与 `activity_stream` 去重，在 Updates 提供 `Feedback` 分类。
+     - **目标总评反推 Target Grade Solver**（`grades.js` / `grades-view.js`）：每门课展开可输目标分（或快捷点 `80%` / `85%` / `90%`），同时兼容 100 分制、加权分组、`drop_lowest` 与本地 `Class Contribution %` 自动配平。
+     - **`uwloo.ca` 极简排印 + `ivey /` 统一瞬时检索**（`index.js` / `layout.css` / `variables.css` / `popup.js`）：顶栏升级为 `ivey /` 跨模块下拉跳转（`/` 聚焦、`↑`/`↓`/`Enter` 跳转、`Esc` 退出），强化 Ivey 翡翠绿 2px 底线锚点且深浅全配色维持 WCAG AA（`>= 4.5:1`）。
+  2. **Milestone B — `learn.ivey.ca` Better Canvas 增强（`manifest.json` 零新增域名权限，全项独立开关）**：
+     - **Ivey 定制版炭黑 Canvas 深色模式**（`canvas-dark.css` + `canvas-enhance.js`）：`Off` / `Auto` / `Dark` 三档，避开 Quiz/TinyMCE/多媒体与外部 LTI iframe。
+     - **Canvas 左侧导航图标短标签 + 二次工具折叠**（`canvas-sidebar.css`）：保留 Account / Dashboard / Courses / Groups / Calendar / Inbox / Breakout Rooms，其余收进 `More (N)`。
+     - **Breakout Rooms 智能约房助手**（`breakout-helper.css` / `breakout-utils.js`）：针对 `learn.ivey.ca/accounts/1/external_tools/735*` 在页首叠加当日课表与 **2 小时连续空闲窗口**、收藏常用房间、同源表格楼层过滤/2h高亮、一键 `Copy for team`，并可将订房写入 `term.roomBookings` 同步进 IveDue 日程而不污染红点角标（绝不自动提交抢房）。
+  3. **Milestone C — 官网 `uwloo.ca` 融合风格 + 24 秒 HyperFrames 宣传片**：
+     - 基于 `video/`（HyperFrames + `ffmpeg` 编码）生成 1080p/30fps faststart 优化版 [ivedue-demo.mp4](site/public/ivedue-demo.mp4)（约 513 KB）与 [ivedue-demo-poster.jpg](site/public/ivedue-demo-poster.jpg)，并通过 `site/wrangler.jsonc` `assets` 托管。
+     - 更新 `site/ivedue-worker.js` 加入 `uwloo.ca` 风格底线动作索引与 `<dialog>` 视频弹窗，并同步升级 `README.md`、`PRIVACY.md`、`docs/DESIGN.md`、`docs/COPY.md`、`docs/STORE-LISTING.md`、`package.json` 与 `manifest.json` 至 `v1.3.0`。
+     - 已按要求剔除：个人自定义任务、Canvas 全站 `⌘K`、PDF 宽屏直链、讨论区本地草稿。
+- 测试与打包：四时区全量测试（`America/Toronto` / `Asia/Shanghai` / `Asia/Seoul` / `UTC`）`141/141` 通过；`ivedue-v1.3.0.zip` 已打包（185 KB）；官网与 24 秒演示视频（`/ivedue-demo.mp4` & `/ivedue-demo-poster.jpg`）已部署至 `https://ivedue.hangchicken.com` 并验证全路由 HTTP `200`。
 
 ## Next
-- 等 Chrome Web Store `v1.1.0` 更新审核通过后，可视需要用 `v1.1.0` 新界面替换 `site/assets/` 及商店展示截图。
-- 后续可选功能池（来自 Inbox #8 盘点）：Course Files 课件搜索与一键批量打包 ZIP（可内嵌 `101arrowz/fflate` 并致谢）、Learning Team 小组名册速查（`/api/v1/users/self/groups`）；探索更深入的 Canvas 课程大纲权重自动提取；等 IveDue 形成完整独立特色后再补上对 WatToDue 的专门鸣谢。
+- 待 Steve 手动完成：
+  1. 上传 `ivedue-v1.3.0.zip` 至 Chrome Web Store 开发者后台，按 `docs/STORE-LISTING.md` 与本次交付指南更新商店文案、隐私声明、权限说明与截图/视频。
+- 后续迭代安排：
+  1. 收集 Steve 实机体验 `v1.3.0`（Course Files ZIP、Breakout Rooms 助手、Canvas 深色模式等）的调试反馈，整理 `v1.3.1` 细节打磨。
+  2. 等 IveDue 形成完整稳定用户反馈后，再评估是否给 AI 装 `modern-web-guidance` 与补上对 WatToDue 的专门鸣谢。

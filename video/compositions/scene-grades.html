@@ -1,0 +1,108 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #121413;
+      color: #eceee9;
+      font-family: "Inter", sans-serif;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 88px 150px;
+      gap: 36px;
+    }
+    .kicker {
+      font-family: "Space Mono", monospace;
+      font-size: 28px;
+      color: #7fd3bf;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .title {
+      font-size: 54px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      border-bottom: 3px solid #4fb8a1;
+      padding-bottom: 12px;
+      align-self: flex-start;
+    }
+    .card {
+      background: #181a19;
+      border: 1px solid #2e3330;
+      border-radius: 18px;
+      padding: 36px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .cname { font-size: 32px; font-weight: 700; }
+    .csub { font-size: 28px; color: #b6bab4; margin-top: 6px; }
+    .pct { font-size: 56px; font-weight: 700; color: #7fd3bf; font-variant-numeric: tabular-nums; }
+    .solver {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 22px 26px;
+      border-radius: 12px;
+      background: #1f2220;
+      border: 1px solid #2c312e;
+      font-size: 28px;
+    }
+    .badge {
+      padding: 8px 16px;
+      border-radius: 8px;
+      background: #15302a;
+      color: #7fd3bf;
+      font-weight: 700;
+      font-size: 28px;
+    }
+    .mask-note {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 14px;
+      font-size: 28px;
+      color: #b6bab4;
+    }
+  </style>
+  <div id="root" data-composition-id="scene-grades" data-width="1920" data-height="1080">
+    <span class="kicker">03 · Grades, Syllabus Split &amp; Target Solver</span>
+    <div id="gr-title" class="title">Real standing. Target grade in one glance.</div>
+    <div id="gr-card" class="card">
+      <div class="head">
+        <div>
+          <div class="cname">BUS 9084 · Ivey Essentials Finance</div>
+          <div class="csub">Class Contribution 35% + Canvas Deliverables 65% · Unweighted finals excluded</div>
+        </div>
+        <div id="gr-pct" class="pct">87.9%</div>
+      </div>
+      <div id="gr-solver" class="solver">
+        <span>Target course grade: <strong>85%</strong></span>
+        <span class="badge">Average 79.6% on remaining Final (35%)</span>
+      </div>
+      <div id="gr-mask" class="mask-note">
+        <span>Hide grades in class:</span>
+        <span id="gr-hide-pill" class="badge">•••% Privacy Toggle</span>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#gr-title", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 0.15);
+    tl.fromTo("#gr-card", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" }, 0.35);
+    tl.fromTo("#gr-solver", { opacity: 0, scale: 0.98 }, { opacity: 1, scale: 1, duration: 0.4, ease: "power2.out" }, 1.1);
+    tl.to("#gr-pct", { scale: 1.05, duration: 0.18, yoyo: true, repeat: 1 }, 3.1);
+    tl.add(() => {
+      const pct = document.getElementById("gr-pct");
+      if (pct) pct.textContent = "•••%";
+    }, 3.18);
+    window.__timelines = window.__timelines || {};
+    window.__timelines["scene-grades"] = tl;
+  </script>
+</template>

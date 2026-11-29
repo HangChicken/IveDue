@@ -1,6 +1,6 @@
 import { h, icon, extLink } from "../utils/dom.js";
 import { courseColorSlot, formatShortDate } from "../utils/format.js";
-import { computeCourseStanding, formatPercent } from "../utils/grades.js";
+import { computeCourseStanding, formatPercent, solveTargetGrade } from "../utils/grades.js";
 
 function matchesQuery(course, q) {
   if (!q) return true;
@@ -25,17 +25,22 @@ export function createGradesView({
   enabledCourseIds = null,
   hideGrades = false,
   whatIfScores = {},
+  whatIfDrafts = {},
   gradeAllocations = {},
+  allocDrafts = {},
+  targetDrafts = {},
   expandedCourseIds = new Set(),
   editingAllocCourseIds = new Set(),
   searchQuery = "",
   timeZone = "America/Toronto",
   onToggleCourse = () => {},
   onToggleAllocEditor = () => {},
+  onAllocDraftChange = () => {},
   onSaveAllocation = () => {},
   onToggleHide = () => {},
   onWhatIf = () => {},
-  onResetWhatIf = () => {}
+  onResetWhatIf = () => {},
+  onTargetChange = () => {}
 } = {}) {
   const wrap = h("div", { class: "td-grades-wrap" });
   const q = String(searchQuery || "").trim().toLowerCase();
@@ -50,7 +55,7 @@ export function createGradesView({
     { class: "td-grades-bar" },
     h("p", {
       class: "td-muted td-grades-hint",
-      text: "Smart Ungraded standing — pending finals don’t drag down your current average. Click any course to test What-If scores or add Syllabus / Contribution weights."
+      text: "Current grade counts graded work only. Expand a course for What-If scores or outline weights."
     }),
     h(
       "div",
@@ -75,33 +80,32 @@ export function createGradesView({
           attrs: {
             type: "button",
             "aria-pressed": hideGrades ? "true" : "false",
-            title: hideGrades ? "Show numeric grades" : "Mask numeric grades for classroom privacy"
+            title: "Mask grades across Grades, Updates, and the popup"
           },
           dataset: { focusKey: "grades:privacy" },
           on: { click: () => onToggleHide(!hideGrades) }
         },
         icon(hideGrades ? "eye" : "eyeOff", { size: 14 }),
-        hideGrades ? "Show scores" : "Hide scores"
+        hideGrades ? "Show grades" : "Hide grades"
       )
     )
   );
   wrap.append(toolbar);
 
-  // Honest Ivey Contribution & Syllabus notice + ongoing improvement status
   wrap.append(
     h(
-      "div",
-      { class: "td-beta-note", attrs: { role: "note" } },
-      h("span", { class: "td-badge td-badge--subtle", text: "Actively improving" }),
+      "details",
+      { class: "td-grade-help" },
       h(
-        "span",
-        {},
-        "At Ivey, ",
-        h("strong", { text: "Class Contribution (often 30%–50%)" }),
-        " and exact grading splits usually live inside PDF Course Outlines rather than Canvas’s gradebook. We’re working on deeper syllabus data extraction — meanwhile, expand any course and click ",
-        h("strong", { text: "Set syllabus / Contribution %" }),
-        " to save your outline’s weights locally."
-      )
+        "summary",
+        { class: "td-grade-help-q" },
+        h("span", { text: "How Ivey outline weights & Class Contribution work" }),
+        icon("chevronDown", { size: 14, className: "td-faq-chev" })
+      ),
+      h("p", {
+        class: "td-grade-help-a",
+        text: "Many Ivey courses keep grading splits and Class Contribution (30%–50%) only in a PDF course outline, leaving Canvas weights at 0%. Expand any course and click Course outline weights to enter them once locally; Canvas assignments automatically take the remaining percentage."
+      })
     )
   );
 
@@ -172,7 +176,7 @@ export function createGradesView({
           ),
           h("span", { class: "td-grade-cname", text: course.courseName || "" }),
           standing.hasCustomAllocation
-            ? h("span", { class: "td-badge td-badge--accent", text: "Syllabus %" })
+            ? h("span", { class: "td-badge td-badge--accent", text: "Outline weights" })
             : null,
           standing.isWhatIf ? h("span", { class: "td-badge td-badge--warn", text: "What-If" }) : null
         ),
@@ -197,39 +201,71 @@ export function createGradesView({
     if (expanded) {
       const panel = h("div", { class: "td-grade-panel", attrs: { id: `grade-panel-${cid}` } });
 
-      // Inline Syllabus & Contribution Allocation Editor
+      // Inline Course Outline Weights Editor (preserves typed drafts across re-renders via allocDrafts + focusKey)
       if (editingAlloc) {
-        const contribWeightInput = h("input", {
-          class: "td-whatif-input",
-          type: "number",
-          value:
-            typeof courseAlloc?.contributionWeight === "number" && courseAlloc.contributionWeight > 0
+        const draft = allocDrafts?.[cid] || {};
+        const initialCw =
+          typeof draft.contributionWeight === "string"
+            ? draft.contributionWeight
+            : typeof courseAlloc?.contributionWeight === "number" && courseAlloc.contributionWeight > 0
               ? String(courseAlloc.contributionWeight)
-              : "",
-          attrs: { min: "0", max: "100", step: "1", placeholder: "e.g. 35", "aria-label": "Class Contribution weight %" }
-        });
-        const contribScoreInput = h("input", {
-          class: "td-whatif-input",
-          type: "number",
-          value:
-            typeof courseAlloc?.contributionScore === "number"
+              : "";
+        const initialCs =
+          typeof draft.contributionScore === "string"
+            ? draft.contributionScore
+            : typeof courseAlloc?.contributionScore === "number"
               ? String(courseAlloc.contributionScore)
-              : "",
-          attrs: { min: "0", max: "100", step: "0.5", placeholder: "optional", "aria-label": "Estimated Contribution score %" }
-        });
-
-        const groupInputs = (course.groups || []).map((g) => {
-          const savedW = courseAlloc?.groupWeights?.[g.id];
-          const inp = h("input", {
-            class: "td-whatif-input",
-            type: "number",
-            value:
+              : "";
+        const initialGw = {};
+        for (const g of course.groups || []) {
+          if (typeof draft.groupWeights?.[g.id] === "string") {
+            initialGw[g.id] = draft.groupWeights[g.id];
+          } else {
+            const savedW = courseAlloc?.groupWeights?.[g.id];
+            initialGw[g.id] =
               typeof savedW === "number"
                 ? String(savedW)
                 : typeof g.weight === "number" && g.weight > 0
                   ? String(g.weight)
-                  : "",
-            attrs: { min: "0", max: "100", step: "1", placeholder: "auto", "aria-label": `${g.name} weight %` }
+                  : "";
+          }
+        }
+
+        const syncDraft = () => {
+          const gwDraft = {};
+          for (const gi of groupInputs) gwDraft[gi.groupId] = gi.input.value;
+          onAllocDraftChange(cid, {
+            contributionWeight: contribWeightInput.value,
+            contributionScore: contribScoreInput.value,
+            groupWeights: gwDraft
+          });
+        };
+
+        const contribWeightInput = h("input", {
+          class: "td-whatif-input",
+          type: "text",
+          value: initialCw,
+          attrs: { inputmode: "decimal", placeholder: "e.g. 35", "aria-label": "Class Contribution weight %" },
+          dataset: { focusKey: `alloc:cw:${cid}` },
+          on: { input: syncDraft }
+        });
+        const contribScoreInput = h("input", {
+          class: "td-whatif-input",
+          type: hideGrades ? "password" : "text",
+          value: initialCs,
+          attrs: { inputmode: "decimal", placeholder: "optional", "aria-label": "Estimated Contribution score %" },
+          dataset: { focusKey: `alloc:cs:${cid}` },
+          on: { input: syncDraft }
+        });
+
+        const groupInputs = (course.groups || []).map((g) => {
+          const inp = h("input", {
+            class: "td-whatif-input",
+            type: "text",
+            value: initialGw[g.id] ?? "",
+            attrs: { inputmode: "decimal", placeholder: "auto", "aria-label": `${g.name} weight %` },
+            dataset: { focusKey: `alloc:gw:${cid}:${g.id}` },
+            on: { input: syncDraft }
           });
           return { groupId: g.id, name: g.name, input: inp };
         });
@@ -240,12 +276,12 @@ export function createGradesView({
           h(
             "div",
             { class: "td-alloc-head" },
-            h("strong", { text: "Local Syllabus & Contribution Allocation" }),
-            extLink(syllabusUrl, { class: "td-link td-alloc-link" }, "Check Course Syllabus ↗")
+            h("strong", { text: "Course outline weights" }),
+            extLink(syllabusUrl, { class: "td-link td-alloc-link" }, "Open syllabus ↗")
           ),
           h("p", {
             class: "td-muted td-alloc-desc",
-            text: "Tip: If you only enter Class Contribution % (e.g. 35%), IveDue automatically assigns the remaining 65% across your Canvas deliverables."
+            text: "Enter Class Contribution % (e.g. 35) to automatically allocate the remaining 65% across Canvas work."
           }),
           h(
             "div",
@@ -301,7 +337,7 @@ export function createGradesView({
                   }
                 }
               },
-              "Save local weights"
+              "Save weights"
             ),
             standing.hasCustomAllocation
               ? h(
@@ -311,7 +347,7 @@ export function createGradesView({
                     attrs: { type: "button" },
                     on: { click: () => onSaveAllocation(cid, null) }
                   },
-                  "Reset to Canvas defaults"
+                  "Reset"
                 )
               : null,
             h(
@@ -350,6 +386,7 @@ export function createGradesView({
               { class: "td-grade-group-head" },
               h("span", { class: "td-grade-group-name", text: grp.name }),
               grp.weight > 0 ? h("span", { class: "td-badge td-badge--subtle", text: `${fmtNum(grp.weight)}% weight` }) : null,
+              grp.rules?.dropLowest > 0 ? h("span", { class: "td-badge td-badge--subtle", text: `Drop lowest ${grp.rules.dropLowest}` }) : null,
               grp.percent !== null
                 ? h("span", { class: "td-grade-group-pct", text: formatPercent(Math.round(grp.percent * 10) / 10, { hidden: hideGrades }) })
                 : null
@@ -359,12 +396,14 @@ export function createGradesView({
               { class: "td-grade-items", attrs: { role: "list" } },
               filteredItems.map((it) => {
                 const pts = typeof it.pointsPossible === "number" && it.pointsPossible > 0 ? it.pointsPossible : null;
-                const whatIfVal = Object.prototype.hasOwnProperty.call(whatIfScores, it.id)
-                  ? String(whatIfScores[it.id])
-                  : "";
+                const whatIfVal = Object.prototype.hasOwnProperty.call(whatIfDrafts || {}, it.id)
+                  ? String(whatIfDrafts[it.id])
+                  : Object.prototype.hasOwnProperty.call(whatIfScores, it.id)
+                    ? String(whatIfScores[it.id])
+                    : "";
                 return h(
                   "li",
-                  { class: ["td-grade-item", it.isWhatIf && "is-whatif"] },
+                  { class: ["td-grade-item", it.isWhatIf && "is-whatif", it.isDropped && "is-dropped"] },
                   h(
                     "div",
                     { class: "td-grade-item-left" },
@@ -372,6 +411,7 @@ export function createGradesView({
                     it.dueAt ? h("span", { class: "td-grade-item-date", text: formatShortDate(it.dueAt, timeZone) }) : null,
                     it.excused ? h("span", { class: "td-badge td-badge--subtle", text: "Excused" }) : null,
                     it.omitFromFinalGrade ? h("span", { class: "td-badge td-badge--subtle", text: "Not in final" }) : null,
+                    it.isDropped ? h("span", { class: "td-badge td-badge--subtle", text: "Dropped" }) : null,
                     it.isWhatIf ? h("span", { class: "td-badge td-badge--warn", text: "What-If" }) : null
                   ),
                   h(
@@ -382,15 +422,13 @@ export function createGradesView({
                       : pts !== null
                         ? h(
                             "label",
-                            { class: "td-whatif-wrap", attrs: { title: "Type a score to simulate What-If standing" } },
+                            { class: "td-whatif-wrap", attrs: { title: "Type a score to simulate What-If grade" } },
                             h("input", {
                               class: ["td-whatif-input", it.isWhatIf && "is-active"],
-                              type: "number",
+                              type: "text",
                               value: whatIfVal,
                               attrs: {
-                                min: "0",
-                                max: String(pts * 1.5),
-                                step: "0.5",
+                                inputmode: "decimal",
                                 placeholder: it.score !== null ? fmtNum(it.score) : "—",
                                 "aria-label": `What-If score for ${it.title}`
                               },
@@ -418,6 +456,82 @@ export function createGradesView({
         }
       }
 
+      // Target Grade Solver strip
+      const targetRaw = typeof targetDrafts?.[cid] === "string" ? targetDrafts[cid] : "";
+      const targetNum = targetRaw.trim() !== "" ? Number(targetRaw.trim()) : null;
+      const targetSol =
+        targetNum !== null && Number.isFinite(targetNum)
+          ? solveTargetGrade(course, targetNum, whatIfScores, courseAlloc)
+          : null;
+
+      let solText = "";
+      let solTone = "neutral";
+      if (targetSol) {
+        if (hideGrades) {
+          solText = "Unhide grades to calculate required average.";
+        } else if (targetSol.status === "no_items") {
+          solText = "No weighted deliverables available yet.";
+        } else if (targetSol.status === "complete") {
+          solText = `All graded (${fmtNum(targetSol.minPossiblePercent)}%) — target reached.`;
+          solTone = "accent";
+        } else if (targetSol.status === "locked_in") {
+          solText = `Locked in: even 0% on remaining work finishes above ${fmtNum(targetSol.targetPercent)}%.`;
+          solTone = "accent";
+        } else if (targetSol.status === "unreachable") {
+          solText =
+            targetSol.remainingCount > 0
+              ? `Max possible is ${fmtNum(targetSol.maxPossiblePercent)}% (with 100% on remaining ${fmtNum(targetSol.remainingWeight)}%).`
+              : `Final standing is ${fmtNum(targetSol.minPossiblePercent)}%.`;
+          solTone = "warn";
+        } else if (targetSol.status === "achievable") {
+          solText = `Average ${fmtNum(targetSol.requiredPercent)}% across remaining ${fmtNum(targetSol.remainingWeight)}% (${targetSol.remainingCount} item${targetSol.remainingCount === 1 ? "" : "s"}) to hit ${fmtNum(targetSol.targetPercent)}%.`;
+          solTone = "accent";
+        }
+      }
+
+      panel.append(
+        h(
+          "div",
+          { class: "td-target-box" },
+          h(
+            "div",
+            { class: "td-target-row" },
+            h(
+              "span",
+              { class: "td-target-label" },
+              icon("target", { size: 13 }),
+              h("span", { text: "Target course grade" })
+            ),
+            h(
+              "div",
+              { class: "td-target-controls" },
+              h(
+                "span",
+                { class: "td-whatif-wrap" },
+                h("input", {
+                  class: "td-target-input",
+                  type: "text",
+                  value: targetRaw,
+                  attrs: { inputmode: "decimal", placeholder: "85", "aria-label": `Target grade percentage for ${course.courseCode}` },
+                  dataset: { focusKey: `target:${cid}` },
+                  on: { input: (ev) => onTargetChange(cid, ev.target.value) }
+                }),
+                h("span", { class: "td-whatif-denom", text: "%" })
+              ),
+              ...[80, 85, 90].map((preset) =>
+                h("button", {
+                  class: ["td-btn td-btn--ghost td-btn--sm", targetRaw === String(preset) && "is-active"],
+                  attrs: { type: "button" },
+                  text: `${preset}%`,
+                  on: { click: () => onTargetChange(cid, targetRaw === String(preset) ? "" : String(preset)) }
+                })
+              )
+            )
+          ),
+          solText ? h("div", { class: ["td-target-out", `is-${solTone}`], text: solText }) : null
+        )
+      );
+
       panel.append(
         h(
           "div",
@@ -431,12 +545,12 @@ export function createGradesView({
               on: { click: () => onToggleAllocEditor(cid) }
             },
             icon("settings", { size: 13 }),
-            standing.hasCustomAllocation ? "Edit syllabus / Contribution %" : "Set syllabus / Contribution %"
+            standing.hasCustomAllocation ? "Edit outline weights" : "Course outline weights"
           ),
           h(
             "div",
             { class: "td-grade-foot-links" },
-            extLink(syllabusUrl, { class: "td-btn td-btn--ghost td-btn--sm" }, "Course Syllabus", icon("external", { size: 13 })),
+            extLink(syllabusUrl, { class: "td-btn td-btn--ghost td-btn--sm" }, "Syllabus", icon("external", { size: 13 })),
             extLink(course.gradesUrl, { class: "td-btn td-btn--sm" }, "Canvas Gradebook", icon("external", { size: 13 }))
           )
         )

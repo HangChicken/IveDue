@@ -1,0 +1,144 @@
+/* IveDue — Matte Charcoal + Ivey Emerald Dark Mode for https://learn.ivey.ca/* */
+/* Safe on images, rich-text editors, embedded external-tool iframes, and quiz inputs. */
+
+html[data-ivedue-dark="on"] {
+  color-scheme: dark;
+  --ic-brand-font-color-dark: #eceee9;
+  --ic-brand-primary: #4fb8a1;
+  --ic-link-color: #6cc7b2;
+  --ic-brand-button--primary-bgd: #0f5c4d;
+  --ic-brand-button--primary-text: #ffffff;
+}
+
+html[data-ivedue-dark="on"] body,
+html[data-ivedue-dark="on"] #application,
+html[data-ivedue-dark="on"] #wrapper,
+html[data-ivedue-dark="on"] #main,
+html[data-ivedue-dark="on"] #content,
+html[data-ivedue-dark="on"] .ic-Layout-contentMain,
+html[data-ivedue-dark="on"] .ic-Layout-columns,
+html[data-ivedue-dark="on"] #right-side-wrapper,
+html[data-ivedue-dark="on"] #right-side {
+  background-color: #121413 !important;
+  color: #eceee9 !important;
+}
+
+html[data-ivedue-dark="on"] .ic-app-header,
+html[data-ivedue-dark="on"] .ic-app-header__main-navigation {
+  background-color: #0e1714 !important;
+  border-right: 1px solid #242b28 !important;
+}
+
+html[data-ivedue-dark="on"] .ic-app-header__logomark-container {
+  background-color: #141816 !important;
+}
+
+html[data-ivedue-dark="on"] .ic-app-crumbs,
+html[data-ivedue-dark="on"] #breadcrumbs,
+html[data-ivedue-dark="on"] .ic-Dashboard-header__layout,
+html[data-ivedue-dark="on"] .header-bar {
+  background-color: #121413 !important;
+  border-color: #2a2e2c !important;
+  color: #eceee9 !important;
+}
+
+html[data-ivedue-dark="on"] a:not(.btn):not(.Button):not(.ic-app-header__menu-list-link):not(.ivedue-keep-color) {
+  color: #6cc7b2 !important;
+}
+
+html[data-ivedue-dark="on"] h1,
+html[data-ivedue-dark="on"] h2,
+html[data-ivedue-dark="on"] h3,
+html[data-ivedue-dark="on"] h4,
+html[data-ivedue-dark="on"] h5,
+html[data-ivedue-dark="on"] label,
+html[data-ivedue-dark="on"] th,
+html[data-ivedue-dark="on"] strong,
+html[data-ivedue-dark="on"] .ic-DashboardCard__header-subtitle,
+html[data-ivedue-dark="on"] .ic-DashboardCard__header-term {
+  color: #eceee9 !important;
+}
+
+html[data-ivedue-dark="on"] .ic-DashboardCard,
+html[data-ivedue-dark="on"] .ic-DashboardCard__header_content,
+html[data-ivedue-dark="on"] .ic-DashboardCard__action-container,
+html[data-ivedue-dark="on"] .item-group-container,
+html[data-ivedue-dark="on"] .context_module,
+html[data-ivedue-dark="on"] .ig-list .ig-row,
+html[data-ivedue-dark="on"] .context_module_item,
+html[data-ivedue-dark="on"] .user_content,
+html[data-ivedue-dark="on"] .show-content,
+html[data-ivedue-dark="on"] .ic-Table tbody tr,
+html[data-ivedue-dark="on"] .ic-Table td,
+html[data-ivedue-dark="on"] .ic-Table th,
+html[data-ivedue-dark="on"] .ui-dialog,
+html[data-ivedue-dark="on"] .ui-widget-content,
+html[data-ivedue-dark="on"] .ic-notification__content,
+html[data-ivedue-dark="on"] .Day-styles__root,
+html[data-ivedue-dark="on"] .Grouping-styles__root,
+html[data-ivedue-dark="on"] .PlannerItem-styles__root,
+html[data-ivedue-dark="on"] .PlannerHeader-styles__root,
+html[data-ivedue-dark="on"] [class*="PlannerItem"],
+html[data-ivedue-dark="on"] [class*="Grouping-styles"],
+html[data-ivedue-dark="on"] .course-list-table-row,
+html[data-ivedue-dark="on"] #left-side,
+html[data-ivedue-dark="on"] #section-tabs {
+  background-color: #181a19 !important;
+  color: #eceee9 !important;
+  border-color: #2a2e2c !important;
+}
+
+html[data-ivedue-dark="on"] .context_module .ig-header,
+html[data-ivedue-dark="on"] .item-group-condensed .ig-header,
+html[data-ivedue-dark="on"] .ic-Table thead th,
+html[data-ivedue-dark="on"] .right-side-list li,
+html[data-ivedue-dark="on"] .ic-sidebar-logo {
+  background-color: #1f2220 !important;
+  color: #d7dbd5 !important;
+  border-color: #2a2e2c !important;
+}
+
+html[data-ivedue-dark="on"] .ig-row:hover,
+html[data-ivedue-dark="on"] .context_module_item:hover,
+html[data-ivedue-dark="on"] .ic-Table.ic-Table--hover-row tbody tr:hover {
+  background-color: #232725 !important;
+}
+
+html[data-ivedue-dark="on"] input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]),
+html[data-ivedue-dark="on"] textarea,
+html[data-ivedue-dark="on"] select {
+  background-color: #1c1f1d !important;
+  color: #eceee9 !important;
+  border-color: #3a403d !important;
+}
+
+html[data-ivedue-dark="on"] .btn:not(.btn-primary):not(.Button--primary),
+html[data-ivedue-dark="on"] .Button:not(.btn-primary):not(.Button--primary) {
+  background-color: #1f2220 !important;
+  color: #eceee9 !important;
+  border-color: #3a403d !important;
+}
+
+html[data-ivedue-dark="on"] .btn-primary,
+html[data-ivedue-dark="on"] .Button--primary {
+  background-color: #0f5c4d !important;
+  border-color: #157461 !important;
+  color: #ffffff !important;
+}
+
+/* Preserve rich media & TinyMCE editor canvases cleanly */
+html[data-ivedue-dark="on"] img,
+html[data-ivedue-dark="on"] video,
+html[data-ivedue-dark="on"] canvas,
+html[data-ivedue-dark="on"] iframe,
+html[data-ivedue-dark="on"] .tox-tinymce {
+  filter: none !important;
+}
+
+html[data-ivedue-dark="on"] #quiz_show .question,
+html[data-ivedue-dark="on"] .quiz_question,
+html[data-ivedue-dark="on"] .question_holder .display_question {
+  background-color: #181a19 !important;
+  border-color: #323734 !important;
+  color: #eceee9 !important;
+}

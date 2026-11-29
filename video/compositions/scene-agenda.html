@@ -1,0 +1,190 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #121413;
+      color: #eceee9;
+      font-family: "Inter", sans-serif;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 88px 150px;
+      gap: 44px;
+    }
+    .hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #2a2e2c;
+      padding-bottom: 22px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .mark {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: #0f5c4d;
+      display: grid;
+      place-items: center;
+    }
+    .kicker {
+      font-family: "Space Mono", monospace;
+      font-size: 28px;
+      color: #7fd3bf;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .headline {
+      font-size: 56px;
+      font-weight: 700;
+      line-height: 1.12;
+      letter-spacing: -0.025em;
+      border-bottom: 3px solid #4fb8a1;
+      padding-bottom: 14px;
+      align-self: flex-start;
+    }
+    .board {
+      position: relative;
+      background: #181a19;
+      border: 1px solid #2e3330;
+      border-radius: 18px;
+      padding: 36px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .board-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 28px;
+      font-weight: 600;
+    }
+    .pill {
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: #15302a;
+      color: #7fd3bf;
+      font-size: 28px;
+      font-weight: 700;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      padding: 26px 28px;
+      border: 1px solid #2c312e;
+      border-radius: 14px;
+      background: #1f2220;
+    }
+    .chk {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 2px solid #59605b;
+      display: grid;
+      place-items: center;
+      flex: none;
+    }
+    .chk-done {
+      background: #0f5c4d;
+      border-color: #4fb8a1;
+      opacity: 0;
+    }
+    .row-main { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+    .row-title { font-size: 32px; font-weight: 700; color: #eceee9; }
+    .row-sub { font-size: 28px; color: #b6bab4; }
+    .tag {
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 28px;
+      font-weight: 700;
+    }
+    .tag-miss { background: #3a1d1b; color: #f07167; }
+    .tag-ok { background: #15302a; color: #7fd3bf; opacity: 0; position: absolute; right: 68px; }
+    .cursor {
+      position: absolute;
+      width: 44px;
+      height: 44px;
+      left: 720px;
+      top: 340px;
+      pointer-events: none;
+      opacity: 0;
+    }
+  </style>
+  <div id="root" data-composition-id="scene-agenda" data-width="1920" data-height="1080">
+    <div id="ag-hdr" class="hdr">
+      <div class="brand">
+        <div class="mark">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </div>
+        <span>IveDue · learn.ivey.ca</span>
+      </div>
+      <span class="kicker">01 · Agenda &amp; Team Check-Off</span>
+    </div>
+
+    <div id="ag-title" class="headline">Clear false “Missing” badges in one click.</div>
+
+    <div id="ag-board" class="board">
+      <div class="board-top">
+        <span>Tomorrow · Toronto time</span>
+        <span id="ag-pill-before" class="pill">3 due soon</span>
+      </div>
+
+      <div id="ag-row-1" class="row">
+        <div class="chk">
+          <div id="ag-chk-fill" class="chk chk-done">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          </div>
+        </div>
+        <div class="row-main">
+          <div class="row-title">9047 · DIGITAL LEADERSHIP HANDBOOK</div>
+          <div class="row-sub">Learning Team submission · Sun 11:59 PM EST</div>
+        </div>
+        <span id="ag-tag-miss" class="tag tag-miss">Missing</span>
+        <span id="ag-tag-ok" class="tag tag-ok">Cleared locally</span>
+      </div>
+
+      <div id="ag-row-2" class="row">
+        <div class="chk"></div>
+        <div class="row-main">
+          <div class="row-title">9084 · Ivey Essentials Finance — Session #10</div>
+          <div class="row-sub">Direct link to Prep Work · Session Summary</div>
+        </div>
+        <span class="tag pill">Session #10 ↗</span>
+      </div>
+
+      <svg id="ag-cursor" class="cursor" viewBox="0 0 32 32">
+        <path d="M6 3l19 13-8 2-4 8-7-23z" fill="#ffffff" stroke="#121413" stroke-width="2"/>
+      </svg>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#ag-hdr", { opacity: 0, y: -16 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 0.1);
+    tl.fromTo("#ag-title", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.25);
+    tl.fromTo("#ag-board", { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" }, 0.45);
+    tl.fromTo("#ag-cursor", { opacity: 0, x: 420, y: 120 }, { opacity: 1, x: -640, y: -180, duration: 1.1, ease: "power3.inOut" }, 1.2);
+    tl.to("#ag-cursor", { scale: 0.84, duration: 0.12 }, 2.35);
+    tl.to("#ag-cursor", { scale: 1, duration: 0.14 }, 2.48);
+    tl.fromTo("#ag-chk-fill", { opacity: 0, scale: 0.7 }, { opacity: 1, scale: 1, duration: 0.22 }, 2.45);
+    tl.fromTo("#ag-tag-miss", { opacity: 1 }, { opacity: 0, duration: 0.2 }, 2.45);
+    tl.fromTo("#ag-tag-ok", { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.28 }, 2.55);
+    tl.fromTo("#ag-pill-before", { scale: 1 }, { scale: 1.06, duration: 0.16, yoyo: true, repeat: 1 }, 2.6);
+    tl.add(() => {
+      const p = document.getElementById("ag-pill-before");
+      if (p) p.textContent = "2 due soon";
+    }, 2.62);
+    tl.to("#ag-row-1", { opacity: 0.76, duration: 0.4 }, 2.7);
+    window.__timelines = window.__timelines || {};
+    window.__timelines["scene-agenda"] = tl;
+  </script>
+</template>

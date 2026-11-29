@@ -48,11 +48,11 @@ function render(v, ctl) {
         "button",
         {
           class: "td-btn td-btn--sm",
-          attrs: { type: "button", title: "Open the full workspace in a tab" },
+          attrs: { type: "button" },
           dataset: { focusKey: "openfull" },
           on: { click: () => openFull("") }
         },
-        "Open full",
+        "Full view",
         icon("external", { size: 13 })
       )
     )
@@ -64,7 +64,7 @@ function render(v, ctl) {
 
   const firstRun = firstRunState(v, { onRetry: () => ctl.refresh() });
   const notifModel = firstRun
-    ? { items: [], allItems: [], counts: { all: 0, unread: 0, grade: 0, ddl: 0, announcement: 0, inbox: 0 } }
+    ? { items: [], allItems: [], counts: { all: 0, unread: 0, grade: 0, feedback: 0, ddl: 0, announcement: 0, inbox: 0 } }
     : selectNotifications(
         state[STORAGE_KEYS.TERM_NOTIFICATIONS],
         state[STORAGE_KEYS.TERM_ANNOUNCEMENTS],
@@ -87,7 +87,7 @@ function render(v, ctl) {
             on: { click: () => ctl.setPopupTab("dues") }
           },
           icon("list", { size: 13 }),
-          h("span", { text: "Schedule" })
+          h("span", { text: "Agenda" })
         ),
         h(
           "button",
@@ -114,6 +114,7 @@ function render(v, ctl) {
           createNotificationsView(notifModel, {
             timeZone: v.timeZone,
             compact: true,
+            hideGrades: Boolean(state[STORAGE_KEYS.HIDE_GRADES]),
             activeCategory: ctl.ui.notifFilter,
             expandedIds: ctl.ui.expandedAnnIds,
             onCategory: ctl.setNotifFilter,
@@ -129,9 +130,18 @@ function render(v, ctl) {
           })
         ];
 
-  const footer = h("footer", { class: "td-pop-foot" },
+  const footer = h(
+    "footer",
+    { class: "td-pop-foot" },
     h("span", { text: formatSyncAge(state[STORAGE_KEYS.TERM_LAST_SYNC], v.now) }),
-    h("span", { class: "td-muted", text: `Times in ${v.timeZoneLabel}` })
+    h(
+      "div",
+      { class: "td-pop-quick" },
+      h("button", { class: "td-pop-qbtn", attrs: { type: "button" }, text: "Files", on: { click: () => openFull("#files") } }),
+      h("button", { class: "td-pop-qbtn", attrs: { type: "button" }, text: "Teams", on: { click: () => openFull("#teams") } }),
+      h("button", { class: "td-pop-qbtn", attrs: { type: "button" }, text: "Grades", on: { click: () => openFull("#grades") } })
+    ),
+    h("span", { class: "td-muted", text: v.timeZoneLabel })
   );
 
   const toast = ctl.ui.toast ? h("div", { class: `td-toast td-toast--${ctl.ui.toast.tone}`, attrs: { role: "status" }, text: ctl.ui.toast.text }) : null;

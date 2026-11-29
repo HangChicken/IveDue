@@ -160,3 +160,100 @@ test("ackDdlChange and markItemSeen clear UI badges immediately and persist acks
   assert.equal(item.isNew, false);
   assert.equal(state[STORAGE_KEYS.DDL_CHANGE_ACKS]["assignment-3002"], "2026-12-02T04:59:59Z");
 });
+
+test("courseToggle, gradeAllocationPatch, clearTermDataForExpiredSession, and signOut work atomically", async () => {
+  const mem = createMemoryStorage();
+  const sm = createStorageManager(mem);
+
+  await sm.ensureOwnerUser({ id: "100001", name: "Student A" });
+  await sm.updatePrefs({
+    displayTimeZone: "Asia/Shanghai",
+    theme: "dark",
+    badgeMode: "urgent",
+    hideGrades: true,
+    enabledCourseIds: ["1001"],
+    courseToggle: { courseId: "1002", enabled: true }
+  });
+
+  await Promise.all([
+    sm.updatePrefs({ gradeAllocationPatch: { courseId: "1001", allocation: { contributionWeight: 35, contributionScore: 84, groupWeights: {} } } }),
+    sm.updatePrefs({ gradeAllocationPatch: { courseId: "1002", allocation: { contributionWeight: 40, contributionScore: null, groupWeights: {} } } })
+  ]);
+
+  let st = await sm.getFullState();
+  assert.equal(st[STORAGE_KEYS.ENABLED_COURSE_IDS], null);
+  assert.deepEqual(st[STORAGE_KEYS.COURSE_OVERRIDES], { "1002": true });
+  assert.equal(st[STORAGE_KEYS.GRADE_ALLOCATIONS]["1001"].contributionWeight, 35);
+  assert.equal(st[STORAGE_KEYS.GRADE_ALLOCATIONS]["1002"].contributionWeight, 40);
+
+  await sm.commitSyncTransaction(() => ({
+    catalogCourses: [{ id: "1001", name: "Course A" }],
+    activeTermKey: "2026-4",
+    dues: [{ id: "assignment-1", autoCompleted: false }],
+    grades: [{ courseId: "1001", groups: [] }],
+    announcements: [{ id: "ann-1" }],
+    notifications: [{ id: "notif-1" }],
+    termLastSync: "2026-11-28T05:00:00Z"
+  }));
+  await sm.setManualOverride("assignment-1", true);
+
+  // Stale expired session auto-clear wipes cached term/user data while keeping device prefs & check-offs
+  await sm.clearTermDataForExpiredSession({
+    sessionExpiredSince: "2026-11-20T05:00:00Z",
+    lastAttemptAt: "2026-11-28T05:00:00Z",
+    errorMessage: "401"
+  });
+  st = await sm.getFullState();
+  assert.equal(st[STORAGE_KEYS.USER], null);
+  assert.deepEqual(st[STORAGE_KEYS.TERM_DUES], []);
+  assert.deepEqual(st[STORAGE_KEYS.TERM_GRADES], []);
+  assert.deepEqual(st[STORAGE_KEYS.TERM_NOTIFICATIONS], []);
+  assert.equal(st[STORAGE_KEYS.TERM_LAST_SYNC], null);
+  assert.equal(st[STORAGE_KEYS.SYNC_STATUS].state, "session_expired");
+  assert.equal(st[STORAGE_KEYS.SYNC_STATUS].sessionExpiredSince, "2026-11-20T05:00:00Z");
+  assert.equal(st[STORAGE_KEYS.MANUAL_OVERRIDES]["assignment-1"], true);
+  assert.equal(st[STORAGE_KEYS.THEME], "dark");
+
+  // Full Sign out of IveDue wipes overrides & account allocations too, keeping device UI prefs
+  await sm.signOut();
+  st = await sm.getFullState();
+  assert.equal(st[STORAGE_KEYS.OWNER_USER_ID], null);
+  assert.deepEqual(st[STORAGE_KEYS.MANUAL_OVERRIDES], {});
+  assert.deepEqual(st[STORAGE_KEYS.GRADE_ALLOCATIONS], {});
+  assert.deepEqual(st[STORAGE_KEYS.COURSE_OVERRIDES], {});
+  assert.equal(st[STORAGE_KEYS.THEME], "dark");
+  assert.equal(st[STORAGE_KEYS.HIDE_GRADES], true);
+});
+
+test("saveRoomBooking, deleteRoomBooking, and v1.3 Canvas enhancement prefs work atomically", async () => {
+  const mem = createMemoryStorage();
+  const sm = createStorageManager(mem);
+
+  await sm.updatePrefs({
+    canvasDarkMode: "on",
+    canvasBreakoutHelper: true,
+    canvasSidebarDeclutter: false,
+    favoriteRooms: ["1231", "1237", "1231"]
+  });
+
+  await sm.saveRoomBooking({
+    room: "1231",
+    dateKey: "2026-11-30",
+    startHour: 14,
+    durationHours: 2,
+    startAt: "2026-11-30T19:00:00Z",
+    endAt: "2026-11-30T21:00:00Z",
+    note: "Finance case"
+  });
+
+  let st = await sm.getFullState();
+  assert.equal(st[STORAGE_KEYS.CANVAS_DARK_MODE], "on");
+  assert.equal(st[STORAGE_KEYS.CANVAS_SIDEBAR_DECLUTTER], false);
+  assert.deepEqual(st[STORAGE_KEYS.FAVORITE_ROOMS], ["1231", "1237"]);
+  assert.equal(st[STORAGE_KEYS.TERM_ROOM_BOOKINGS].length, 1);
+  const bookingId = st[STORAGE_KEYS.TERM_ROOM_BOOKINGS][0].id;
+
+  await sm.deleteRoomBooking(bookingId);
+  st = await sm.getFullState();
+  assert.deepEqual(st[STORAGE_KEYS.TERM_ROOM_BOOKINGS], []);
+});

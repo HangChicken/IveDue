@@ -93,7 +93,7 @@ describe("P1-B first-run states (never 'Nothing due' before a successful sync)",
       assert.ok(el.querySelector("button"), state);
       assert.equal(bannerDuplicatesFirstRun(v({ "sync.status": { state } })), true, `${state}: one Retry, not two`);
     }
-    assert.match(text(firstRunState(v({}, { bgUnavailable: true }), { onRetry: retry })), /Background service unavailable/);
+    assert.match(text(firstRunState(v({}, { bgUnavailable: true }), { onRetry: retry })), /Extension sync paused/);
     assert.match(text(firstRunState(v({ "sync.status": { state: "error" } }), { onRetry: retry })), /Couldn’t refresh/);
   });
   test("session_expired → single sign-in card; top banner suppressed (P2-2)", () => {
@@ -383,13 +383,112 @@ describe("smart calendar_event cards & inline announcements", () => {
 
     const card = createDueCard(model.entries[0], baseCtx(new Set(["calendar_event-6888"])));
     assert.equal(card.querySelector(".td-jump").getAttribute("href"), "https://learn.ivey.ca/courses/6888/modules#context_module_20130");
-    assert.equal(card.querySelector(".td-jump-text").textContent, "Session #10");
+    assert.match(card.querySelector(".td-jump-text").textContent, /Session #10/);
     assert.equal(card.querySelector(".td-subtitle").textContent, "Introduction to Capital Markets - Debt and Bonds");
-    assert.match(card.querySelector(".td-mod-box").textContent, /Session #10 Coursework/);
+    assert.match(card.querySelector(".td-mod-box").textContent, /Session 10 · Module items/);
     assert.equal(
       card.querySelector(".td-mod-box a").getAttribute("href"),
       "https://learn.ivey.ca/courses/6888/modules/items/125358"
     );
+  });
+
+  test("X-01 hideGrades masks scores in NotificationsView; U-03 inline Missing/Undo check-off; E-01/X-04/U-02/U-01", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const { createStatusBanner } = await import("../extension/src/components/status-banner.js");
+
+    // X-04: popup.html must NOT have aria-live on root container
+    const popupHtml = await readFile(new URL("../extension/popup.html", import.meta.url), "utf8");
+    assert.doesNotMatch(popupHtml, /id="app"[^>]*aria-live/);
+
+    // E-01: Retry button never exposes raw errorMessage in title
+    const banner = createStatusBanner(
+      { state: "error", errorMessage: "TypeError: Failed to fetch" },
+      { hasData: true, onRetry: () => {} }
+    );
+    assert.equal(banner.querySelector("button").getAttribute("title"), null);
+
+    // X-01: NotificationsView masks scores when hideGrades is true and uses "Due dates" copy
+    const notifModel = selectNotifications(
+      [
+        {
+          id: "notif-sub-1",
+          category: "grade",
+          courseId: "1001",
+          courseCode: "9084-2 IEF",
+          title: "Case Analysis 1",
+          createdAt: "2026-11-28T01:15:00Z",
+          url: "https://learn.ivey.ca/courses/1001/assignments/1",
+          unread: true,
+          score: 18.5,
+          pointsPossible: 20,
+          grade: "18.5",
+          bodyRawHtml: "<p>Good job</p>"
+        },
+        {
+          id: "notif-ddl-1",
+          category: "ddl",
+          courseId: "1001",
+          courseCode: "9084-2 IEF",
+          title: "Due Date Changed: Case",
+          createdAt: "2026-11-28T02:00:00Z",
+          url: "https://learn.ivey.ca/courses/1001/assignments/2",
+          unread: false,
+          bodyRawHtml: "<p>Moved</p>"
+        }
+      ],
+      [],
+      new Set(["1001"]),
+      {}
+    );
+    const hiddenNotifEl = createNotificationsView(notifModel, {
+      timeZone: "America/Toronto",
+      hideGrades: true,
+      onCategory: () => {},
+      onToggle: () => {}
+    });
+    assert.doesNotMatch(hiddenNotifEl.textContent, /18\.5/);
+    assert.match(hiddenNotifEl.querySelector(".td-badge--score").textContent, /•••/);
+    assert.doesNotMatch(hiddenNotifEl.textContent, /\bDDL\b/);
+    assert.match(hiddenNotifEl.textContent, /Due dates/);
+
+    // U-03 & T-02: Missing inline guidance + Undo check-off + travel time hint in drawer
+    const missingModel = buildDueModel({
+      dues: [
+        {
+          id: "assignment-miss",
+          source: "assignment",
+          courseId: "1001",
+          courseCode: "9047-2 DT",
+          title: "Team Report",
+          dueAt: "2026-11-30T04:59:59Z",
+          missing: true,
+          autoCompleted: false,
+          submissionTypes: ["online_upload"],
+          assignmentUrl: "https://learn.ivey.ca/courses/1001/assignments/9",
+          courseContentUrl: "https://learn.ivey.ca/courses/1001/modules"
+        }
+      ],
+      manualOverrides: { "assignment-miss": true },
+      now,
+      timeZone: "America/Toronto"
+    });
+    const checkedCard = createDueCard(missingModel.entries[0], baseCtx(new Set(["assignment-miss"])));
+    assert.match(checkedCard.textContent, /Undo check-off/);
+    assert.match(checkedCard.textContent, /Checked off locally/);
+
+    // U-01 & U-02: per-view search and draft preservation across rerenders
+    const ctl = createController({ render: () => {} });
+    ctl.ui.state = { ...store, "sync.status": { state: "ok" } };
+    ctl.setSearch("finance", "dues");
+    ctl.setSearch("9047", "grades");
+    assert.equal(ctl.getSearch("dues"), "finance");
+    assert.equal(ctl.getSearch("grades"), "9047");
+    assert.equal(ctl.getSearch("updates"), "");
+    ctl.setAllocDraft("1001", { contributionWeight: "35", contributionScore: "85", groupWeights: {} });
+    ctl.setWhatIf("assignment-1", "18.");
+    ctl.rerender();
+    assert.equal(ctl.ui.allocDrafts["1001"].contributionWeight, "35");
+    assert.equal(ctl.ui.whatIfDrafts["assignment-1"], "18.");
   });
 
   test("createNotificationsView renders Grades, DDL, Announcements & Inbox with XSS sanitization and mark-all-read", () => {

@@ -52,10 +52,10 @@ const STRUCTURED_DATA = JSON.stringify({
       mainEntity: [
         {
           "@type": "Question",
-          name: "Why doesn’t Canvas show my true Ivey standing — especially Class Contribution?",
+          name: "Why doesn’t Canvas show my true Ivey grade — especially Class Contribution?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "At Ivey, 30%–50% of a course grade often comes from Class Contribution and category weights written only inside PDF Course Outlines rather than Canvas’s gradebook. IveDue lets you save your syllabus Contribution % locally today while we actively improve deeper syllabus data extraction."
+            text: "At Ivey, 30%–50% of a course grade often comes from Class Contribution and outline weights written only in a PDF syllabus. IveDue lets you save your course outline weights once per course locally so your standing stays accurate."
           }
         },
         {
@@ -68,10 +68,10 @@ const STRUCTURED_DATA = JSON.stringify({
         },
         {
           "@type": "Question",
-          name: "Does IveDue ever touch my Western/Ivey password, Duo 2FA, or send data to a server?",
+          name: "Does IveDue ever see my Western/Ivey password, Duo 2FA, or send data to a server?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "Never. IveDue has no backend server and zero analytics. It runs entirely inside your local Chrome profile and makes read-only GET requests directly to learn.ivey.ca using your existing browser session."
+            text: "Never. IveDue has no backend server and zero analytics. It runs inside your browser and makes read-only requests directly to learn.ivey.ca using your existing session."
           }
         },
         {
@@ -79,7 +79,7 @@ const STRUCTURED_DATA = JSON.stringify({
           name: "How do Session #N direct links work?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "IveDue matches calendar events like (Session 10) to the course’s Session #10 module so one click takes you straight to Prep/Post Work or Session Summary instead of dropping you on a generic calendar entry."
+            text: "IveDue matches calendar events like (Session 10) to that session’s module so one click takes you straight to Prep/Post Work or Session Summary instead of dropping you on a generic calendar entry."
           }
         }
       ]
@@ -109,6 +109,7 @@ const DEMO_JS = `(() => {
   // =========================================================================
   // Animated 4-Page Flip Stage (#deck)
   // =========================================================================
+  const deckEl = document.getElementById("deck");
   const track = document.getElementById("deck-track");
   const slides = Array.from(document.querySelectorAll(".deck-slide"));
   const tabs = Array.from(document.querySelectorAll("[data-slide-to]"));
@@ -127,6 +128,9 @@ const DEMO_JS = `(() => {
       const on = i === activeIndex;
       s.classList.toggle("is-active", on);
       s.setAttribute("aria-hidden", on ? "false" : "true");
+      s.inert = !on;
+      if (on) s.removeAttribute("inert");
+      else s.setAttribute("inert", "");
     });
     tabs.forEach((t, i) => {
       const on = i === activeIndex;
@@ -145,12 +149,34 @@ const DEMO_JS = `(() => {
   if (prevBtn) prevBtn.addEventListener("click", () => goToSlide(activeIndex - 1));
   if (nextBtn) nextBtn.addEventListener("click", () => goToSlide(activeIndex + 1));
 
-  document.addEventListener("keydown", (e) => {
-    const tag = (e.target && e.target.tagName) || "";
-    if (tag === "INPUT" || tag === "TEXTAREA") return;
-    if (e.key === "ArrowRight") goToSlide(activeIndex + 1);
-    else if (e.key === "ArrowLeft") goToSlide(activeIndex - 1);
-  });
+  if (deckEl) {
+    deckEl.addEventListener("keydown", (e) => {
+      const tag = (e.target && e.target.tagName) || "";
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        goToSlide(activeIndex + 1);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        goToSlide(activeIndex - 1);
+      }
+    });
+  }
+
+  const copyBtn = document.getElementById("copy-store-btn");
+  if (copyBtn) {
+    copyBtn.addEventListener("click", async () => {
+      const url = copyBtn.getAttribute("data-url") || "";
+      if (!url) return;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(url);
+        }
+        copyBtn.textContent = "Copied ✓";
+        setTimeout(() => { copyBtn.textContent = "Copy store link"; }, 2000);
+      } catch {}
+    });
+  }
 
   function el(tag, cls, text) {
     const n = document.createElement(tag);
@@ -237,7 +263,7 @@ const DEMO_JS = `(() => {
       const top = el("div", "d-top");
       top.appendChild(el("span", "c-tag slot-" + it.slot, it.course));
       if (it.kind === "exam") top.appendChild(el("span", "bdg bdg-exam", "Exam"));
-      if (it.kind === "class") top.appendChild(el("span", "bdg bdg-faint", "Class · not in badge"));
+      if (it.kind === "class") top.appendChild(el("span", "bdg bdg-faint", "Class"));
       if (it.isGroup) top.appendChild(el("span", "bdg", "Learning Team"));
       if (it.missing && !it.checked) top.appendChild(el("span", "bdg bdg-danger", "Missing"));
       if (it.missing && it.checked) top.appendChild(el("span", "bdg bdg-ok", "Cleared locally"));
@@ -301,7 +327,7 @@ const DEMO_JS = `(() => {
   // --- Slide 4 Widget: Updates Filter ---
   const updates = [
     { cat: "grade", course: "9084-2 IEF", slot: "2", tag: "Grade", cls: "bdg-ok", title: "Case Analysis 1 · 18.5 / 20", desc: "“Clear WACC sensitivity breakdown.”" },
-    { cat: "ddl", course: "9073-1 DE1", slot: "1", tag: "DDL Changed", cls: "bdg-exam", title: "DE1 Extended to Dec 11 · 11:55 PM", desc: "Extended by two weeks across all modules." },
+    { cat: "due", course: "9073-1 DE1", slot: "1", tag: "Due date changed", cls: "bdg-exam", title: "DE1 Extended to Dec 11 · 11:55 PM", desc: "Extended by two weeks across all modules." },
     { cat: "inbox", course: "9047-2 DT", slot: "0", tag: "Inbox", cls: "bdg", title: "Learning Team 4 · Final Deck", desc: "Uploaded latest slides to shared folder." }
   ];
   let updCat = "all";
@@ -328,6 +354,51 @@ const DEMO_JS = `(() => {
       renderUpdatesSlide();
     });
   });
+
+  // =========================================================================
+  // 24-second Product Tour Video Modal (#demo-video-modal)
+  // =========================================================================
+  const openVideoBtn = document.getElementById("watch-demo-btn");
+  const videoModal = document.getElementById("demo-video-modal");
+  const closeVideoBtn = document.getElementById("close-demo-btn");
+  const demoVideo = document.getElementById("demo-video-el");
+
+  function openDemoModal() {
+    if (!videoModal) return;
+    if (typeof videoModal.showModal === "function" && !videoModal.open) {
+      videoModal.showModal();
+    } else {
+      videoModal.setAttribute("open", "");
+    }
+    if (demoVideo && typeof demoVideo.play === "function") {
+      try { demoVideo.play().catch(() => {}); } catch {}
+    }
+  }
+
+  function closeDemoModal() {
+    if (!videoModal) return;
+    if (demoVideo && typeof demoVideo.pause === "function") {
+      try { demoVideo.pause(); } catch {}
+    }
+    if (typeof videoModal.close === "function" && videoModal.open) {
+      videoModal.close();
+    } else {
+      videoModal.removeAttribute("open");
+    }
+  }
+
+  if (openVideoBtn) openVideoBtn.addEventListener("click", openDemoModal);
+  if (closeVideoBtn) closeVideoBtn.addEventListener("click", closeDemoModal);
+  if (videoModal) {
+    videoModal.addEventListener("click", (ev) => {
+      if (ev.target === videoModal) closeDemoModal();
+    });
+    videoModal.addEventListener("close", () => {
+      if (demoVideo && typeof demoVideo.pause === "function") {
+        try { demoVideo.pause(); } catch {}
+      }
+    });
+  }
 
   renderDuesSlide();
   renderGradeSim();
@@ -357,23 +428,24 @@ const HOME_HTML = `<!DOCTYPE html>
   <style>
     :root {
       color-scheme: light dark;
-      --paper: #f7f5f0;
-      --paper-2: #efeae0;
+      --paper: #fafaf8;
+      --paper-2: #f1f0eb;
       --card: #ffffff;
-      --card-muted: #faf8f4;
-      --ink: #151917;
-      --ink-2: #4c534f;
-      --ink-3: #7c847f;
-      --rule: #e2ddd2;
-      --rule-strong: #cbc4b5;
+      --card-muted: #f4f4f1;
+      --ink: #161817;
+      --ink-2: #464a47;
+      --ink-3: #5d635e;
+      --rule: #e4e4df;
+      --rule-strong: #cdd0ca;
       --ivey: #0d5245;
       --ivey-hover: #093d33;
       --ivey-soft: rgba(13, 82, 69, 0.085);
-      --ivey-line: rgba(13, 82, 69, 0.24);
+      --ivey-line: rgba(13, 82, 69, 0.28);
       --ivey-ink: #0d5245;
+      --slot-1-ink: #4338ca;
       --danger: #be123c;
       --danger-soft: rgba(190, 18, 60, 0.1);
-      --amber: #b45309;
+      --amber: #92400e;
       --amber-soft: rgba(180, 83, 9, 0.12);
       --shadow: 0 20px 48px -20px rgba(17, 24, 20, 0.14), 0 2px 8px rgba(17, 24, 20, 0.04);
       --serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Charter, Georgia, serif;
@@ -383,20 +455,21 @@ const HOME_HTML = `<!DOCTYPE html>
 
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) {
-        --paper: #101412;
-        --paper-2: #171c19;
-        --card: #161b18;
-        --card-muted: #1c221f;
-        --ink: #edf1ee;
-        --ink-2: #a5afa9;
-        --ink-3: #6f7973;
-        --rule: #262e29;
-        --rule-strong: #37423b;
-        --ivey: #238672;
-        --ivey-hover: #2b9b84;
-        --ivey-soft: rgba(45, 168, 142, 0.12);
-        --ivey-line: rgba(45, 168, 142, 0.3);
-        --ivey-ink: #6ee7cb;
+        --paper: #121413;
+        --paper-2: #171a18;
+        --card: #181a19;
+        --card-muted: #1f2220;
+        --ink: #eceee9;
+        --ink-2: #b6bab4;
+        --ink-3: #939892;
+        --rule: #282c2a;
+        --rule-strong: #3a403d;
+        --ivey: #197461;
+        --ivey-hover: #146353;
+        --ivey-soft: rgba(79, 184, 161, 0.12);
+        --ivey-line: rgba(79, 184, 161, 0.36);
+        --ivey-ink: #7fd3bf;
+        --slot-1-ink: #a5b4fc;
         --danger: #fb7185;
         --danger-soft: rgba(251, 113, 133, 0.15);
         --amber: #fbbf24;
@@ -406,20 +479,21 @@ const HOME_HTML = `<!DOCTYPE html>
     }
 
     :root[data-theme="dark"] {
-      --paper: #101412;
-      --paper-2: #171c19;
-      --card: #161b18;
-      --card-muted: #1c221f;
-      --ink: #edf1ee;
-      --ink-2: #a5afa9;
-      --ink-3: #6f7973;
-      --rule: #262e29;
-      --rule-strong: #37423b;
-      --ivey: #238672;
-      --ivey-hover: #2b9b84;
-      --ivey-soft: rgba(45, 168, 142, 0.12);
-      --ivey-line: rgba(45, 168, 142, 0.3);
-      --ivey-ink: #6ee7cb;
+      --paper: #121413;
+      --paper-2: #171a18;
+      --card: #181a19;
+      --card-muted: #1f2220;
+      --ink: #eceee9;
+      --ink-2: #b6bab4;
+      --ink-3: #939892;
+      --rule: #282c2a;
+      --rule-strong: #3a403d;
+      --ivey: #197461;
+      --ivey-hover: #146353;
+      --ivey-soft: rgba(79, 184, 161, 0.12);
+      --ivey-line: rgba(79, 184, 161, 0.36);
+      --ivey-ink: #7fd3bf;
+      --slot-1-ink: #a5b4fc;
       --danger: #fb7185;
       --danger-soft: rgba(251, 113, 133, 0.15);
       --amber: #fbbf24;
@@ -445,6 +519,7 @@ const HOME_HTML = `<!DOCTYPE html>
     a { color: inherit; text-decoration: none; }
     button, input { font: inherit; color: inherit; }
     button { cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--ivey-ink); outline-offset: 2px; border-radius: 5px; }
 
     .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
 
@@ -510,11 +585,51 @@ const HOME_HTML = `<!DOCTYPE html>
       font-family: var(--mono); font-size: 14px; padding: 1px 6px; border-radius: 5px;
       background: var(--card); border: 1px solid var(--rule); color: var(--ink);
     }
-    .cta-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 22px; }
+    .cta-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 16px; }
+    .mobile-install-note {
+      display: none; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
+      margin: 0 auto 18px; padding: 8px 12px; border-radius: 9px;
+      border: 1px solid var(--rule); background: var(--card); font-size: 12.5px; color: var(--ink-2);
+    }
+    .copy-link-btn {
+      padding: 4px 10px; border-radius: 6px; border: 1px solid var(--rule-strong);
+      background: var(--card-muted); color: var(--ivey-ink); font-size: 12px; font-weight: 600;
+    }
     .specs-strip {
       display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px;
       font-family: var(--mono); font-size: 11.5px; color: var(--ink-3);
     }
+
+    /* uwloo.ca-inspired Swiss editorial action index */
+    .quick-routes {
+      margin: 22px auto 0; max-width: 680px; text-align: left;
+      display: grid; gap: 11px; padding-top: 18px; border-top: 1px solid var(--rule);
+    }
+    .quick-route {
+      display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 18px;
+      padding: 4px 0; background: transparent; border: 0; text-align: left; width: 100%;
+    }
+    .quick-route-title {
+      font-size: 14.5px; font-weight: 700; color: var(--ink);
+      border-bottom: 2px solid var(--ivey); padding-bottom: 2px;
+      white-space: nowrap; flex: none;
+      transition: color .12s ease;
+    }
+    .quick-route:hover .quick-route-title { color: var(--ivey-ink); }
+    .quick-route-sub { font-size: 12.5px; color: var(--ink-3); }
+
+    /* Lazy-loaded video modal */
+    dialog.demo-dialog {
+      max-width: min(920px, 94vw); width: 100%; padding: 0;
+      border: 1px solid var(--rule-strong); border-radius: 16px;
+      background: var(--card); color: var(--ink); box-shadow: var(--shadow);
+    }
+    dialog.demo-dialog::backdrop { background: rgba(0, 0, 0, 0.72); backdrop-filter: blur(4px); }
+    .demo-dialog-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid var(--rule);
+    }
+    .demo-dialog video { display: block; width: 100%; height: auto; background: #121413; }
 
     /* ======================================================================
        Centerpiece: Animated 4-Page Flip Deck (#deck)
@@ -567,12 +682,13 @@ const HOME_HTML = `<!DOCTYPE html>
     }
 
     .deck-slide {
-      flex: 0 0 100%; min-width: 100%;
-      display: grid; grid-template-columns: 5fr 7fr; gap: 28px;
+      flex: 0 0 100%; width: 100%; min-width: 100%; max-width: 100%; overflow: hidden;
+      display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 28px;
       padding: 30px 32px; align-items: center;
       opacity: 0.45; transform: scale(0.99);
       transition: opacity 360ms ease, transform 420ms ease;
     }
+    .deck-slide > * { min-width: 0; }
     .deck-slide.is-active { opacity: 1; transform: scale(1); }
 
     .slide-copy .chap {
@@ -602,7 +718,7 @@ const HOME_HTML = `<!DOCTYPE html>
       overflow: hidden;
     }
     .w-head {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
       padding: 10px 14px; border-bottom: 1px solid var(--rule); background: var(--card);
       font-size: 12.5px; font-weight: 650;
     }
@@ -631,7 +747,7 @@ const HOME_HTML = `<!DOCTYPE html>
     .d-top { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
     .c-tag { font-family: var(--mono); font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 4px; }
     .slot-0 { background: var(--ivey-soft); color: var(--ivey-ink); }
-    .slot-1 { background: rgba(79, 70, 229, 0.12); color: #6366f1; }
+    .slot-1 { background: rgba(79, 70, 229, 0.12); color: var(--slot-1-ink); }
     .slot-2 { background: var(--amber-soft); color: var(--amber); }
     .bdg { font-size: 10px; font-weight: 650; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--rule); color: var(--ink-2); }
     .bdg-danger { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
@@ -665,7 +781,7 @@ const HOME_HTML = `<!DOCTYPE html>
       background: var(--card); text-align: right; padding: 0 5px; font-family: var(--mono); font-size: 12px;
     }
     .d-upd-card { padding: 9px 11px; display: grid; gap: 3px; }
-    .upd-filters { display: flex; gap: 5px; }
+    .upd-filters { display: flex; flex-wrap: wrap; gap: 5px; }
     .upd-f { border: 1px solid var(--rule); background: var(--card-muted); border-radius: 6px; padding: 2px 8px; font-size: 11px; font-weight: 600; color: var(--ink-2); }
     .upd-f.is-on { background: var(--ivey); border-color: var(--ivey); color: #fff; }
 
@@ -729,6 +845,9 @@ const HOME_HTML = `<!DOCTYPE html>
       .qa-wrap { grid-template-columns: 1fr; gap: 20px; }
       .loc-chip, .hide-sm { display: none; }
     }
+    @media (max-width: 640px) {
+      .mobile-install-note { display: inline-flex; }
+    }
   </style>
 </head>
 <body>
@@ -754,22 +873,41 @@ const HOME_HTML = `<!DOCTYPE html>
     <section class="masthead">
       <div class="status-banner">
         <span class="pulse-dot" aria-hidden="true"></span>
-        <span>Live on Chrome Web Store · Actively improving syllabus &amp; course data</span>
+        <span>Free on Chrome Web Store · Built for learn.ivey.ca</span>
       </div>
       <h1>Built for how Ivey courses <em>actually</em> run.</h1>
       <p class="masthead-sub">
-        <code>learn.ivey.ca</code> scatters cases across Session Summaries, Modules, and Calendars, leaves Learning Team uploads stuck as <em>Missing</em>, and hides grading splits in PDF outlines. IveDue untangles it in one toolbar click.
+        <code>learn.ivey.ca</code> scatters cases across Session Summaries, Modules, and Calendars, leaves Learning Team uploads stuck as <em>Missing</em>, and keeps grading splits in PDF outlines. IveDue puts everything in one click.
       </p>
       <div class="cta-bar">
         <a class="btn btn-ivey" href="${CWS_URL}" target="_blank" rel="noopener noreferrer">${CHROME_SVG}<span>Add to Chrome — Free</span></a>
+        <button id="watch-demo-btn" class="btn" type="button">▶ Watch 24s demo</button>
         <a class="btn" href="https://github.com/HangChicken/IveDue" target="_blank" rel="noopener noreferrer"><span>Source on GitHub ↗</span></a>
       </div>
+      <div class="mobile-install-note">
+        <span>On your phone? Chrome extensions install on desktop.</span>
+        <button id="copy-store-btn" class="copy-link-btn" type="button" data-url="${CWS_URL}">Copy store link</button>
+      </div>
       <div class="specs-strip">
-        <span>Read-only Canvas API</span>
+        <span>Read-only</span>
         <span>·</span>
         <span>Zero external servers</span>
         <span>·</span>
-        <span>Pinned to America/Toronto</span>
+        <span>Course Files ZIP · Breakout Gaps · Dark Mode</span>
+      </div>
+      <div class="quick-routes" aria-label="Quick highlights">
+        <a class="quick-route" href="#deck">
+          <span class="quick-route-title">Try the interactive workspace tour →</span>
+          <span class="quick-route-sub">Check off team reports, test grades &amp; filter updates</span>
+        </a>
+        <a class="quick-route" href="#ivey">
+          <span class="quick-route-title">See Better Canvas tools for learn.ivey.ca →</span>
+          <span class="quick-route-sub">Breakout 2h free gaps, matte dark mode &amp; sidebar labels</span>
+        </a>
+        <a class="quick-route" href="#faq">
+          <span class="quick-route-title">Read privacy &amp; grading Q&amp;A →</span>
+          <span class="quick-route-sub">No passwords seen, automatic Winter rollover</span>
+        </a>
       </div>
     </section>
 
@@ -779,10 +917,10 @@ const HOME_HTML = `<!DOCTYPE html>
         <div class="deck-chrome">
           <div class="win-dots" aria-hidden="true"><span></span><span></span><span></span></div>
           <div class="deck-tabs" role="tablist" aria-label="IveDue views">
-            <button type="button" class="deck-tab is-active" role="tab" data-slide-to="0" aria-selected="true">1 · Timeline &amp; Team</button>
-            <button type="button" class="deck-tab" role="tab" data-slide-to="1" aria-selected="false">2 · Session #N</button>
-            <button type="button" class="deck-tab" role="tab" data-slide-to="2" aria-selected="false">3 · Contribution &amp; Standing</button>
-            <button type="button" class="deck-tab" role="tab" data-slide-to="3" aria-selected="false">4 · Updates &amp; .ics</button>
+            <button type="button" class="deck-tab is-active" role="tab" data-slide-to="0" aria-selected="true">1 · Agenda &amp; Teams</button>
+            <button type="button" class="deck-tab" role="tab" data-slide-to="1" aria-selected="false">2 · Files ZIP &amp; Teams</button>
+            <button type="button" class="deck-tab" role="tab" data-slide-to="2" aria-selected="false">3 · Grades &amp; What-If</button>
+            <button type="button" class="deck-tab" role="tab" data-slide-to="3" aria-selected="false">4 · Better Canvas &amp; Updates</button>
           </div>
           <div class="deck-nav">
             <button type="button" id="deck-prev" class="flip-btn" aria-label="Previous slide" title="Previous (←)">←</button>
@@ -797,9 +935,9 @@ const HOME_HTML = `<!DOCTYPE html>
             <!-- Slide 1 -->
             <article class="deck-slide is-active" aria-hidden="false">
               <div class="slide-copy">
-                <p class="chap">Page 01 · Deliverables vs. Classes</p>
+                <p class="chap">Page 01 · Agenda &amp; Teams</p>
                 <h2>Clear false “Missing” badges in one click.</h2>
-                <p>Routine class blocks stay on your schedule without inflating your toolbar badge. And when a Learning Team mate submits a report on everyone’s behalf, one check-off clears Canvas’s red Missing warning locally.</p>
+                <p>Routine classes stay on your schedule without inflating your toolbar badge. When a Learning Team mate submits a report for the group, one check-off clears Canvas’s red Missing warning locally.</p>
                 <span class="slide-hint">Try clicking the checkbox on the group handbook →</span>
               </div>
               <div class="widget-box">
@@ -812,45 +950,43 @@ const HOME_HTML = `<!DOCTYPE html>
             </article>
 
             <!-- Slide 2 -->
-            <article class="deck-slide" aria-hidden="true">
+            <article class="deck-slide" aria-hidden="true" inert>
               <div class="slide-copy">
-                <p class="chap">Page 02 · Case-Method Navigation</p>
-                <h2>Straight to Session #N cases &amp; prep work.</h2>
-                <p>Canvas calendar entries usually dump you onto an empty event page telling you to “check Modules.” IveDue automatically binds <code>(Session 10)</code> to its <code>#context_module</code> and lists your cases and lecture notes inline.</p>
+                <p class="chap">Page 02 · Sessions, Files ZIP &amp; Teams</p>
+                <h2>Straight to Session #N cases, batch ZIP &amp; teammates.</h2>
+                <p>Search slides across all courses with <code>ivey /</code>, pack selected files locally into a structured <code>.zip</code>, jump directly to <code>(Session 10)</code> Prep Work, and copy Learning Team contacts in one click.</p>
                 <span class="slide-hint">Skips 3 extra Canvas menu hops per class</span>
               </div>
               <div class="widget-box">
                 <div class="w-head">
-                  <span>9084-2 IEF · Session #10 Matched</span>
-                  <span class="w-pill">Mon 9:40 AM · Rm 1340</span>
+                  <span>9084-2 IEF · Session #10 &amp; Course Files</span>
+                  <span class="w-pill">Download ZIP (3 · 14 MB)</span>
                 </div>
                 <div class="ses-box">
                   <div style="font-size:13px;font-weight:700">Capital Structure &amp; WACC in Practice</div>
                   <div class="ses-links">
-                    <div class="ses-sec">Prep Work</div>
+                    <div class="ses-sec">Session Prep &amp; Batch ZIP</div>
                     <div class="ses-item"><span>Case: Teletech Corp. (A)</span><span class="ses-kind">PDF File ↗</span></div>
-                    <div class="ses-item"><span>Note: Cost of Capital in Practice</span><span class="ses-kind">Page ↗</span></div>
-                    <div class="ses-sec">Post Work</div>
-                    <div class="ses-item"><span>Progress Check Questions 5 (Session 10)</span><span class="ses-kind">Quiz ↗</span></div>
+                    <div class="ses-item"><span>Session 10 — WACC Model.xlsx</span><span class="ses-kind">Included in ZIP</span></div>
+                    <div class="ses-sec">Learning Team 4</div>
+                    <div class="ses-item"><span>Alex Chen, Priya Patel, Daniel Kim</span><span class="ses-kind">Copy emails</span></div>
                   </div>
                 </div>
               </div>
             </article>
 
             <!-- Slide 3 -->
-            <article class="deck-slide" aria-hidden="true">
+            <article class="deck-slide" aria-hidden="true" inert>
               <div class="slide-copy">
-                <p class="chap">Page 03 · Honest Ivey Standing (Beta)</p>
+                <p class="chap">Page 03 · Grades &amp; What-If</p>
                 <h2>Factor in Class Contribution &amp; What-Ifs.</h2>
-                <p>Canvas’s raw gradebook rarely tells the full story at Ivey — <strong>Contribution (often 30%–50%)</strong> and real weights usually live inside PDF Course Outlines.</p>
-                <div class="honest-box">
-                  <strong>Actively improving:</strong> Automatic PDF syllabus parsing is still a work in progress as we explore ways to surface richer course data. Today, you can enter your outline’s <strong>Contribution %</strong> once per course and save it locally.
-                </div>
+                <p>Canvas’s gradebook often leaves out <strong>Class Contribution (30%–50%)</strong> and outline weights from PDF syllabi. Enter your Contribution percentage once per course locally, and test final exam scenarios without touching your live record.</p>
+                <span class="slide-hint">Try changing the Contribution or Final Exam scores →</span>
               </div>
               <div class="widget-box">
                 <div class="w-head">
                   <span>9047-2 Digital Transformation</span>
-                  <span class="w-pill">Smart Ungraded</span>
+                  <span class="w-pill">Graded work only</span>
                 </div>
                 <div class="sim-box">
                   <div class="sim-top">
@@ -866,7 +1002,7 @@ const HOME_HTML = `<!DOCTYPE html>
                     <input id="sim-exam-s" class="sim-inp" type="number" min="0" max="35" placeholder="—" aria-label="Final assessment What-If score" />
                   </div>
                   <div class="sim-row is-contrib">
-                    <span><strong>Syllabus Contribution %</strong> &amp; Est. Score</span>
+                    <span><strong>Course outline Contribution %</strong> &amp; Est.</span>
                     <span style="display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:11.5px">
                       <input id="sim-contrib-w" class="sim-inp" type="number" min="0" max="80" value="35" aria-label="Contribution weight percent" />% @
                       <input id="sim-contrib-s" class="sim-inp" type="number" min="0" max="100" value="84" aria-label="Estimated contribution score" />
@@ -877,20 +1013,20 @@ const HOME_HTML = `<!DOCTYPE html>
             </article>
 
             <!-- Slide 4 -->
-            <article class="deck-slide" aria-hidden="true">
+            <article class="deck-slide" aria-hidden="true" inert>
               <div class="slide-copy">
-                <p class="chap">Page 04 · Quiet Updates &amp; Calendar Export</p>
-                <h2>Grades, deadline shifts &amp; Inbox — stripped of noise.</h2>
-                <p>Merges posted scores, deadline extensions, course announcements, and Canvas Inbox messages with email footers stripped out — plus one-click <code>.ics</code> export for Apple, Google, or Outlook Calendar.</p>
-                <span class="slide-hint">Press / inside Full View to search everything</span>
+                <p class="chap">Page 04 · Better Canvas &amp; Updates</p>
+                <h2>Breakout room gaps, dark mode &amp; professor feedback.</h2>
+                <p>Spot 2-hour gaps between classes inside Canvas Breakout Rooms, toggle a matte charcoal dark theme with clean sidebar labels on <code>learn.ivey.ca</code>, and read submission feedback, grade posts, and <code>.ics</code> schedules noise-free.</p>
+                <span class="slide-hint">Press / inside Full view to search files, teams &amp; dues</span>
               </div>
               <div class="widget-box">
                 <div class="w-head">
-                  <span>Unified Updates</span>
+                  <span>Updates</span>
                   <div class="upd-filters">
                     <button type="button" class="upd-f is-on" data-upd-filter="all">All</button>
                     <button type="button" class="upd-f" data-upd-filter="grade">Grades</button>
-                    <button type="button" class="upd-f" data-upd-filter="ddl">DDL</button>
+                    <button type="button" class="upd-f" data-upd-filter="due">Due dates</button>
                     <button type="button" class="upd-f" data-upd-filter="inbox">Inbox</button>
                   </div>
                 </div>
@@ -905,41 +1041,51 @@ const HOME_HTML = `<!DOCTYPE html>
     <!-- Editorial Ledger -->
     <section id="ivey" class="sec">
       <div class="sec-head">
-        <h2>Designed around Ivey’s specific Canvas quirks.</h2>
-        <p>No accounts to register, no background content scripts injected into web pages, and zero telemetry.</p>
+        <h2>Designed around how Ivey runs Canvas.</h2>
+        <p>No accounts to register, no scripts injected into web pages, and zero telemetry.</p>
       </div>
 
       <div class="ledger">
         <div class="ledger-cell">
           <span class="l-tag">01 · Learning Teams</span>
           <h3>Local check-offs that survive every sync</h3>
-          <p>Group assignments submitted by one teammate stay marked Missing for the other five. Toggle it once in IveDue; your local override never bounces back.</p>
+          <p>Group assignments submitted by one teammate stay marked Missing for the other five. Check them off once in IveDue; your override never bounces back.</p>
         </div>
         <div class="ledger-cell">
-          <span class="l-tag">02 · Travel &amp; Recruiting</span>
-          <h3>Locked to Toronto time when you fly</h3>
-          <p>Flying to Vancouver, New York, or Shanghai for interviews won’t shift an <code>11:59 PM EST</code> submission onto the wrong calendar day.</p>
+          <span class="l-tag">02 · Travel &amp; Time Zones</span>
+          <h3>Toronto time by default — or follow your clock</h3>
+          <p>Flying to Vancouver, New York, or Shanghai for interviews won’t shift an <code>11:59 PM EST</code> submission onto the wrong day, and each card shows your local time when you travel.</p>
         </div>
         <div class="ledger-cell">
-          <span class="l-tag">03 · Syllabus Reality · Work in Progress</span>
-          <h3>Honest about Contribution &amp; hidden weights</h3>
-          <p>Because Ivey coordinators often publish grading splits only in PDF syllabi, IveDue lets you save custom Contribution weights locally while we continue building deeper course-data extraction.</p>
+          <span class="l-tag">03 · Course Outlines &amp; Target Solver</span>
+          <h3>Add Class Contribution &amp; solve target grades</h3>
+          <p>Because Ivey syllabi keep Contribution weights in PDF outlines, enter your percentage once per course, see real standing, and calculate what average you need on remaining work.</p>
         </div>
         <div class="ledger-cell">
           <span class="l-tag">04 · Classroom Privacy</span>
-          <h3>One-click score masking &amp; instant search</h3>
-          <p>Mask percentages as <code>•••%</code> when opening your laptop in a tiered amphitheatre classroom, or hit <code>/</code> to filter any case, announcement, or deliverable.</p>
+          <h3>Hide grades everywhere &amp; search with ivey /</h3>
+          <p>Mask percentages as <code>•••%</code> across Grades, Updates, and the popup before opening your laptop in class, or hit <code>/</code> to search cases, slides, and teams.</p>
+        </div>
+        <div class="ledger-cell">
+          <span class="l-tag">05 · Course Files &amp; Teams</span>
+          <h3>Batch ZIP decks &amp; copy Learning Team emails</h3>
+          <p>Filter slides, Excel models, and PDFs across enabled courses and bundle them locally into one <code>.zip</code>, or copy your Learning Team roster in one click.</p>
+        </div>
+        <div class="ledger-cell">
+          <span class="l-tag">06 · learn.ivey.ca Better Canvas</span>
+          <h3>Breakout 2h gaps, dark mode &amp; tidy sidebar</h3>
+          <p>Overlays your daily class schedule and 2-hour free windows above Canvas Breakout Rooms, adds readable sidebar labels, and offers a toggleable matte dark theme.</p>
         </div>
       </div>
 
       <div class="arch-strip">
         <div>
           <strong style="font-size:14.5px;display:block;margin-bottom:2px">Direct browser-to-Canvas architecture</strong>
-          <span style="font-size:13px;color:var(--ink-2)">Your credentials and cached data stay inside <code>chrome.storage.local</code>.</span>
+          <span style="font-size:13px;color:var(--ink-2)">IveDue never sees your password or Duo 2FA. Cached course data stays in your browser.</span>
         </div>
         <div class="arch-flow" aria-label="Data flow">
           <span class="arch-node">Your Chrome</span>
-          <span class="arch-arrow">⇄ read-only GET ⇄</span>
+          <span class="arch-arrow">⇄ read-only ⇄</span>
           <span class="arch-node">learn.ivey.ca</span>
           <span class="arch-node" style="border-style:dashed;color:var(--ink-3)">0 middle servers</span>
         </div>
@@ -950,8 +1096,8 @@ const HOME_HTML = `<!DOCTYPE html>
     <section id="faq" class="sec">
       <div class="qa-wrap">
         <div class="qa-intro">
-          <h2>Questions &amp; honest limits</h2>
-          <p>What IveDue solves today, what stays strictly local, and what we’re still improving.</p>
+          <h2>Common questions</h2>
+          <p>Quick answers on privacy, group hand-ins, and Ivey grading.</p>
         </div>
         <div class="qa-list">
           <details class="qa-row" open>
@@ -959,28 +1105,35 @@ const HOME_HTML = `<!DOCTYPE html>
               <span>Why doesn’t Canvas know my Class Contribution weight — and how does IveDue handle it?</span>
               <span class="qa-plus" aria-hidden="true">+</span>
             </summary>
-            <p>Many Ivey courses leave Canvas assignment group weights at <code>0%</code> and state the real allocation (including 30%–50% Class Contribution) only inside a PDF Course Outline. Automatically parsing arbitrary PDFs without an external server is tricky, so IveDue gives you a 10-second local <strong>Set syllabus / Contribution %</strong> control per course — and we’re actively working on surfacing more course outline data automatically.</p>
+            <p>Many Ivey courses leave Canvas assignment group weights at <code>0%</code> and state the real allocation (including 30%–50% Class Contribution) inside a PDF course outline. Open any course in <strong>Grades</strong> and click <strong>Course outline weights</strong> to save your split once locally.</p>
           </details>
           <details class="qa-row">
             <summary>
               <span>Does IveDue ever see my Western/Ivey login or Duo 2FA?</span>
               <span class="qa-plus" aria-hidden="true">+</span>
             </summary>
-            <p>Never. You sign in to <code>learn.ivey.ca</code> in Chrome as usual. IveDue reuses your browser’s existing session cookie to make read-only <code>GET</code> calls directly to Canvas — nothing is ever proxied or sent anywhere else.</p>
+            <p>Never. You sign in to <code>learn.ivey.ca</code> in Chrome as usual. IveDue reuses your browser’s existing session for read-only requests directly to Canvas — nothing is proxied or sent anywhere else. Whenever you open a Canvas page, IveDue refreshes automatically.</p>
           </details>
           <details class="qa-row">
             <summary>
               <span>Why does Canvas still say “Missing” after my teammate uploaded our group report?</span>
               <span class="qa-plus" aria-hidden="true">+</span>
             </summary>
-            <p>When an assignment is created as an individual Canvas submission rather than linked to a Canvas Group Set, only the uploader’s account receives a submission record. Checking it off in IveDue clears it locally without altering Canvas.</p>
+            <p>When an assignment is created as an individual Canvas submission rather than linked to a Canvas Group Set, only the uploader’s account turns green. Checking it off in IveDue clears it locally without altering Canvas.</p>
+          </details>
+          <details class="qa-row">
+            <summary>
+              <span>What happens when a new term like Winter starts?</span>
+              <span class="qa-plus" aria-hidden="true">+</span>
+            </summary>
+            <p>IveDue switches terms automatically: upcoming courses appear within 14 days of their start date while Fall finals finish, then past-term courses turn off once the new term begins. You can also toggle any course manually in Settings.</p>
           </details>
           <details class="qa-row">
             <summary>
               <span>Can IveDue modify, submit, or mark anything on my Canvas account?</span>
               <span class="qa-plus" aria-hidden="true">+</span>
             </summary>
-            <p>No. Every request to Canvas is strictly <code>GET</code>. Check-offs, read states, custom Contribution weights, and What-If scores live solely inside your browser.</p>
+            <p>No. IveDue is strictly read-only. Check-offs, read states, custom outline weights, and What-If scores stay inside your browser.</p>
           </details>
           <details class="qa-row">
             <summary>
@@ -997,7 +1150,7 @@ const HOME_HTML = `<!DOCTYPE html>
   <footer>
     <div class="wrap foot-in">
       <div>
-        <strong>IveDue</strong> · Built by <a href="https://hangchicken.com" target="_blank" rel="noopener noreferrer">Steve Jin</a> · HTML sanitization by <a href="https://github.com/cure53/DOMPurify" target="_blank" rel="noopener noreferrer">DOMPurify (@cure53)</a>.
+        <strong>IveDue</strong> · Built by <a href="https://hangchicken.com" target="_blank" rel="noopener noreferrer">Steve Jin</a> · Sanitization by <a href="https://github.com/cure53/DOMPurify" target="_blank" rel="noopener noreferrer">DOMPurify (@cure53)</a> · ZIP bundling by <a href="https://github.com/101arrowz/fflate" target="_blank" rel="noopener noreferrer">fflate (@101arrowz)</a>.
         <div style="font-size:12px;color:var(--ink-3);margin-top:3px">Independent student project — not affiliated with or endorsed by Ivey Business School, Western University, or Instructure.</div>
       </div>
       <div class="foot-links">
@@ -1009,6 +1162,16 @@ const HOME_HTML = `<!DOCTYPE html>
       </div>
     </div>
   </footer>
+
+  <dialog id="demo-video-modal" class="demo-dialog" aria-label="IveDue 24-second product tour">
+    <div class="demo-dialog-head">
+      <strong style="font-size:14px">IveDue v1.3 · 24-second product tour</strong>
+      <button id="close-demo-btn" class="btn btn-sm" type="button" aria-label="Close video">Close</button>
+    </div>
+    <video id="demo-video-el" controls playsinline preload="none" poster="/ivedue-demo-poster.jpg">
+      <source src="/ivedue-demo.mp4" type="video/mp4" />
+    </video>
+  </dialog>
 
   <script src="/demo.js"></script>
 </body>
@@ -1050,10 +1213,10 @@ const PRIVACY_HTML = `<!DOCTYPE html>
   <p>When you are signed in to <code>learn.ivey.ca</code>, the extension uses your existing browser session to make <strong>read-only</strong> requests to the Canvas API on <code>https://learn.ivey.ca</code> only. It reads:</p>
   <ul>
     <li>Your Canvas user ID and display name (to keep data separate if a different person signs in on the same browser profile).</li>
-    <li>Your courses, their navigation tabs, and module outlines.</li>
-    <li>Assignments, due dates, submission status, assignment group weights and scores, calendar events, planner items, course announcements, recent activity notifications, and Canvas Inbox message summaries.</li>
+    <li>Your courses, their navigation tabs, module outlines, course files/folders, and Learning Team memberships.</li>
+    <li>Assignments, due dates, submission status, instructor submission comments, assignment group weights and scores, calendar events, planner items, course announcements, recent activity notifications, and Canvas Inbox message summaries.</li>
   </ul>
-  <p>It never submits, edits, deletes or marks anything in Canvas. It does not read your password and only accesses <code>learn.ivey.ca</code> (and the Canvas file storage domain it redirects to when an assignment description contains a Canvas-hosted image).</p>
+  <p>Optional page enhancements on <code>learn.ivey.ca/*</code> (dark mode, sidebar labels, and the Breakout Rooms free-gap assistant) run strictly locally inside your browser without altering external forms or auto-submitting bookings. IveDue never reads your password and only accesses <code>learn.ivey.ca</code>.</p>
 
   <h2>Where the data is stored</h2>
   <ul>
@@ -1065,14 +1228,15 @@ const PRIVACY_HTML = `<!DOCTYPE html>
 
   <h2>Your control</h2>
   <ul>
-    <li>Settings → Data lets you clear cached Canvas data at any time, with or without your check-offs.</li>
+    <li>Settings → Data lets you clear cached Canvas data (with or without check-offs) or use <strong>Sign out of IveDue</strong> at any time.</li>
+    <li>If your Canvas session stays signed out for 7 days, IveDue automatically clears cached Canvas data.</li>
     <li>Uninstalling the extension removes all of its stored data from your browser.</li>
   </ul>
 
   <h2>Permissions</h2>
   <ul>
     <li><code>storage</code> — save your due list and settings locally.</li>
-    <li><code>alarms</code> — refresh in the background at most every 30 minutes.</li>
+    <li><code>alarms</code> — refresh in the background at most every 20 minutes.</li>
     <li>Host access to <code>https://learn.ivey.ca/*</code> — read your Canvas data with your existing sign-in.</li>
   </ul>
 
@@ -1080,7 +1244,7 @@ const PRIVACY_HTML = `<!DOCTYPE html>
   <p>The use of information received from Canvas adheres to the Chrome Web Store User Data Policy, including the Limited Use requirements. Data is used only to show you your own schedule and course standing and is never transferred, sold, or used for any other purpose.</p>
 
   <h2>Contact</h2>
-  <p>Questions: Steve (Qihang) Jin — <a href="mailto:sjin.msc2027@ivey.ca">sjin.msc2027@ivey.ca</a> · <a href="https://x.com/Hangchicken" rel="noopener noreferrer">x.com/Hangchicken</a></p>
+  <p>Questions: Steve (Qihang) Jin — <a href="mailto:sjin.msc2027@ivey.ca">sjin.msc2027@ivey.ca</a> · <a href="https://github.com/HangChicken/IveDue/issues" rel="noopener noreferrer">GitHub Issues</a> · <a href="https://x.com/Hangchicken" rel="noopener noreferrer">x.com/Hangchicken</a></p>
 </body>
 </html>
 `;
@@ -1119,14 +1283,22 @@ const TERMS_HTML = `<!DOCTYPE html>
 `;
 
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     const { pathname } = new URL(request.url);
+
+    if (
+      (pathname === "/ivedue-demo.mp4" || pathname === "/ivedue-demo-poster.jpg") &&
+      env?.ASSETS &&
+      typeof env.ASSETS.fetch === "function"
+    ) {
+      return env.ASSETS.fetch(request);
+    }
 
     if (pathname === "/" || pathname === "/index.html") {
       return new Response(HOME_HTML, {
         headers: {
           "content-type": "text/html; charset=utf-8",
-          "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'",
+          "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self'; base-uri 'none'; form-action 'none'",
           "x-content-type-options": "nosniff",
           "referrer-policy": "strict-origin-when-cross-origin",
           "cache-control": "public, max-age=1800"

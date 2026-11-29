@@ -45,6 +45,10 @@ test("classifyCalendarEvent distinguishes exams, classes, office hours, reviews,
   assert.equal(classifyCalendarEvent(ev("Midterm Review Session")), "review");
   assert.equal(classifyCalendarEvent(ev("Exam Review")), "review");
   assert.equal(classifyCalendarEvent(ev("Capstone Group Presentation")), "presentation");
+  assert.equal(classifyCalendarEvent(ev("Session 5 - Group Presentation")), "presentation");
+  assert.equal(classifyCalendarEvent(ev("Session 8 Pitch")), "presentation");
+  assert.equal(classifyCalendarEvent(ev("Class Contribution Reflection Due")), "event");
+  assert.equal(classifyCalendarEvent(ev("Session 10 Deliverable Due")), "event");
   assert.equal(classifyCalendarEvent(ev("Alumni Fireside Chat")), "event");
 
   // Only routine schedule items are excluded from urgent badge counts; exams & generic events still count!
@@ -53,6 +57,10 @@ test("classifyCalendarEvent distinguishes exams, classes, office hours, reviews,
   assert.equal(isRoutineScheduleItem(ev("Midterm Review Session")), true);
   assert.equal(isRoutineScheduleItem(ev("9047-2 Exam")), false);
   assert.equal(isRoutineScheduleItem(ev("Capstone Group Presentation")), false);
+  assert.equal(isRoutineScheduleItem(ev("Session 5 - Group Presentation")), false);
+  assert.equal(isRoutineScheduleItem(ev("Session 8 Pitch")), false);
+  assert.equal(isRoutineScheduleItem(ev("Class Contribution Reflection Due")), false);
+  assert.equal(isRoutineScheduleItem(ev("Session 10 Deliverable Due")), false);
   assert.equal(isRoutineScheduleItem(ev("Alumni Fireside Chat")), false);
   assert.equal(isRoutineScheduleItem({ source: "assignment", title: "Session 10 Case Prep" }), false);
 });

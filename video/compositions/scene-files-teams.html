@@ -1,0 +1,134 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #121413;
+      color: #eceee9;
+      font-family: "Inter", sans-serif;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 88px 150px;
+      gap: 36px;
+    }
+    .kicker {
+      font-family: "Space Mono", monospace;
+      font-size: 28px;
+      color: #7fd3bf;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .omnibar {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 20px 28px;
+      background: #181a19;
+      border: 1px solid #2e3330;
+      border-bottom: 3px solid #4fb8a1;
+      border-radius: 14px;
+      font-size: 34px;
+      font-weight: 700;
+    }
+    .prefix {
+      font-family: "Space Mono", monospace;
+      color: #7fd3bf;
+    }
+    .cols {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 28px;
+    }
+    .panel {
+      background: #181a19;
+      border: 1px solid #2e3330;
+      border-radius: 16px;
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .ptitle {
+      font-size: 28px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .zipbtn {
+      padding: 8px 16px;
+      border-radius: 8px;
+      background: #0f5c4d;
+      color: #ffffff;
+      font-size: 28px;
+      font-weight: 700;
+    }
+    .fitem {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 18px;
+      border: 1px solid #2c312e;
+      border-radius: 10px;
+      background: #1f2220;
+      font-size: 28px;
+    }
+    .fbadge {
+      font-family: "Space Mono", monospace;
+      font-size: 28px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: #15302a;
+      color: #7fd3bf;
+    }
+    .chip {
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 1px solid #2c312e;
+      background: #1f2220;
+      font-size: 28px;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .mono { font-family: "Space Mono", monospace; color: #b6bab4; font-size: 28px; }
+  </style>
+  <div id="root" data-composition-id="scene-files-teams" data-width="1920" data-height="1080">
+    <span class="kicker">02 · Course Files ZIP &amp; Learning Teams</span>
+    <div id="ft-omni" class="omnibar">
+      <span class="prefix">ivey /</span>
+      <span id="ft-query">9084 slides &amp; team</span>
+    </div>
+    <div class="cols">
+      <div id="ft-left" class="panel">
+        <div class="ptitle">
+          <span>Course Files</span>
+          <span id="ft-zip" class="zipbtn">Download ZIP (3 files · 14 MB)</span>
+        </div>
+        <div class="fitem"><span>Session 09 — Valuation Deck.pptx</span><span class="fbadge">PPTX</span></div>
+        <div class="fitem"><span>Session 10 — WACC Model.xlsx</span><span class="fbadge">XLSX</span></div>
+        <div class="fitem"><span>Case Brief — Northern Capital.pdf</span><span class="fbadge">PDF</span></div>
+      </div>
+      <div id="ft-right" class="panel">
+        <div class="ptitle">
+          <span>Learning Team 4</span>
+          <span class="fbadge">Copy emails</span>
+        </div>
+        <div class="chip"><span>Alex Chen</span><span class="mono">achen.msc@ivey.ca</span></div>
+        <div class="chip"><span>Priya Patel</span><span class="mono">ppatel.msc@ivey.ca</span></div>
+        <div class="chip"><span>Daniel Kim</span><span class="mono">dkim.msc@ivey.ca</span></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#ft-omni", { opacity: 0, y: -20 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 0.15);
+    tl.fromTo("#ft-left", { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.55, ease: "power3.out" }, 0.45);
+    tl.fromTo("#ft-right", { opacity: 0, x: 30 }, { opacity: 1, x: 0, duration: 0.55, ease: "power3.out" }, 0.6);
+    tl.fromTo("#ft-zip", { scale: 1 }, { scale: 1.07, duration: 0.25, yoyo: true, repeat: 1, ease: "power2.inOut" }, 2.2);
+    window.__timelines = window.__timelines || {};
+    window.__timelines["scene-files-teams"] = tl;
+  </script>
+</template>

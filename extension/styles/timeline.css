@@ -7,9 +7,12 @@
 }
 .td-card:hover { border-color: var(--td-border-strong); }
 .td-card.is-expanded { box-shadow: var(--td-shadow); border-color: var(--td-border-strong); }
-.td-card.is-today:not(.is-class):not(.is-exam) { border-left: 2.5px solid var(--td-accent); }
-.td-card.is-exam { border-left: 2.5px solid var(--td-exam); }
-.td-card.is-overdue { border-left: 2.5px solid var(--td-danger); }
+.td-card.is-today:not(.is-class):not(.is-exam) { box-shadow: inset 3px 0 0 var(--td-accent); }
+.td-card.is-exam { box-shadow: inset 3px 0 0 var(--td-exam); }
+.td-card.is-overdue { box-shadow: inset 3px 0 0 var(--td-danger); }
+.td-card.is-expanded.is-today:not(.is-class):not(.is-exam) { box-shadow: var(--td-shadow), inset 3px 0 0 var(--td-accent); }
+.td-card.is-expanded.is-exam { box-shadow: var(--td-shadow), inset 3px 0 0 var(--td-exam); }
+.td-card.is-expanded.is-overdue { box-shadow: var(--td-shadow), inset 3px 0 0 var(--td-danger); }
 .td-card.is-class { background: color-mix(in srgb, var(--td-surface) 70%, var(--td-bg)); }
 .td-card.is-class:hover, .td-card.is-class.is-expanded { background: var(--td-surface); }
 .td-card.is-done .td-title { color: var(--td-text-3); text-decoration: line-through; text-decoration-color: var(--td-border-strong); }

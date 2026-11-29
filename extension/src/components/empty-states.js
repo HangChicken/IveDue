@@ -19,7 +19,7 @@ export function firstRunState(v, { onRetry, large = false }) {
       extLink(SIGN_IN_URL, { class: "td-btn td-btn--primary" }, "Sign in", icon("external", { size: 13 })));
   }
   const reason = v.bgUnavailable
-    ? "Background service unavailable."
+    ? "Extension sync paused."
     : status === "offline"
       ? "You’re offline."
       : status === "error"
@@ -27,7 +27,7 @@ export function firstRunState(v, { onRetry, large = false }) {
         : "";
   return h("div", { class: cls }, icon("alert", { size: 20 }),
     reason ? h("p", { class: "td-empty-strong", text: reason }) : null,
-    h("p", { text: "Not synced yet — your dues haven’t loaded." }),
+    h("p", { text: v.bgUnavailable ? "Click Retry, or close and reopen IveDue." : "Not synced yet — your courses haven’t loaded." }),
     h("button", { class: "td-btn td-btn--sm", attrs: { type: "button" }, dataset: { focusKey: "firstrun:retry" }, text: "Retry", on: { click: onRetry } }));
 }
 

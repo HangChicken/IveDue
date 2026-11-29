@@ -1,0 +1,67 @@
+/* IveDue — Readable Global Navigation labels & secondary icon declutter for learn.ivey.ca */
+
+html[data-ivedue-sidebar="on"] .ic-app-header__main-navigation {
+  width: 68px !important;
+}
+
+html[data-ivedue-sidebar="on"] #menu.ic-app-header__menu-list .ic-app-header__menu-list-item {
+  position: relative;
+}
+
+html[data-ivedue-sidebar="on"] #menu .ic-app-header__menu-list-link {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 2px !important;
+  padding: 6px 3px !important;
+  min-height: 44px !important;
+}
+
+html[data-ivedue-sidebar="on"] #menu .menu-item__text,
+html[data-ivedue-sidebar="on"] #menu .ivedue-nav-lbl {
+  display: block !important;
+  font-size: 9.5px !important;
+  line-height: 1.15 !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em !important;
+  text-align: center !important;
+  max-width: 62px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  opacity: 0.94 !important;
+}
+
+/* Collapse secondary / redundant global nav icons until user expands */
+html[data-ivedue-sidebar="on"]:not([data-ivedue-sidebar-expanded="on"]) #menu li.ivedue-nav-secondary {
+  display: none !important;
+}
+
+.ivedue-sidebar-more-li {
+  list-style: none;
+  margin: 4px 0 6px;
+  padding: 0 4px;
+}
+
+.ivedue-sidebar-more-btn {
+  width: 100%;
+  padding: 5px 2px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.2;
+}
+
+.ivedue-sidebar-more-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.ivedue-sidebar-more-btn:focus-visible {
+  outline: 2px solid #7fd3bf;
+  outline-offset: 2px;
+}

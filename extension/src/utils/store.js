@@ -18,14 +18,27 @@ export async function readState() {
   }
   const state = { ...defaults, ...raw };
   state[STORAGE_KEYS.SYNC_STATUS] = { ...createDefaultSyncStatus(), ...(raw[STORAGE_KEYS.SYNC_STATUS] || {}) };
-  for (const k of [STORAGE_KEYS.TERM_DUES, STORAGE_KEYS.TERM_ANNOUNCEMENTS, STORAGE_KEYS.CATALOG_COURSES]) {
+  for (const k of [
+    STORAGE_KEYS.TERM_DUES,
+    STORAGE_KEYS.TERM_GRADES,
+    STORAGE_KEYS.TERM_FILES,
+    STORAGE_KEYS.TERM_GROUPS,
+    STORAGE_KEYS.TERM_ROOM_BOOKINGS,
+    STORAGE_KEYS.TERM_ANNOUNCEMENTS,
+    STORAGE_KEYS.TERM_NOTIFICATIONS,
+    STORAGE_KEYS.CATALOG_COURSES,
+    STORAGE_KEYS.FAVORITE_ROOMS
+  ]) {
     if (!Array.isArray(state[k])) state[k] = [];
   }
   for (const k of [
     STORAGE_KEYS.MANUAL_OVERRIDES,
     STORAGE_KEYS.KNOWN_IDS,
     STORAGE_KEYS.DDL_CHANGE_ACKS,
-    STORAGE_KEYS.GRADE_ALLOCATIONS
+    STORAGE_KEYS.SEEN_NOTIFICATION_IDS,
+    STORAGE_KEYS.COURSE_OVERRIDES,
+    STORAGE_KEYS.GRADE_ALLOCATIONS,
+    STORAGE_KEYS.CATALOG_FILES_CACHE
   ]) {
     if (!state[k] || typeof state[k] !== "object") state[k] = {};
   }
@@ -67,4 +80,4 @@ export async function openFullView(hash = "") {
   }
 }
 
-export const SIGN_IN_URL = "https://learn.ivey.ca/login";
+export const SIGN_IN_URL = "https://learn.ivey.ca/";

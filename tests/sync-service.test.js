@@ -85,7 +85,9 @@ test("manifest.json and icons comply strictly with AGENTS.md v1.1 & CWS guardrai
   );
   assert.deepEqual(manifest.permissions, ["storage", "alarms"]);
   assert.deepEqual(manifest.host_permissions, ["https://learn.ivey.ca/*"]);
-  assert.equal("content_scripts" in manifest, false);
+  assert.equal(Array.isArray(manifest.content_scripts), true);
+  assert.equal(manifest.content_scripts.length, 1);
+  assert.deepEqual(manifest.content_scripts[0].matches, ["https://learn.ivey.ca/*"]);
   assert.equal(manifest.background.service_worker, "src/background.js");
   assert.equal(manifest.background.type, "module");
 
@@ -757,6 +759,22 @@ test("end-to-end SyncService + mid-sync checkbox race protection + 401 cache pre
           }
         ]);
       }
+      if (url.includes("/folders")) return jsonRes([{ id: "10", full_name: "course files/Slides" }]);
+      if (url.includes("/files?")) {
+        return jsonRes([
+          {
+            id: "7001",
+            display_name: "Deck 1.pptx",
+            filename: "Deck_1.pptx",
+            folder_id: "10",
+            size: 1024,
+            url: "https://learn.ivey.ca/files/7001/download"
+          }
+        ]);
+      }
+      if (url.includes("/api/v1/files/")) return jsonRes({ id: "7002", display_name: "ModuleFile.pdf", url: "https://learn.ivey.ca/files/7002/download" });
+      if (url.includes("/students/submissions")) return jsonRes([]);
+      if (url.includes("/users/self/groups")) return jsonRes([{ id: "55", name: "Team 4", course_id: "1001", members_count: 2, users: [{ id: "100001", name: "Student Example" }] }]);
       throw new Error(`Unexpected URL in test: ${url}`);
     }
   });
@@ -966,4 +984,164 @@ test("normalizes real Session #N modules, matches calendar_event sessions, and b
     cleanPlainNotificationHtml("Score <20> & good\n____________\nYou received this email because..."),
     "<p>Score &lt;20&gt; &amp; good</p>"
   );
+
+  // S-01: Long Canvas Inbox message body is truncated to a clean summary
+  const longFeed = buildNotificationsFeed({
+    conversations: [
+      {
+        id: "9002",
+        subject: "Long thread",
+        workflow_state: "unread",
+        last_message: "A".repeat(260) + "\n____________\nYou received this email because...",
+        last_message_at: "2026-11-28T03:00:00Z",
+        context_code: "course_1001"
+      }
+    ],
+    coursesById: new Map([["1001", course1001]]),
+    enabledCourseIds: new Set(["1001"])
+  });
+  assert.ok(longFeed[0].bodyRawHtml.length < 210, `Expected truncated summary, got length ${longFeed[0].bodyRawHtml.length}`);
+  assert.match(longFeed[0].bodyRawHtml, /…<\/p>$/);
+});
+
+test("Winter term auto-switching across Nov, Dec overlap, Jan rollover, same-year rollover, and full-year courses", async () => {
+  const mixedWithFullYear = [
+    ...sampleCourses,
+    {
+      id: "1099",
+      name: "1099-Ivey Field Project (Full Year)",
+      course_code: "BUS 999",
+      workflow_state: "available",
+      start_at: "2026-09-01T05:00:00Z",
+      end_at: "2027-04-30T04:00:00Z",
+      term: { id: "410", name: "Term 2026-2027" }
+    }
+  ];
+
+  // 1. Nov 28, 2026: Fall 2026 + Full-year enabled; Winter 2027 (>14d away) disabled
+  const nov = new Map(classifyCourses(mixedWithFullYear, { now: new Date("2026-11-28T12:00:00Z") }).map((c) => [c.id, c]));
+  assert.equal(nov.get("1001").defaultEnabled, true);
+  assert.equal(nov.get("1010").defaultEnabled, false);
+  assert.equal(nov.get("1099").defaultEnabled, true);
+
+  // 2. Dec 20, 2026 (within 14d of Jan 1): Fall stays ON (exams finishing!) AND Winter turns ON!
+  const dec20 = new Map(classifyCourses(mixedWithFullYear, { now: new Date("2026-12-20T12:00:00Z") }).map((c) => [c.id, c]));
+  assert.equal(dec20.get("1001").defaultEnabled, true, "Fall MUST remain enabled during Dec overlap");
+  assert.equal(dec20.get("1010").defaultEnabled, true, "Winter opens within 14 days of start");
+  assert.equal(dec20.get("1099").defaultEnabled, true);
+
+  // 3. Jan 2, 2027 (Winter started!): Fall 2026 flips OFF automatically even with end_at: null; Winter + Full-year stay ON!
+  const jan2 = new Map(classifyCourses(mixedWithFullYear, { now: new Date("2027-01-02T12:00:00Z") }).map((c) => [c.id, c]));
+  assert.equal(jan2.get("1001").defaultEnabled, false, "Fall MUST auto-disable once Winter starts");
+  assert.equal(jan2.get("1010").defaultEnabled, true);
+  assert.equal(jan2.get("1011").defaultEnabled, true);
+  assert.equal(jan2.get("1099").defaultEnabled, true, "Multi-year 2026-2027 course MUST stay active in Winter");
+
+  // 4. Same-year rollover: Winter 2027 vs Fall 2027 (no start_at on Fall, or started Sep 2027) -> Winter flips OFF!
+  const sameYear = classifyCourses(
+    [
+      { id: "w1", name: "Winter Course", term: { name: "Term 2027 Winter" }, start_at: "2027-01-01T05:00:00Z", end_at: null },
+      { id: "f1", name: "Fall Course", term: { name: "Term 2027 Fall" }, start_at: "2027-09-01T05:00:00Z", end_at: null }
+    ],
+    { now: new Date("2027-09-10T12:00:00Z") }
+  );
+  const syById = new Map(sameYear.map((c) => [c.id, c]));
+  assert.equal(syById.get("w1").defaultEnabled, false);
+  assert.equal(syById.get("f1").defaultEnabled, true);
+
+  // 5. End-to-end SyncService rollover: legacy enabledCourseIds from Fall auto-migrates to Winter on Jan 2!
+  let currentNow = Date.parse("2026-11-28T12:00:00Z");
+  const client = createCanvasClient({
+    fetchImpl: async (url) => {
+      if (url.endsWith("/api/v1/users/self")) return jsonRes({ id: "100001", name: "Student" });
+      if (url.includes("/api/v1/courses?")) return jsonRes(sampleCourses.filter((c) => ["1001", "1010"].includes(c.id)));
+      if (url.includes("/tabs")) return jsonRes([]);
+      if (url.includes("/modules")) return jsonRes([]);
+      if (url.includes("/assignment_groups")) return jsonRes([]);
+      if (url.includes("/planner/items")) return jsonRes([]);
+      if (url.includes("/announcements")) return jsonRes([]);
+      if (url.includes("/activity_stream")) return jsonRes([]);
+      if (url.includes("/conversations")) return jsonRes([]);
+      if (url.includes("/folders") || url.includes("/files") || url.includes("/students/submissions") || url.includes("/groups")) return jsonRes([]);
+      throw new Error(`Unexpected ${url}`);
+    }
+  });
+  const sm = createStorageManager(createMemoryStorage());
+  await sm.updatePrefs({ enabledCourseIds: ["1001"] });
+  const svc = createSyncService({ canvasClient: client, storageManager: sm, nowProvider: () => new Date(currentNow) });
+  await svc.sync({ force: true });
+  let state = await sm.getFullState();
+  assert.equal(state[STORAGE_KEYS.ACTIVE_TERM_KEY], "2026-4");
+  assert.deepEqual(state[STORAGE_KEYS.ENABLED_COURSE_IDS], ["1001"]);
+
+  // Advance clock to Jan 2, 2027: Fall 1001 is no longer active -> migrates enabledCourseIds to null so Winter 1010 activates!
+  currentNow = Date.parse("2027-01-02T12:00:00Z");
+  const rolloverRes = await svc.sync({ force: true });
+  assert.equal(rolloverRes.ok, true);
+  state = await sm.getFullState();
+  assert.equal(state[STORAGE_KEYS.ACTIVE_TERM_KEY], "2027-1");
+  assert.equal(state[STORAGE_KEYS.ENABLED_COURSE_IDS], null);
+});
+
+test("S-01 7-day stale session_expired auto-clears term cache, and background tab recovery works", async () => {
+  const { handleCanvasTabUpdated, SYNC_ALARM_PERIOD_MINUTES } = await import("../extension/src/background.js");
+  assert.equal(SYNC_ALARM_PERIOD_MINUTES, 20);
+
+  let nowMs = Date.parse("2026-11-28T12:00:00Z");
+  let failAuth = false;
+  const client = createCanvasClient({
+    fetchImpl: async (url) => {
+      if (failAuth) return jsonRes({ status: "unauthenticated" }, { status: 401 });
+      if (url.endsWith("/api/v1/users/self")) return jsonRes({ id: "100001", name: "Student" });
+      if (url.includes("/api/v1/courses?")) return jsonRes([sampleCourses[1]]);
+      if (url.includes("/tabs")) return jsonRes(sampleTabs1001);
+      if (url.includes("/modules")) return jsonRes([]);
+      if (url.includes("/assignment_groups")) return jsonRes(sampleGroups1001);
+      if (url.includes("/planner/items")) return jsonRes([]);
+      if (url.includes("/announcements")) return jsonRes([]);
+      if (url.includes("/activity_stream")) return jsonRes([]);
+      if (url.includes("/conversations")) return jsonRes([]);
+      if (url.includes("/folders") || url.includes("/files") || url.includes("/students/submissions") || url.includes("/groups")) return jsonRes([]);
+      throw new Error(`Unexpected ${url}`);
+    }
+  });
+  const sm = createStorageManager(createMemoryStorage());
+  const svc = createSyncService({ canvasClient: client, storageManager: sm, nowProvider: () => new Date(nowMs) });
+  await svc.sync({ force: true });
+
+  failAuth = true;
+  nowMs += 60 * 60_000;
+  await svc.sync({ force: true });
+  let st = await sm.getFullState();
+  assert.equal(st[STORAGE_KEYS.SYNC_STATUS].state, "session_expired");
+  assert.ok(st[STORAGE_KEYS.TERM_DUES].length > 0, "Recent expiry preserves cache");
+
+  // 8 days later, still expired -> auto-clears cached Canvas data
+  nowMs += 8 * 86_400_000;
+  await svc.sync({ force: true });
+  st = await sm.getFullState();
+  assert.deepEqual(st[STORAGE_KEYS.TERM_DUES], []);
+  assert.deepEqual(st[STORAGE_KEYS.TERM_GRADES], []);
+  assert.equal(st[STORAGE_KEYS.USER], null);
+
+  // User visits learn.ivey.ca/courses/1001 after signing in -> tab recovery syncs automatically!
+  failAuth = false;
+  const ignored = await handleCanvasTabUpdated(
+    1,
+    { status: "complete" },
+    { url: "https://learn.ivey.ca/login" },
+    { service: svc, storage: sm, onStateMutated: async () => {}, nowMs: () => nowMs }
+  );
+  assert.equal(ignored.triggered, false);
+
+  const recovered = await handleCanvasTabUpdated(
+    1,
+    { status: "complete" },
+    { url: "https://learn.ivey.ca/courses/1001" },
+    { service: svc, storage: sm, onStateMutated: async () => {}, nowMs: () => nowMs }
+  );
+  assert.equal(recovered.triggered, true);
+  st = await sm.getFullState();
+  assert.equal(st[STORAGE_KEYS.SYNC_STATUS].state, "ok");
+  assert.ok(st[STORAGE_KEYS.TERM_DUES].length > 0);
 });

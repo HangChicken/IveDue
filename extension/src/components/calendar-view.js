@@ -107,7 +107,7 @@ export function createCalendarView(ctx) {
   const dayEntries = byDay.get(cal.selectedKey) || [];
   const dayPanel = h(
     "section",
-    { class: "td-cal-daypanel", attrs: { "aria-live": "polite" } },
+    { class: "td-cal-daypanel" },
     h("h3", { class: "td-section-title" }, h("span", { text: formatDayHeading(cal.selectedKey, { withYear: true }) }), h("span", { class: "td-count", text: String(dayEntries.length) })),
     dayEntries.length ? createCardList(dayEntries, cardCtx) : h("p", { class: "td-muted td-pad", text: "Nothing due this day." })
   );

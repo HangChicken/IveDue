@@ -2,14 +2,30 @@
   "manifest_version": 3,
   "name": "IveDue",
   "short_name": "IveDue",
-  "version": "1.1.0",
-  "description": "Read-only Canvas due tracker for learn.ivey.ca. Independent student project, not affiliated with Ivey, Western or Instructure.",
+  "version": "1.3.0",
+  "description": "Deadlines, Course Files ZIP, Teams, Grades & Breakout helper for learn.ivey.ca — local only. Not affiliated with Ivey.",
   "permissions": [
     "storage",
     "alarms"
   ],
   "host_permissions": [
     "https://learn.ivey.ca/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://learn.ivey.ca/*"
+      ],
+      "css": [
+        "src/content/canvas-dark.css",
+        "src/content/canvas-sidebar.css",
+        "src/content/breakout-helper.css"
+      ],
+      "js": [
+        "src/content/canvas-enhance.js"
+      ],
+      "run_at": "document_start"
+    }
   ],
   "background": {
     "service_worker": "src/background.js",

@@ -23,12 +23,16 @@ import {
   absolutizeCanvasUrl
 } from "../api/canvas-client.js";
 import { DEFAULT_TIME_ZONE, formatDateIsoOffset } from "./date-utils.js";
+import { resolveEnabledCourseIdSet } from "../utils/due-rules.js";
 import { STORAGE_KEYS } from "./storage-manager.js";
 
 export const DEFAULT_SYNC_TTL_MS = 5 * 60 * 1000;
 export const DEFAULT_TABS_TTL_MS = 24 * 60 * 60 * 1000;
 export const DEFAULT_MODULES_TTL_MS = 6 * 60 * 60 * 1000;
+export const DEFAULT_FILES_TTL_MS = 6 * 60 * 60 * 1000;
+export const MANUAL_MODULES_COOLDOWN_MS = 10 * 60 * 1000;
 export const NEW_ITEM_WINDOW_MS = 24 * 60 * 60 * 1000;
+export const EXPIRED_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 export const MAX_CONCURRENCY = 4;
 
 export const SHELL_COURSE_RE =
@@ -193,7 +197,13 @@ export function normalizeCourseModules(rawModules, courseId, origin = CANVAS_ORI
       }
       const url = absolutizeCanvasUrl(it.html_url || it.external_url || "", origin);
       if (!url) continue;
-      stagedItems.push({ id: String(it.id), title, type, url });
+      stagedItems.push({
+        id: String(it.id),
+        contentId: it.content_id != null ? String(it.content_id) : null,
+        title,
+        type,
+        url
+      });
     }
 
     // Drop SubHeaders that have no actionable items underneath them
@@ -220,19 +230,67 @@ export function normalizeCourseModules(rawModules, courseId, origin = CANVAS_ORI
   return out;
 }
 
-function extractTermYear(termName) {
-  if (typeof termName !== "string") return null;
-  const match = termName.match(/\b(20\d{2})\b/);
-  return match ? Number(match[1]) : null;
+export function parseTermInfo(termName) {
+  if (typeof termName !== "string" || !termName.trim()) {
+    return { year: null, seasonRank: 0, termRank: null, isMultiYear: false, key: null, inferredStartMs: NaN };
+  }
+
+  // Multi-year terms (e.g. "Term 2026-2027" or "2026/27 Full Year") span Fall -> Winter of endYear
+  const rangeMatch = termName.match(/\b(20\d{2})\s*[-/–]\s*(20\d{2}|\d{2})\b/);
+  if (rangeMatch) {
+    const startYear = Number(rangeMatch[1]);
+    const rawEnd = rangeMatch[2];
+    const endYear = Number(rawEnd.length === 2 ? `${String(startYear).slice(0, 2)}${rawEnd}` : rawEnd);
+    const termRank = endYear * 10 + 2; // stays active through Winter/Spring of endYear, superseded by Fall (endYear*10+4)
+    return {
+      year: endYear,
+      seasonRank: 2,
+      termRank,
+      isMultiYear: true,
+      key: `${startYear}-${endYear}`,
+      inferredStartMs: Date.UTC(startYear, 8, 1, 4, 0, 0)
+    };
+  }
+
+  const yearMatch = termName.match(/\b(20\d{2})\b/);
+  if (!yearMatch) {
+    return { year: null, seasonRank: 0, termRank: null, isMultiYear: false, key: null, inferredStartMs: NaN };
+  }
+  const year = Number(yearMatch[1]);
+  let seasonRank = 0;
+  let inferredStartMs = NaN;
+  if (/\bwinter\b/i.test(termName)) {
+    seasonRank = 1;
+    inferredStartMs = Date.UTC(year, 0, 1, 5, 0, 0);
+  } else if (/\bspring\b/i.test(termName)) {
+    seasonRank = 2;
+    inferredStartMs = Date.UTC(year, 4, 1, 4, 0, 0);
+  } else if (/\bsummer\b/i.test(termName)) {
+    seasonRank = 3;
+    inferredStartMs = Date.UTC(year, 4, 1, 4, 0, 0);
+  } else if (/\b(?:fall|autumn)\b/i.test(termName)) {
+    seasonRank = 4;
+    inferredStartMs = Date.UTC(year, 8, 1, 4, 0, 0);
+  }
+  const termRank = year * 10 + seasonRank;
+  return {
+    year,
+    seasonRank,
+    termRank,
+    isMultiYear: /\bfull\s*year\b/i.test(termName),
+    key: `${year}-${seasonRank}`,
+    inferredStartMs
+  };
 }
 
 /**
  * Normalize Canvas `/courses` payload into `catalog.courses` entries and compute `defaultEnabled`:
- * - `access_restricted_by_date: true` -> `defaultEnabled: false` (safe even when `term`/`course_code` absent)
+ * - `access_restricted_by_date: true` -> `defaultEnabled: false`
  * - Non-academic shells (Career / Community / Conference / etc.) -> `defaultEnabled: false`
- * - Future courses starting > 14 days from `now` (e.g. next-term Winter courses) -> `defaultEnabled: false`
+ * - Future courses starting > 14 days from `now` -> `defaultEnabled: false`
  * - Ended courses whose end_at is > 14 days in the past -> `defaultEnabled: false`
- * - Stale past-year terms (e.g. Term 2025 alongside Term 2026 Fall) -> `defaultEnabled: false`
+ * - Stale terms older than the highest ALREADY-STARTED term `(year, season)` -> `defaultEnabled: false`
+ *   (so December overlap keeps Fall finals active while opening Winter pre-work, and Jan 1 flips Fall off!)
  */
 export function classifyCourses(
   rawCourses,
@@ -251,16 +309,18 @@ export function classifyCourses(
       const name = String(c.name || c.course_code || `Course ${id}`).trim();
       const courseCode = String(c.course_code || c.name || `Course ${id}`).trim();
       const termName = c.term?.name ? String(c.term.name).trim() : null;
+      const termInfo = parseTermInfo(termName);
 
       const startRaw = c.start_at || c.term?.start_at || null;
       const endRaw = c.end_at || c.term?.end_at || null;
-      const startMs = startRaw ? Date.parse(startRaw) : NaN;
+      const explicitStartMs = startRaw ? Date.parse(startRaw) : NaN;
       const endMs = endRaw ? Date.parse(endRaw) : NaN;
+      const effectiveStartMs = !Number.isNaN(explicitStartMs) ? explicitStartMs : termInfo.inferredStartMs;
 
-      const isFuture = !Number.isNaN(startMs) && startMs > futureCutoffMs;
+      const isFuture = !Number.isNaN(effectiveStartMs) && effectiveStartMs > futureCutoffMs;
+      const hasStarted = Number.isNaN(effectiveStartMs) ? true : effectiveStartMs <= nowMs;
       const isEnded = !Number.isNaN(endMs) && endMs < pastCutoffMs;
       const isShell = SHELL_COURSE_RE.test(`${name} ${courseCode}`);
-      const termYear = extractTermYear(termName);
 
       const cachedTab = existingTabsCache[id];
       const fallbackUrl = absolutizeCanvasUrl(`/courses/${encodeURIComponent(id)}`, origin);
@@ -270,29 +330,37 @@ export function classifyCourses(
         name,
         courseCode,
         termName,
+        termRank: termInfo.termRank,
+        termKey: termInfo.key,
+        isMultiYear: termInfo.isMultiYear,
         accessRestricted,
         isFuture,
+        hasStarted,
         isEnded,
         isShell,
-        termYear,
         contentTabUrl: cachedTab?.url || fallbackUrl,
         contentTabLabel: cachedTab?.label || "Course Home"
       };
     });
 
-  // Determine the latest active term year among non-restricted, non-shell, current courses
-  let maxCurrentYear = null;
+  // Compute max termRank ONLY among courses whose term has ALREADY started (prevents Dec overlap from killing Fall finals!)
+  let maxStartedRegularRank = null;
+  let maxStartedAnyRank = null;
   for (const c of staged) {
-    if (!c.accessRestricted && !c.isShell && !c.isFuture && !c.isEnded && c.termYear != null) {
-      if (maxCurrentYear === null || c.termYear > maxCurrentYear) {
-        maxCurrentYear = c.termYear;
+    if (!c.accessRestricted && !c.isShell && !c.isEnded && c.hasStarted && c.termRank !== null) {
+      if (maxStartedAnyRank === null || c.termRank > maxStartedAnyRank) {
+        maxStartedAnyRank = c.termRank;
+      }
+      if (!c.isMultiYear && (maxStartedRegularRank === null || c.termRank > maxStartedRegularRank)) {
+        maxStartedRegularRank = c.termRank;
       }
     }
   }
+  const maxStartedTermRank = maxStartedRegularRank !== null ? maxStartedRegularRank : maxStartedAnyRank;
 
   return staged.map((c) => {
     const isStaleTerm =
-      maxCurrentYear !== null && c.termYear !== null && c.termYear < maxCurrentYear;
+      maxStartedTermRank !== null && c.termRank !== null && c.termRank < maxStartedTermRank;
     const defaultEnabled = Boolean(
       !c.accessRestricted && !c.isShell && !c.isFuture && !c.isEnded && !isStaleTerm
     );
@@ -302,6 +370,9 @@ export function classifyCourses(
       name: c.name,
       courseCode: c.courseCode,
       termName: c.termName,
+      termRank: c.termRank,
+      termKey: c.termKey,
+      isShell: c.isShell,
       accessRestricted: c.accessRestricted,
       defaultEnabled,
       contentTabUrl: c.contentTabUrl,
@@ -507,10 +578,22 @@ export function mapCourseGradeSummary(
       continue;
     }
 
+    const rules =
+      group.rules && typeof group.rules === "object"
+        ? {
+            dropLowest: Number(group.rules.drop_lowest) || 0,
+            dropHighest: Number(group.rules.drop_highest) || 0,
+            neverDrop: Array.isArray(group.rules.never_drop)
+              ? group.rules.never_drop.map((id) => `assignment-${String(id)}`)
+              : []
+          }
+        : null;
+
     mappedGroups.push({
       id: String(group.id),
       name: String(group.name || "Assignments").trim(),
       weight: typeof group.group_weight === "number" ? group.group_weight : 0,
+      rules,
       items
     });
   }
@@ -773,6 +856,267 @@ export function cleanPlainNotificationHtml(rawText) {
   return paragraphs.join("");
 }
 
+function fileExtensionOf(name = "", contentType = "") {
+  const m = String(name || "").trim().match(/\.([a-z0-9]{1,8})$/i);
+  if (m) return m[1].toLowerCase();
+  const ct = String(contentType || "").toLowerCase();
+  if (ct.includes("pdf")) return "pdf";
+  if (ct.includes("presentation") || ct.includes("powerpoint")) return "pptx";
+  if (ct.includes("spreadsheet") || ct.includes("excel") || ct.includes("csv")) return "xlsx";
+  if (ct.includes("wordprocessing") || ct.includes("msword")) return "docx";
+  return "";
+}
+
+/**
+ * Normalize Canvas course files (`/courses/:id/files`, `/folders`, and `File` module items)
+ * into clean searchable & ZIP-downloadable entries.
+ */
+export function normalizeCourseFiles({
+  rawFiles = [],
+  rawFolders = [],
+  modules = [],
+  extraFileMetas = [],
+  course,
+  origin = CANVAS_ORIGIN
+} = {}) {
+  if (!course || course.id == null) return [];
+  const cid = String(course.id);
+  const encodedCid = encodeURIComponent(cid);
+
+  const folderById = new Map();
+  for (const folder of Array.isArray(rawFolders) ? rawFolders : []) {
+    if (!folder || folder.id == null) continue;
+    const rawPath = String(folder.full_name || folder.name || "")
+      .replace(/^course\s*files\/?/i, "")
+      .trim();
+    folderById.set(String(folder.id), rawPath);
+  }
+
+  const moduleMetaByFileId = new Map();
+  for (const mod of Array.isArray(modules) ? modules : []) {
+    if (!mod || !Array.isArray(mod.items)) continue;
+    for (const item of mod.items) {
+      if (!item || item.type !== "File") continue;
+      let fileId = item.contentId ? String(item.contentId) : null;
+      if (!fileId && item.url) {
+        const m = String(item.url).match(/module_item_id=\d+|\/files\/(\d+)/i);
+        if (m && m[1]) fileId = m[1];
+      }
+      if (fileId && !moduleMetaByFileId.has(fileId)) {
+        moduleMetaByFileId.set(fileId, {
+          sessionNumber: mod.sessionNumber ?? null,
+          moduleName: mod.name || null,
+          moduleUrl: mod.moduleUrl || null
+        });
+      }
+    }
+  }
+
+  const combined = [...(Array.isArray(rawFiles) ? rawFiles : []), ...(Array.isArray(extraFileMetas) ? extraFileMetas : [])];
+  const byId = new Map();
+
+  for (const f of combined) {
+    if (!f || f.id == null) continue;
+    const fid = String(f.id);
+    if (f.hidden_for_user || (f.locked_for_user && !f.url)) continue;
+    const downloadUrl =
+      absolutizeCanvasUrl(f.url || `/courses/${encodedCid}/files/${encodeURIComponent(fid)}/download?download_frd=1`, origin);
+    if (!downloadUrl) continue;
+
+    const previewUrl =
+      moduleMetaByFileId.get(fid)?.moduleUrl ||
+      absolutizeCanvasUrl(`/courses/${encodedCid}/files/${encodeURIComponent(fid)}`, origin) ||
+      downloadUrl;
+
+    const displayName = String(f.display_name || f.filename || `file-${fid}`).trim();
+    const filename = String(f.filename || displayName).trim();
+    const contentType = String(f["content-type"] || f.content_type || f.mime_class || "").trim();
+    const folderPath = f.folder_id != null ? folderById.get(String(f.folder_id)) || "" : "";
+    const modMeta = moduleMetaByFileId.get(fid) || null;
+
+    if (!byId.has(fid)) {
+      byId.set(fid, {
+        id: fid,
+        courseId: cid,
+        courseCode: course.courseCode || course.name || `Course ${cid}`,
+        courseName: course.name || course.courseCode || "",
+        displayName,
+        filename,
+        folderPath,
+        sessionNumber: modMeta?.sessionNumber ?? extractSessionNumber(folderPath) ?? extractSessionNumber(displayName),
+        moduleName: modMeta?.moduleName ?? null,
+        size: typeof f.size === "number" && Number.isFinite(f.size) ? f.size : 0,
+        contentType,
+        extension: fileExtensionOf(filename || displayName, contentType),
+        updatedAt: f.updated_at || f.modified_at || f.created_at || null,
+        downloadUrl,
+        previewUrl
+      });
+    }
+  }
+
+  return Array.from(byId.values()).sort((a, b) => {
+    if (a.sessionNumber != null && b.sessionNumber != null && a.sessionNumber !== b.sessionNumber) {
+      return a.sessionNumber - b.sessionNumber;
+    }
+    const ta = a.updatedAt ? Date.parse(a.updatedAt) : 0;
+    const tb = b.updatedAt ? Date.parse(b.updatedAt) : 0;
+    if (tb !== ta) return tb - ta;
+    return a.displayName.localeCompare(b.displayName);
+  });
+}
+
+/**
+ * Normalize `/api/v1/users/self/groups` + member users into Learning Team cards.
+ */
+export function normalizeGroups(
+  rawGroups,
+  { coursesById = new Map(), usersByGroupId = new Map(), dues = [], origin = CANVAS_ORIGIN } = {}
+) {
+  if (!Array.isArray(rawGroups)) return [];
+  const groupTaskCountByCourse = new Map();
+  for (const d of Array.isArray(dues) ? dues : []) {
+    if (d && d.isGroupTask && d.courseId) {
+      groupTaskCountByCourse.set(String(d.courseId), (groupTaskCountByCourse.get(String(d.courseId)) || 0) + 1);
+    }
+  }
+
+  const out = [];
+  const seen = new Set();
+  for (const g of rawGroups) {
+    if (!g || g.id == null) continue;
+    const gid = String(g.id);
+    if (seen.has(gid)) continue;
+    seen.add(gid);
+
+    const cid = g.course_id != null ? String(g.course_id) : "";
+    const course = cid ? coursesById.get(cid) : null;
+    if (cid && coursesById.size > 0 && !course) continue;
+
+    const rawUsers =
+      Array.isArray(g.users) && g.users.length > 0
+        ? g.users
+        : usersByGroupId.get(gid) || [];
+
+    const members = [];
+    const seenUserIds = new Set();
+    for (const u of rawUsers) {
+      if (!u || u.id == null) continue;
+      const uid = String(u.id);
+      if (seenUserIds.has(uid)) continue;
+      seenUserIds.add(uid);
+      members.push({
+        id: uid,
+        name: String(u.name || u.short_name || `Student ${uid}`).trim(),
+        sortableName: String(u.sortable_name || u.name || "").trim(),
+        email: typeof u.email === "string" && u.email.includes("@") ? u.email.trim() : null
+      });
+    }
+    members.sort((a, b) => a.sortableName.localeCompare(b.sortableName));
+
+    const groupUrl = cid
+      ? absolutizeCanvasUrl(`/courses/${encodeURIComponent(cid)}/groups`, origin)
+      : absolutizeCanvasUrl(`/groups/${encodeURIComponent(gid)}`, origin);
+
+    out.push({
+      id: gid,
+      name: String(g.name || `Team ${gid}`).trim(),
+      courseId: cid,
+      courseCode: course ? course.courseCode || course.name : cid ? `Course ${cid}` : "Learning Team",
+      courseName: course ? course.name : "",
+      membersCount: Number(g.members_count) || members.length,
+      members,
+      groupUrl: groupUrl || origin,
+      assignmentCount: cid ? groupTaskCountByCourse.get(cid) || 0 : 0
+    });
+  }
+
+  return out.sort(
+    (a, b) => String(a.courseCode).localeCompare(String(b.courseCode)) || String(a.name).localeCompare(String(b.name))
+  );
+}
+
+/**
+ * Extract instructor/TA feedback comments from `/courses/:id/students/submissions?student_ids[]=self&include[]=submission_comments`.
+ * Excludes comments authored by the student themselves (`selfUserId`).
+ */
+export function mapSubmissionCommentsToNotifications(
+  rawSubmissions,
+  { course, selfUserId = null, origin = CANVAS_ORIGIN } = {}
+) {
+  if (!Array.isArray(rawSubmissions) || !course) return [];
+  const cid = String(course.id);
+  const encodedCid = encodeURIComponent(cid);
+  const selfStr = selfUserId != null ? String(selfUserId) : null;
+  const out = [];
+
+  for (const sub of rawSubmissions) {
+    if (!sub || !Array.isArray(sub.submission_comments) || sub.submission_comments.length === 0) continue;
+    const aid = sub.assignment_id != null ? String(sub.assignment_id) : sub.assignment?.id != null ? String(sub.assignment.id) : null;
+    if (!aid) continue;
+    const assignmentName = String(sub.assignment?.name || "Assignment").trim();
+    const url =
+      absolutizeCanvasUrl(
+        sub.preview_url || sub.html_url || `/courses/${encodedCid}/assignments/${encodeURIComponent(aid)}`,
+        origin
+      ) || course.contentTabUrl;
+
+    const peerComments = sub.submission_comments.filter((c) => {
+      if (!c || typeof c.comment !== "string" || !c.comment.trim()) return false;
+      if (selfStr && c.author_id != null && String(c.author_id) === selfStr) return false;
+      return true;
+    });
+
+    for (const c of peerComments) {
+      const commentId = c.id != null ? String(c.id) : `${aid}-${c.created_at || out.length}`;
+      const authorName = c.author_name ? String(c.author_name).trim() : "Instructor";
+      out.push({
+        id: `notif-comment-${cid}-${aid}-${commentId}`,
+        assignmentId: aid,
+        category: "feedback",
+        courseId: cid,
+        courseCode: course.courseCode || course.name || `Course ${cid}`,
+        title: `Feedback: ${assignmentName}`,
+        createdAt: c.created_at || sub.graded_at || sub.submitted_at || null,
+        url,
+        unread: false,
+        isUrgent: false,
+        authorName,
+        score: typeof sub.score === "number" && Number.isFinite(sub.score) ? sub.score : null,
+        pointsPossible:
+          typeof sub.assignment?.points_possible === "number" && Number.isFinite(sub.assignment.points_possible)
+            ? sub.assignment.points_possible
+            : null,
+        grade: sub.grade != null && String(sub.grade).trim() !== "" ? String(sub.grade).trim() : null,
+        bodyRawHtml: `<p><strong>${escapeHtmlText(authorName)}:</strong> ${escapeHtmlText(c.comment.trim()).replace(/\n/g, "<br>")}</p>`
+      });
+    }
+  }
+
+  return out;
+}
+
+/**
+ * Truncate private Canvas Inbox bodies to a clean single-paragraph preview (<= maxChars)
+ * so full personal messages are never cached verbatim in chrome.storage.local (S-01).
+ */
+export function summarizeInboxMessage(rawText, maxChars = 180) {
+  if (typeof rawText !== "string" || !rawText.trim()) return "";
+  const stripped = rawText
+    .replace(/\r\n/g, "\n")
+    .replace(/\n_{8,}[\s\S]*$/i, "")
+    .replace(/\nYou received this email because[\s\S]*$/i, "")
+    .replace(/\nClick here to view[^\n]*:\s*\n?https?:\/\/\S+/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!stripped) return "";
+  const summary =
+    stripped.length > maxChars
+      ? `${stripped.slice(0, maxChars - 1).trimEnd()}…`
+      : stripped;
+  return `<p>${escapeHtmlText(summary)}</p>`;
+}
+
 function stripTrailingCourseName(rawTitle, course) {
   let t = String(rawTitle || "").replace(/\s{2,}/g, " ").trim();
   if (course?.name) {
@@ -802,15 +1146,17 @@ export function buildNotificationsFeed({
   announcements = [],
   activityStream = [],
   conversations = [],
+  feedbackNotifications = [],
   coursesById = new Map(),
   enabledCourseIds = null,
   origin = CANVAS_ORIGIN,
-  maxItems = 50
+  maxItems = 60
 } = {}) {
   const results = [];
   const seenIds = new Set();
   const seenAnnKeys = new Set();
   const seenConvIds = new Set();
+  const seenFeedbackAssignmentIds = new Set();
 
   const isCourseAllowed = (courseId) => {
     if (!courseId) return true;
@@ -917,6 +1263,11 @@ export function buildNotificationsFeed({
           return `<p>${who}${escapeHtmlText(c.comment.trim()).replace(/\n/g, "<br>")}</p>`;
         })
         .join("");
+      if (commentHtml && item.assignment_id != null) {
+        seenFeedbackAssignmentIds.add(`${courseId}:${String(item.assignment_id)}`);
+      } else if (commentHtml && item.assignment?.id != null) {
+        seenFeedbackAssignmentIds.add(`${courseId}:${String(item.assignment.id)}`);
+      }
 
       results.push({
         id,
@@ -989,7 +1340,7 @@ export function buildNotificationsFeed({
         score: null,
         pointsPossible: null,
         grade: null,
-        bodyRawHtml: cleanPlainNotificationHtml(item.latest_messages?.[0]?.message || item.message || "")
+        bodyRawHtml: summarizeInboxMessage(item.latest_messages?.[0]?.message || item.message || "")
       });
     }
   }
@@ -1024,8 +1375,20 @@ export function buildNotificationsFeed({
       score: null,
       pointsPossible: null,
       grade: null,
-      bodyRawHtml: cleanPlainNotificationHtml(conv.last_message || "")
+      bodyRawHtml: summarizeInboxMessage(conv.last_message || "")
     });
+  }
+
+  // 4. Map course submission feedback comments not already embedded in an activity_stream Submission item
+  for (const fb of Array.isArray(feedbackNotifications) ? feedbackNotifications : []) {
+    if (!fb || !fb.id) continue;
+    if (fb.courseId && !isCourseAllowed(fb.courseId)) continue;
+    if (seenIds.has(fb.id)) continue;
+    const dedupKey = fb.assignmentId ? `${fb.courseId}:${fb.assignmentId}` : null;
+    if (dedupKey && seenFeedbackAssignmentIds.has(dedupKey)) continue;
+    seenIds.add(fb.id);
+    const { assignmentId: _drop, ...cleanFb } = fb;
+    results.push(cleanFb);
   }
 
   results.sort((a, b) => {
@@ -1182,12 +1545,14 @@ export function createSyncService({
   syncTtlMs = DEFAULT_SYNC_TTL_MS,
   tabsTtlMs = DEFAULT_TABS_TTL_MS,
   modulesTtlMs = DEFAULT_MODULES_TTL_MS,
+  filesTtlMs = DEFAULT_FILES_TTL_MS,
+  expiredCacheMaxAgeMs = EXPIRED_CACHE_MAX_AGE_MS,
   concurrency = MAX_CONCURRENCY
 }) {
   let inFlightSync = null;
   let queuedForcedSync = null;
 
-  async function executeSync({ force = false, forceTabs = false, reason = "ui" } = {}) {
+  async function executeSync({ force = false, forceTabs = false, forceModules = false, forceFiles = false, reason = "ui" } = {}) {
     const startedAt = nowProvider();
     const startedMs = startedAt.getTime();
     const startedIso = startedAt.toISOString();
@@ -1237,6 +1602,7 @@ export function createSyncService({
       const currentState = await storageManager.getFullState();
       const existingTabsCache = { ...(currentState[STORAGE_KEYS.CATALOG_TABS_CACHE] || {}) };
       const existingModulesCache = { ...(currentState[STORAGE_KEYS.CATALOG_MODULES_CACHE] || {}) };
+      const existingFilesCache = { ...(currentState[STORAGE_KEYS.CATALOG_FILES_CACHE] || {}) };
       const displayTimeZone =
         currentState[STORAGE_KEYS.DISPLAY_TIME_ZONE] || DEFAULT_TIME_ZONE;
 
@@ -1248,25 +1614,50 @@ export function createSyncService({
         origin: canvasClient.origin
       });
 
-      const enabledPref = currentState[STORAGE_KEYS.ENABLED_COURSE_IDS];
-      const enabledSet =
-        enabledPref === null
-          ? new Set(catalogCourses.filter((c) => c.defaultEnabled && !c.accessRestricted).map((c) => c.id))
-          : new Set(
-              enabledPref
-                .map((id) => String(id))
-                .filter((id) => {
-                  const found = catalogCourses.find((c) => c.id === id);
-                  return Boolean(found && !found.accessRestricted);
-                })
-            );
+      // Compute active term signature & perform seamless Winter/Fall rollover migration when term changes
+      let highestActiveRank = null;
+      let nextActiveTermKey = null;
+      for (const c of catalogCourses) {
+        if (c.defaultEnabled && !c.accessRestricted && !c.isShell && c.termRank != null) {
+          if (highestActiveRank === null || c.termRank > highestActiveRank) {
+            highestActiveRank = c.termRank;
+            nextActiveTermKey = c.termKey;
+          }
+        }
+      }
 
+      const prevActiveTermKey = currentState[STORAGE_KEYS.ACTIVE_TERM_KEY];
+      let enabledPref = currentState[STORAGE_KEYS.ENABLED_COURSE_IDS];
+      let courseOverrides = { ...(currentState[STORAGE_KEYS.COURSE_OVERRIDES] || {}) };
+      let termRolledOver = false;
+
+      if (prevActiveTermKey && nextActiveTermKey && prevActiveTermKey !== nextActiveTermKey) {
+        termRolledOver = true;
+        if (Array.isArray(enabledPref)) {
+          const defaultIds = new Set(
+            catalogCourses.filter((c) => c.defaultEnabled && !c.accessRestricted).map((c) => c.id)
+          );
+          const keepsAnyCurrent = enabledPref.some((id) => defaultIds.has(String(id)));
+          if (!keepsAnyCurrent && defaultIds.size > 0) {
+            enabledPref = null;
+          }
+        }
+        // Drop stale overrides on ended-term academic courses so old terms don't stay pinned forever
+        for (const c of catalogCourses) {
+          if (!c.isShell && !c.defaultEnabled && Object.prototype.hasOwnProperty.call(courseOverrides, c.id)) {
+            delete courseOverrides[c.id];
+          }
+        }
+      }
+
+      const enabledSet = resolveEnabledCourseIdSet(catalogCourses, enabledPref, courseOverrides) || new Set();
       const enabledCourses = catalogCourses.filter((c) => enabledSet.has(c.id));
       const contextCodes = enabledCourses.map((c) => `course_${c.id}`);
 
-      // 3. Per-course /tabs (24h TTL), /modules (6h TTL) + /assignment_groups with concurrency = 4
+      // 3. Per-course /tabs (24h TTL), /modules (6h TTL), /files (6h TTL) + /assignment_groups + submission comments with concurrency = 4
       const updatedTabsCache = { ...existingTabsCache };
       const updatedModulesCache = { ...existingModulesCache };
+      const updatedFilesCache = { ...existingFilesCache };
       const failedCourseIds = [];
       const transientFailedCourseIds = new Set();
 
@@ -1298,11 +1689,16 @@ export function createSyncService({
             }
           }
 
-          // 3b. Resolve /modules?include[]=items (6h TTL or manual force) for session deep-links
+          // 3b. Resolve /modules?include[]=items (6h TTL, or manual refresh beyond 10 min cooldown)
           if (typeof canvasClient.getCourseModules === "function") {
             const cachedMod = updatedModulesCache[course.id];
             const modAgeMs = cachedMod?.fetchedAt ? startedMs - Date.parse(cachedMod.fetchedAt) : Infinity;
-            const needModules = force || !cachedMod || Number.isNaN(modAgeMs) || modAgeMs >= modulesTtlMs;
+            const needModules =
+              forceModules ||
+              !cachedMod ||
+              Number.isNaN(modAgeMs) ||
+              modAgeMs >= modulesTtlMs ||
+              (force && modAgeMs >= MANUAL_MODULES_COOLDOWN_MS);
             if (needModules) {
               try {
                 const rawModules = await canvasClient.getCourseModules(course.id);
@@ -1319,9 +1715,95 @@ export function createSyncService({
             }
           }
 
+          // 3b-2. Resolve /folders + /files + module File items (6h TTL, non-fatal if /files tab is restricted)
+          if (typeof canvasClient.getCourseFiles === "function") {
+            const cachedFiles = updatedFilesCache[course.id];
+            const filesAgeMs = cachedFiles?.fetchedAt ? startedMs - Date.parse(cachedFiles.fetchedAt) : Infinity;
+            const needFiles =
+              forceFiles ||
+              !cachedFiles ||
+              Number.isNaN(filesAgeMs) ||
+              filesAgeMs >= filesTtlMs ||
+              (force && filesAgeMs >= MANUAL_MODULES_COOLDOWN_MS);
+            if (needFiles) {
+              let rawFolders = [];
+              let rawFiles = [];
+              const courseModules = updatedModulesCache[course.id]?.modules || [];
+
+              if (typeof canvasClient.getCourseFolders === "function") {
+                try {
+                  rawFolders = await canvasClient.getCourseFolders(course.id);
+                } catch (err) {
+                  if (err instanceof SessionExpiredError) throw err;
+                }
+              }
+
+              try {
+                rawFiles = await canvasClient.getCourseFiles(course.id);
+              } catch (err) {
+                if (err instanceof SessionExpiredError) throw err;
+                // Courses that hide the Files tab often return 403/404; fall back to File module items below
+              }
+
+              const knownFileIds = new Set(
+                (Array.isArray(rawFiles) ? rawFiles : []).filter((f) => f && f.id != null).map((f) => String(f.id))
+              );
+              const extraFileIds = [];
+              for (const mod of courseModules) {
+                for (const it of mod.items || []) {
+                  if (it?.type === "File" && it.contentId && !knownFileIds.has(String(it.contentId))) {
+                    knownFileIds.add(String(it.contentId));
+                    extraFileIds.push(String(it.contentId));
+                  }
+                }
+              }
+
+              let extraFileMetas = [];
+              if (extraFileIds.length > 0 && typeof canvasClient.getFileMeta === "function") {
+                const metaSettled = await runWithConcurrency(extraFileIds.slice(0, 25), 4, (fid) =>
+                  canvasClient.getFileMeta(fid)
+                );
+                for (const s of metaSettled) {
+                  if (s.status === "fulfilled" && s.value) extraFileMetas.push(s.value);
+                  else if (s.status === "rejected" && s.reason instanceof SessionExpiredError) {
+                    throw s.reason;
+                  }
+                }
+              }
+
+              updatedFilesCache[course.id] = {
+                files: normalizeCourseFiles({
+                  rawFiles,
+                  rawFolders,
+                  modules: courseModules,
+                  extraFileMetas,
+                  course,
+                  origin: canvasClient.origin
+                }),
+                fetchedAt: startedIso
+              };
+            }
+          }
+
           // 3c. Fetch assignment_groups?include[]=assignments&include[]=submission
           const groups = await canvasClient.getCourseAssignmentGroups(course.id);
-          return { course, groups };
+
+          // 3d. Fetch submission comments (non-fatal on permission/404/optional)
+          let submissionComments = [];
+          if (typeof canvasClient.getCourseSubmissionComments === "function") {
+            try {
+              const rawSubs = await canvasClient.getCourseSubmissionComments(course.id);
+              submissionComments = mapSubmissionCommentsToNotifications(rawSubs, {
+                course,
+                selfUserId: selfData.id,
+                origin: canvasClient.origin
+              });
+            } catch (err) {
+              if (err instanceof SessionExpiredError) throw err;
+            }
+          }
+
+          return { course, groups, submissionComments };
         }
       );
 
@@ -1341,7 +1823,7 @@ export function createSyncService({
       const annStart = formatDateIsoOffset(startedAt, -21, displayTimeZone);
       const annEnd = formatDateIsoOffset(startedAt, 1, displayTimeZone);
 
-      const [plannerSettled, announcementsSettled, streamSettled, convsSettled] =
+      const [plannerSettled, announcementsSettled, streamSettled, convsSettled, selfGroupsSettled] =
         await Promise.allSettled([
           canvasClient.getPlannerItems({
             startDate: plannerStart,
@@ -1358,14 +1840,52 @@ export function createSyncService({
             : Promise.resolve([]),
           typeof canvasClient.getConversations === "function"
             ? canvasClient.getConversations({ perPage: 20 })
+            : Promise.resolve([]),
+          typeof canvasClient.getSelfGroups === "function"
+            ? canvasClient.getSelfGroups()
             : Promise.resolve([])
         ]);
 
-      for (const settled of [plannerSettled, announcementsSettled, streamSettled, convsSettled]) {
+      // Primary endpoints (planner, announcements) propagate SessionExpiredError/OfflineError immediately;
+      // Optional secondary endpoints only fail globally on explicit 401/SSO redirect/Offline.
+      for (const settled of [plannerSettled, announcementsSettled]) {
         if (settled.status === "rejected") {
           const err = settled.reason;
           if (err instanceof SessionExpiredError || err instanceof OfflineError) {
             throw err;
+          }
+        }
+      }
+      for (const settled of [streamSettled, convsSettled]) {
+        if (settled.status === "rejected") {
+          const err = settled.reason;
+          if (err instanceof OfflineError) throw err;
+          if (err instanceof SessionExpiredError && (err.reason === "http_401" || err.reason === "sso_redirect")) {
+            throw err;
+          }
+        }
+      }
+      if (selfGroupsSettled.status === "rejected") {
+        const err = selfGroupsSettled.reason;
+        if (err instanceof SessionExpiredError && (err.reason === "http_401" || err.reason === "sso_redirect")) {
+          throw err;
+        }
+      }
+
+      const rawGroups = selfGroupsSettled.status === "fulfilled" && Array.isArray(selfGroupsSettled.value)
+        ? selfGroupsSettled.value
+        : [];
+      const usersByGroupId = new Map();
+      const missingUserGroupIds = rawGroups
+        .filter((g) => g && g.id != null && (!Array.isArray(g.users) || g.users.length === 0))
+        .map((g) => String(g.id));
+      if (missingUserGroupIds.length > 0 && typeof canvasClient.getGroupUsers === "function") {
+        const grpUsersSettled = await runWithConcurrency(missingUserGroupIds, 4, (gid) =>
+          canvasClient.getGroupUsers(gid)
+        );
+        for (let i = 0; i < missingUserGroupIds.length; i += 1) {
+          if (grpUsersSettled[i].status === "fulfilled" && Array.isArray(grpUsersSettled[i].value)) {
+            usersByGroupId.set(missingUserGroupIds[i], grpUsersSettled[i].value);
           }
         }
       }
@@ -1384,6 +1904,7 @@ export function createSyncService({
       const allQuizIds = new Set();
       const primaryDues = [];
       const mappedGrades = [];
+      const mappedFeedback = [];
 
       for (let i = 0; i < perCourseResults.length; i += 1) {
         const course = enabledCourses[i];
@@ -1405,6 +1926,9 @@ export function createSyncService({
             { origin: canvasClient.origin }
           );
           if (gradeSummary) mappedGrades.push(gradeSummary);
+          if (Array.isArray(settled.value.submissionComments)) {
+            mappedFeedback.push(...settled.value.submissionComments);
+          }
         } else {
           failedCourseIds.push(course.id);
           if (!(settled.reason instanceof CanvasPermissionError)) {
@@ -1436,17 +1960,22 @@ export function createSyncService({
       const allCoursesById = new Map(catalogCourses.map((c) => [c.id, c]));
       const streamOk = streamSettled.status === "fulfilled";
       const convsOk = convsSettled.status === "fulfilled";
-      const mappedNotifications =
-        announcementsOk || streamOk || convsOk
-          ? buildNotificationsFeed({
-              announcements: mappedAnnouncements || [],
-              activityStream: streamOk ? streamSettled.value : [],
-              conversations: convsOk ? convsSettled.value : [],
-              coursesById: allCoursesById,
-              enabledCourseIds: enabledSet,
-              origin: canvasClient.origin
-            })
-          : null;
+      const groupsOk = selfGroupsSettled.status === "fulfilled";
+
+      const flattenedFiles = [];
+      for (const course of enabledCourses) {
+        const cachedFiles = updatedFilesCache[course.id]?.files;
+        if (Array.isArray(cachedFiles)) flattenedFiles.push(...cachedFiles);
+      }
+
+      const mappedGroups = groupsOk
+        ? normalizeGroups(rawGroups, {
+            coursesById,
+            usersByGroupId,
+            dues: rawCombinedDues,
+            origin: canvasClient.origin
+          })
+        : null;
 
       const finishedAt = nowProvider();
       const finishedIso = finishedAt.toISOString();
@@ -1456,6 +1985,7 @@ export function createSyncService({
       const finalState = await storageManager.commitSyncTransaction((freshState) => {
         const prevDues = freshState[STORAGE_KEYS.TERM_DUES] || [];
         const prevGrades = freshState[STORAGE_KEYS.TERM_GRADES] || [];
+        const prevAnnouncements = freshState[STORAGE_KEYS.TERM_ANNOUNCEMENTS] || [];
         let duesToReconcile = rawCombinedDues;
         let gradesToSave = mappedGrades;
 
@@ -1487,21 +2017,34 @@ export function createSyncService({
           now: finishedAt
         });
 
-        return {
+        const nextAnnouncements =
+          mappedAnnouncements !== null ? mappedAnnouncements : prevAnnouncements;
+        const nextNotifications =
+          announcementsOk || streamOk || convsOk || mappedFeedback.length > 0
+            ? buildNotificationsFeed({
+                announcements: nextAnnouncements,
+                activityStream: streamOk ? streamSettled.value : [],
+                conversations: convsOk ? convsSettled.value : [],
+                feedbackNotifications: mappedFeedback,
+                coursesById: allCoursesById,
+                enabledCourseIds: enabledSet,
+                origin: canvasClient.origin
+              })
+            : freshState[STORAGE_KEYS.TERM_NOTIFICATIONS] || [];
+
+        const commitPatch = {
           catalogCourses,
           catalogLastSync: finishedIso,
           tabsCacheByCourseId: updatedTabsCache,
           modulesCacheByCourseId: updatedModulesCache,
+          filesCacheByCourseId: updatedFilesCache,
+          activeTermKey: nextActiveTermKey || prevActiveTermKey || null,
           dues: reconciled.dues,
           grades: gradesToSave,
-          announcements:
-            mappedAnnouncements !== null
-              ? mappedAnnouncements
-              : freshState[STORAGE_KEYS.TERM_ANNOUNCEMENTS] || [],
-          notifications:
-            mappedNotifications !== null
-              ? mappedNotifications
-              : freshState[STORAGE_KEYS.TERM_NOTIFICATIONS] || [],
+          files: flattenedFiles,
+          groups: mappedGroups !== null ? mappedGroups : freshState[STORAGE_KEYS.TERM_GROUPS] || [],
+          announcements: nextAnnouncements,
+          notifications: nextNotifications,
           knownIds: reconciled.knownIds,
           dueSnapshotById: reconciled.dueSnapshotById,
           termLastSync: finishedIso,
@@ -1509,10 +2052,18 @@ export function createSyncService({
             state: "ok",
             lastAttemptAt: startedIso,
             lastSuccessAt: finishedIso,
+            sessionExpiredSince: null,
             errorMessage: null,
             failedCourseIds
           }
         };
+
+        if (termRolledOver) {
+          commitPatch.enabledCourseIds = enabledPref;
+          commitPatch.courseOverrides = courseOverrides;
+        }
+
+        return commitPatch;
       });
 
       return {
@@ -1530,7 +2081,8 @@ export function createSyncService({
         }
       };
     } catch (err) {
-      // NEVER wipe local cache on SessionExpiredError, OfflineError, or transient errors!
+      // Preserve local cache on recent SessionExpiredError, OfflineError, or transient errors;
+      // auto-clear cached term/user data if session has stayed expired >= 7 days (S-01).
       const errState =
         err instanceof SessionExpiredError
           ? "session_expired"
@@ -1538,11 +2090,30 @@ export function createSyncService({
             ? "offline"
             : "error";
 
-      await storageManager.setSyncStatus({
-        state: errState,
-        lastAttemptAt: startedIso,
-        errorMessage: err?.message || String(err)
-      });
+      if (errState === "session_expired") {
+        const expiredSince = prevSyncStatus?.sessionExpiredSince || startedIso;
+        const expiredAgeMs = startedMs - Date.parse(expiredSince);
+        if (Number.isFinite(expiredAgeMs) && expiredAgeMs >= expiredCacheMaxAgeMs) {
+          await storageManager.clearTermDataForExpiredSession({
+            sessionExpiredSince: expiredSince,
+            lastAttemptAt: startedIso,
+            errorMessage: err?.message || String(err)
+          });
+        } else {
+          await storageManager.setSyncStatus({
+            state: "session_expired",
+            lastAttemptAt: startedIso,
+            sessionExpiredSince: expiredSince,
+            errorMessage: err?.message || String(err)
+          });
+        }
+      } else {
+        await storageManager.setSyncStatus({
+          state: errState,
+          lastAttemptAt: startedIso,
+          errorMessage: err?.message || String(err)
+        });
+      }
 
       return {
         ok: false,

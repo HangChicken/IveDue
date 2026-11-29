@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
-import { computeCourseStanding, formatPercent } from "../extension/src/utils/grades.js";
+import { computeCourseStanding, formatPercent, solveTargetGrade } from "../extension/src/utils/grades.js";
 import { buildIcsCalendar } from "../extension/src/utils/ics.js";
 import { createGradesView } from "../extension/src/components/grades-view.js";
 import { createSettingsView } from "../extension/src/components/settings-view.js";
@@ -104,6 +104,36 @@ test("computeCourseStanding handles Weighted Assignment Groups with Smart Ungrad
   assert.equal(formatPercent(null), "—");
 });
 
+test("computeCourseStanding respects Canvas drop_lowest and neverDrop rules", () => {
+  const courseWithDrops = {
+    courseId: "7001",
+    courseCode: "9050 QM",
+    courseName: "Quantitative Methods",
+    applyGroupWeights: true,
+    groups: [
+      {
+        id: "qg",
+        name: "Weekly Quizzes",
+        weight: 30,
+        rules: { dropLowest: 1, dropHighest: 0, neverDrop: ["q1"] },
+        items: [
+          { id: "q1", title: "Quiz 1 (Mandatory)", pointsPossible: 10, score: 5 },
+          { id: "q2", title: "Quiz 2", pointsPossible: 10, score: 6 },
+          { id: "q3", title: "Quiz 3", pointsPossible: 10, score: 10 }
+        ]
+      }
+    ]
+  };
+
+  // q1 is protected by neverDrop, so q2 (6/10 = 60%) is dropped! Remaining: q1 (5) + q3 (10) = 15/20 = 75%
+  const standing = computeCourseStanding(courseWithDrops);
+  assert.equal(standing.percent, 75);
+  const q2Row = standing.groupSummaries[0].items.find((i) => i.id === "q2");
+  assert.equal(q2Row.isDropped, true);
+  const q1Row = standing.groupSummaries[0].items.find((i) => i.id === "q1");
+  assert.equal(q1Row.isDropped, false);
+});
+
 test("buildIcsCalendar exports valid RFC 5545 VEVENTs and skips completed/past entries", () => {
   const entries = [
     {
@@ -148,12 +178,14 @@ test("buildIcsCalendar exports valid RFC 5545 VEVENTs and skips completed/past e
   assert.match(ics, /DTEND:20261130T052900Z/); // 30-min default window
   assert.match(ics, /DTSTART:20261203T190000Z/);
   assert.match(ics, /DTEND:20261203T220000Z/);
+  assert.match(ics, /X-WR-TIMEZONE:America\/Toronto/);
+  assert.match(ics, /URL:https:\/\/learn\.ivey\.ca\/courses\/1001\/assignments\/501/);
   assert.match(ics, /LOCATION:Room 1340\\, Ivey Building/);
   assert.doesNotMatch(ics, /Already Submitted Item/);
   assert.match(ics, /END:VCALENDAR\r\n$/);
 });
 
-test("GradesView and SettingsView render privacy masking, What-If inputs, FAQ, and DOMPurify credit in DOM", () => {
+test("GradesView and SettingsView render unified copy, outline editor drafts, dropped badges, and privacy masking", () => {
   const dom = new JSDOM("<!DOCTYPE html><html><body></body></html>");
   globalThis.document = dom.window.document;
   globalThis.Node = dom.window.Node;
@@ -170,6 +202,7 @@ test("GradesView and SettingsView render privacy masking, What-If inputs, FAQ, a
             id: "g1",
             name: "Deliverables",
             weight: 0,
+            rules: { dropLowest: 1, dropHighest: 0, neverDrop: [] },
             items: [
               {
                 id: "a1",
@@ -177,6 +210,13 @@ test("GradesView and SettingsView render privacy masking, What-If inputs, FAQ, a
                 pointsPossible: 20,
                 score: 18,
                 url: "https://learn.ivey.ca/courses/1001/assignments/1"
+              },
+              {
+                id: "a0",
+                title: "Practice Memo",
+                pointsPossible: 20,
+                score: 10,
+                url: "https://learn.ivey.ca/courses/1001/assignments/0"
               }
             ]
           }
@@ -187,13 +227,19 @@ test("GradesView and SettingsView render privacy masking, What-If inputs, FAQ, a
     const gradesEl = createGradesView({
       grades: sampleGrades,
       expandedCourseIds: new Set(["1001"]),
-      hideGrades: false,
-      whatIfScores: {}
+      editingAllocCourseIds: new Set(["1001"]),
+      allocDrafts: { "1001": { contributionWeight: "35", contributionScore: "84", groupWeights: {} } },
+      whatIfDrafts: { a1: "18." },
+      whatIfScores: { a1: 18 },
+      hideGrades: false
     });
     assert.match(gradesEl.textContent, /90%/);
-    assert.match(gradesEl.textContent, /Actively improving/);
-    assert.match(gradesEl.textContent, /Set syllabus \/ Contribution %/);
-    assert.ok(gradesEl.querySelector(".td-whatif-input"));
+    assert.doesNotMatch(gradesEl.textContent, /Actively improving|Smart Ungraded/i);
+    assert.ok(gradesEl.querySelector("details.td-grade-help"), "Expected collapsible outline weights guide");
+    assert.match(gradesEl.textContent, /Course outline weights/);
+    assert.match(gradesEl.textContent, /Dropped/);
+    assert.equal(gradesEl.querySelector('[data-focus-key="alloc:cw:1001"]').value, "35");
+    assert.equal(gradesEl.querySelector('[data-focus-key="whatif:a1"]').value, "18.");
 
     const maskedEl = createGradesView({
       grades: sampleGrades,
@@ -206,14 +252,25 @@ test("GradesView and SettingsView render privacy masking, What-If inputs, FAQ, a
 
     let exported = false;
     const settingsEl = createSettingsView({
-      state: {},
+      state: {
+        "catalog.courses": [
+          { id: "1001", courseCode: "DT", name: "Digital", termName: "Term 2026 Fall", defaultEnabled: true },
+          { id: "1010", courseCode: "BC", name: "Comms", termName: "Term 2027 Winter", defaultEnabled: false },
+          { id: "1012", courseCode: "CAR", name: "Career Hub", termName: "Term 2026 Fall", defaultEnabled: false, isShell: true }
+        ]
+      },
       ui: {},
       onExportIcs: () => {
         exported = true;
       }
     });
     assert.match(settingsEl.textContent, /Common questions/);
+    assert.match(settingsEl.textContent, /Today & tomorrow/);
+    assert.match(settingsEl.textContent, /Toronto time \(default\)/);
+    assert.match(settingsEl.textContent, /Sign out of IveDue/);
+    assert.match(settingsEl.textContent, /Report a problem/);
     assert.match(settingsEl.textContent, /Export \.ics calendar/);
+    assert.doesNotMatch(settingsEl.textContent, /chrome\.storage\.local|Smart Ungraded|\bGET\b/);
     settingsEl.querySelector('[data-focus-key="export:ics"]').click();
     assert.equal(exported, true);
     const purifyLink = Array.from(settingsEl.querySelectorAll("a")).find((a) =>
@@ -224,4 +281,37 @@ test("GradesView and SettingsView render privacy masking, What-If inputs, FAQ, a
     delete globalThis.document;
     delete globalThis.Node;
   }
+});
+
+test("solveTargetGrade computes exact required averages across points, weighted, and Class Contribution modes", () => {
+  const pointsCourse = {
+    courseId: "1001",
+    applyGroupWeights: false,
+    groups: [
+      {
+        id: "g1",
+        weight: 0,
+        items: [
+          { id: "a1", title: "Case", pointsPossible: 50, score: 45 }, // 90%
+          { id: "a2", title: "Final", pointsPossible: 50, score: null }
+        ]
+      }
+    ]
+  };
+  const s1 = solveTargetGrade(pointsCourse, 85);
+  assert.equal(s1.status, "achievable");
+  assert.equal(s1.requiredPercent, 80); // 45 + 0.8*50 = 85
+
+  const unreachable = solveTargetGrade(pointsCourse, 98);
+  assert.equal(unreachable.status, "unreachable");
+  assert.equal(unreachable.maxPossiblePercent, 95);
+
+  const lockedIn = solveTargetGrade(pointsCourse, 40);
+  assert.equal(lockedIn.status, "locked_in");
+
+  // Auto-bridge with Class Contribution (35%) + ungraded Canvas work
+  const contribBridge = solveTargetGrade(pointsCourse, 85, {}, { contributionWeight: 35, contributionScore: 80 });
+  // Locked: 80 * 35 + 90 * (65 * 0.5) = 2800 + 2925 = 5725; remainingWeight = 32.5; target*100 = 8500 -> (8500-5725)/32.5 = 85.38 -> 85.4
+  assert.equal(contribBridge.status, "achievable");
+  assert.equal(contribBridge.requiredPercent, 85.4);
 });

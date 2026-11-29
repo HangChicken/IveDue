@@ -107,6 +107,10 @@ describe("buildDueModel", () => {
 describe("getEnabledCourseIdSet", () => {
   const courses = [{ id: "1", defaultEnabled: true }, { id: "2", defaultEnabled: false }];
   test("null prefs → defaultEnabled", () => assert.deepEqual([...getEnabledCourseIdSet(courses, null)], ["1"]));
+  test("courseOverrides toggles courses without breaking new-term defaultEnabled", () => {
+    const coursesWithNew = [...courses, { id: "3", defaultEnabled: true }];
+    assert.deepEqual([...getEnabledCourseIdSet(coursesWithNew, null, { "1": false, "2": true })], ["2", "3"]);
+  });
   test("explicit prefs win", () => assert.deepEqual([...getEnabledCourseIdSet(courses, ["2"])], ["2"]));
   test("no catalog → no filtering", () => assert.equal(getEnabledCourseIdSet([], null), null));
 });
@@ -299,5 +303,9 @@ describe("event classification, smart jump links & time ranges", () => {
     const noEnd = formatEventTimeRange("2026-11-30T14:40:00Z", null, TZ);
     assert.equal(noEnd.hasRange, false);
     assert.equal(noEnd.text, "Mon, Nov 30 · 9:40 AM");
+
+    const multiDay = formatEventTimeRange("2026-11-29T14:00:00Z", "2026-12-01T22:00:00Z", TZ);
+    assert.equal(multiDay.hasRange, true);
+    assert.match(multiDay.text, /Nov 29.*Dec 1/);
   });
 });

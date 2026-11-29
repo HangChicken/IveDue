@@ -156,12 +156,13 @@ export function createCanvasClient({
   isOnline = defaultIsOnline,
   origin = CANVAS_ORIGIN,
   rateLimitBackoffMs = 1200,
+  networkRetryDelayMs = 800,
   maxPages = 20
 } = {}) {
   const allowedOrigin = new URL(origin).origin;
   const allowedHost = new URL(origin).host;
 
-  async function requestJson(pathOrUrl, { rateLimitRetries = 1 } = {}) {
+  async function requestJson(pathOrUrl, { rateLimitRetries = 1, networkRetries = 1 } = {}) {
     const targetUrl = new URL(pathOrUrl, `${allowedOrigin}/`);
     if (targetUrl.origin !== allowedOrigin) {
       throw new Error(`Refusing cross-origin request to ${targetUrl.origin}`);
@@ -172,7 +173,7 @@ export function createCanvasClient({
       res = await fetchImpl(targetUrl.toString(), {
         method: "GET",
         credentials: "include",
-        redirect: "follow",
+        redirect: "manual",
         headers: {
           Accept: ACCEPT_HEADER
         }
@@ -181,10 +182,22 @@ export function createCanvasClient({
       if (!isOnline()) {
         throw new OfflineError("Network request failed while offline", { cause: err });
       }
-      throw new SessionExpiredError(
-        "Network TypeError while online (possible cross-origin SSO redirect)",
-        { reason: "network_type_error", url: targetUrl.toString(), cause: err }
-      );
+      if (networkRetries > 0) {
+        await sleep(networkRetryDelayMs);
+        return requestJson(targetUrl.toString(), {
+          rateLimitRetries,
+          networkRetries: networkRetries - 1
+        });
+      }
+      throw new OfflineError("Couldn’t reach learn.ivey.ca (network error)", { cause: err });
+    }
+
+    if (res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400)) {
+      throw new SessionExpiredError("Canvas redirected to sign-in", {
+        reason: "sso_redirect",
+        status: res.status || 302,
+        url: res.url || targetUrl.toString()
+      });
     }
 
     if (res.status === 401) {
@@ -378,6 +391,38 @@ export function createCanvasClient({
       const n = Math.max(1, Math.min(100, Number(perPage) || 20));
       const { data } = await requestJson(`/api/v1/conversations?per_page=${n}`);
       return Array.isArray(data) ? data : [];
+    },
+
+    async getCourseFolders(courseId) {
+      const cid = encodeURIComponent(String(courseId));
+      return fetchPaginated(`/api/v1/courses/${cid}/folders?per_page=100`);
+    },
+
+    async getCourseFiles(courseId) {
+      const cid = encodeURIComponent(String(courseId));
+      return fetchPaginated(`/api/v1/courses/${cid}/files?per_page=100&sort=updated_at&order=desc`);
+    },
+
+    async getFileMeta(fileId) {
+      const fid = encodeURIComponent(String(fileId));
+      const { data } = await requestJson(`/api/v1/files/${fid}`);
+      return data;
+    },
+
+    async getCourseSubmissionComments(courseId) {
+      const cid = encodeURIComponent(String(courseId));
+      return fetchPaginated(
+        `/api/v1/courses/${cid}/students/submissions?student_ids[]=self&include[]=submission_comments&include[]=assignment&per_page=100`
+      );
+    },
+
+    async getSelfGroups() {
+      return fetchPaginated("/api/v1/users/self/groups?include[]=users&per_page=100");
+    },
+
+    async getGroupUsers(groupId) {
+      const gid = encodeURIComponent(String(groupId));
+      return fetchPaginated(`/api/v1/groups/${gid}/users?per_page=100`);
     }
   };
 }

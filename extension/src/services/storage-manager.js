@@ -21,14 +21,24 @@ export const STORAGE_KEYS = Object.freeze({
   CATALOG_LAST_SYNC: "catalog.lastSync",
   CATALOG_TABS_CACHE: "catalog.tabsCacheByCourseId",
   CATALOG_MODULES_CACHE: "catalog.modulesCacheByCourseId",
+  CATALOG_FILES_CACHE: "catalog.filesCacheByCourseId",
+  ACTIVE_TERM_KEY: "catalog.activeTermKey",
   ENABLED_COURSE_IDS: "prefs.enabledCourseIds",
+  COURSE_OVERRIDES: "prefs.courseOverrides",
   DISPLAY_TIME_ZONE: "prefs.displayTimeZone",
   THEME: "prefs.theme",
   BADGE_MODE: "prefs.badgeMode",
   HIDE_GRADES: "prefs.hideGrades",
   GRADE_ALLOCATIONS: "prefs.gradeAllocations",
+  FAVORITE_ROOMS: "prefs.favoriteRooms",
+  CANVAS_DARK_MODE: "prefs.canvasDarkMode",
+  CANVAS_BREAKOUT_HELPER: "prefs.canvasBreakoutHelper",
+  CANVAS_SIDEBAR_DECLUTTER: "prefs.canvasSidebarDeclutter",
   TERM_DUES: "term.dues",
   TERM_GRADES: "term.grades",
+  TERM_FILES: "term.files",
+  TERM_GROUPS: "term.groups",
+  TERM_ROOM_BOOKINGS: "term.roomBookings",
   TERM_ANNOUNCEMENTS: "term.announcements",
   TERM_NOTIFICATIONS: "term.notifications",
   SEEN_NOTIFICATION_IDS: "term.seenNotificationIds",
@@ -47,6 +57,7 @@ export function createDefaultSyncStatus() {
     state: "idle",
     lastAttemptAt: null,
     lastSuccessAt: null,
+    sessionExpiredSince: null,
     errorMessage: null,
     failedCourseIds: []
   };
@@ -61,14 +72,24 @@ export function createDefaultState() {
     [STORAGE_KEYS.CATALOG_LAST_SYNC]: null,
     [STORAGE_KEYS.CATALOG_TABS_CACHE]: {},
     [STORAGE_KEYS.CATALOG_MODULES_CACHE]: {},
+    [STORAGE_KEYS.CATALOG_FILES_CACHE]: {},
+    [STORAGE_KEYS.ACTIVE_TERM_KEY]: null,
     [STORAGE_KEYS.ENABLED_COURSE_IDS]: null,
+    [STORAGE_KEYS.COURSE_OVERRIDES]: {},
     [STORAGE_KEYS.DISPLAY_TIME_ZONE]: DEFAULT_TIME_ZONE,
     [STORAGE_KEYS.THEME]: "auto",
     [STORAGE_KEYS.BADGE_MODE]: "soon",
     [STORAGE_KEYS.HIDE_GRADES]: false,
     [STORAGE_KEYS.GRADE_ALLOCATIONS]: {},
+    [STORAGE_KEYS.FAVORITE_ROOMS]: [],
+    [STORAGE_KEYS.CANVAS_DARK_MODE]: "auto",
+    [STORAGE_KEYS.CANVAS_BREAKOUT_HELPER]: true,
+    [STORAGE_KEYS.CANVAS_SIDEBAR_DECLUTTER]: true,
     [STORAGE_KEYS.TERM_DUES]: [],
     [STORAGE_KEYS.TERM_GRADES]: [],
+    [STORAGE_KEYS.TERM_FILES]: [],
+    [STORAGE_KEYS.TERM_GROUPS]: [],
+    [STORAGE_KEYS.TERM_ROOM_BOOKINGS]: [],
     [STORAGE_KEYS.TERM_ANNOUNCEMENTS]: [],
     [STORAGE_KEYS.TERM_NOTIFICATIONS]: [],
     [STORAGE_KEYS.SEEN_NOTIFICATION_IDS]: {},
@@ -198,11 +219,46 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
         raw[STORAGE_KEYS.CATALOG_MODULES_CACHE] && typeof raw[STORAGE_KEYS.CATALOG_MODULES_CACHE] === "object"
           ? raw[STORAGE_KEYS.CATALOG_MODULES_CACHE]
           : {},
+      [STORAGE_KEYS.CATALOG_FILES_CACHE]:
+        raw[STORAGE_KEYS.CATALOG_FILES_CACHE] && typeof raw[STORAGE_KEYS.CATALOG_FILES_CACHE] === "object"
+          ? raw[STORAGE_KEYS.CATALOG_FILES_CACHE]
+          : {},
+      [STORAGE_KEYS.ACTIVE_TERM_KEY]:
+        typeof raw[STORAGE_KEYS.ACTIVE_TERM_KEY] === "string"
+          ? raw[STORAGE_KEYS.ACTIVE_TERM_KEY]
+          : null,
+      [STORAGE_KEYS.COURSE_OVERRIDES]:
+        raw[STORAGE_KEYS.COURSE_OVERRIDES] && typeof raw[STORAGE_KEYS.COURSE_OVERRIDES] === "object"
+          ? raw[STORAGE_KEYS.COURSE_OVERRIDES]
+          : {},
+      [STORAGE_KEYS.FAVORITE_ROOMS]: Array.isArray(raw[STORAGE_KEYS.FAVORITE_ROOMS])
+        ? raw[STORAGE_KEYS.FAVORITE_ROOMS].map(String).filter(Boolean)
+        : [],
+      [STORAGE_KEYS.CANVAS_DARK_MODE]: ["off", "auto", "on"].includes(raw[STORAGE_KEYS.CANVAS_DARK_MODE])
+        ? raw[STORAGE_KEYS.CANVAS_DARK_MODE]
+        : "auto",
+      [STORAGE_KEYS.CANVAS_BREAKOUT_HELPER]:
+        typeof raw[STORAGE_KEYS.CANVAS_BREAKOUT_HELPER] === "boolean"
+          ? raw[STORAGE_KEYS.CANVAS_BREAKOUT_HELPER]
+          : true,
+      [STORAGE_KEYS.CANVAS_SIDEBAR_DECLUTTER]:
+        typeof raw[STORAGE_KEYS.CANVAS_SIDEBAR_DECLUTTER] === "boolean"
+          ? raw[STORAGE_KEYS.CANVAS_SIDEBAR_DECLUTTER]
+          : true,
       [STORAGE_KEYS.TERM_DUES]: Array.isArray(raw[STORAGE_KEYS.TERM_DUES])
         ? raw[STORAGE_KEYS.TERM_DUES]
         : [],
       [STORAGE_KEYS.TERM_GRADES]: Array.isArray(raw[STORAGE_KEYS.TERM_GRADES])
         ? raw[STORAGE_KEYS.TERM_GRADES]
+        : [],
+      [STORAGE_KEYS.TERM_FILES]: Array.isArray(raw[STORAGE_KEYS.TERM_FILES])
+        ? raw[STORAGE_KEYS.TERM_FILES]
+        : [],
+      [STORAGE_KEYS.TERM_GROUPS]: Array.isArray(raw[STORAGE_KEYS.TERM_GROUPS])
+        ? raw[STORAGE_KEYS.TERM_GROUPS]
+        : [],
+      [STORAGE_KEYS.TERM_ROOM_BOOKINGS]: Array.isArray(raw[STORAGE_KEYS.TERM_ROOM_BOOKINGS])
+        ? raw[STORAGE_KEYS.TERM_ROOM_BOOKINGS]
         : [],
       [STORAGE_KEYS.HIDE_GRADES]: Boolean(raw[STORAGE_KEYS.HIDE_GRADES]),
       [STORAGE_KEYS.TERM_ANNOUNCEMENTS]: Array.isArray(raw[STORAGE_KEYS.TERM_ANNOUNCEMENTS])
@@ -266,10 +322,16 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
           [STORAGE_KEYS.CATALOG_LAST_SYNC]: null,
           [STORAGE_KEYS.CATALOG_TABS_CACHE]: {},
           [STORAGE_KEYS.CATALOG_MODULES_CACHE]: {},
+          [STORAGE_KEYS.CATALOG_FILES_CACHE]: {},
+          [STORAGE_KEYS.ACTIVE_TERM_KEY]: null,
           [STORAGE_KEYS.ENABLED_COURSE_IDS]: null,
+          [STORAGE_KEYS.COURSE_OVERRIDES]: {},
           [STORAGE_KEYS.GRADE_ALLOCATIONS]: {},
           [STORAGE_KEYS.TERM_DUES]: [],
           [STORAGE_KEYS.TERM_GRADES]: [],
+          [STORAGE_KEYS.TERM_FILES]: [],
+          [STORAGE_KEYS.TERM_GROUPS]: [],
+          [STORAGE_KEYS.TERM_ROOM_BOOKINGS]: [],
           [STORAGE_KEYS.TERM_ANNOUNCEMENTS]: [],
           [STORAGE_KEYS.TERM_NOTIFICATIONS]: [],
           [STORAGE_KEYS.SEEN_NOTIFICATION_IDS]: {},
@@ -463,9 +525,24 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
   }
 
   /**
-   * Atomically update user preferences (`enabledCourseIds`, `displayTimeZone`, `theme`, `badgeMode`).
+   * Atomically update user preferences (`enabledCourseIds`, `courseOverrides`, `courseToggle`,
+   * `displayTimeZone`, `theme`, `badgeMode`, `hideGrades`, `gradeAllocations`, `gradeAllocationPatch`).
    */
-  function updatePrefs({ enabledCourseIds, displayTimeZone, theme, badgeMode, hideGrades, gradeAllocations } = {}) {
+  function updatePrefs({
+    enabledCourseIds,
+    courseOverrides,
+    courseToggle,
+    displayTimeZone,
+    theme,
+    badgeMode,
+    hideGrades,
+    gradeAllocations,
+    gradeAllocationPatch,
+    favoriteRooms,
+    canvasDarkMode,
+    canvasBreakoutHelper,
+    canvasSidebarDeclutter
+  } = {}) {
     return enqueueWrite(async () => {
       const patch = { [STORAGE_KEYS.SCHEMA_VERSION]: SCHEMA_VERSION };
       if (enabledCourseIds !== undefined) {
@@ -473,6 +550,33 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
           enabledCourseIds === null
             ? null
             : Array.from(new Set(enabledCourseIds.map((id) => String(id))));
+      }
+      if (courseOverrides !== undefined) {
+        if (courseOverrides === null) {
+          patch[STORAGE_KEYS.COURSE_OVERRIDES] = {};
+        } else if (courseOverrides && typeof courseOverrides === "object") {
+          const clean = {};
+          for (const [k, v] of Object.entries(courseOverrides)) {
+            if (typeof v === "boolean") clean[String(k)] = v;
+          }
+          patch[STORAGE_KEYS.COURSE_OVERRIDES] = clean;
+        }
+      }
+      if (courseToggle && courseToggle.courseId != null) {
+        const stored = await readRaw([STORAGE_KEYS.COURSE_OVERRIDES, STORAGE_KEYS.CATALOG_COURSES]);
+        const nextOverrides = { ...(stored[STORAGE_KEYS.COURSE_OVERRIDES] || {}) };
+        const cid = String(courseToggle.courseId);
+        const targetEnabled = Boolean(courseToggle.enabled);
+        const cat = Array.isArray(stored[STORAGE_KEYS.CATALOG_COURSES]) ? stored[STORAGE_KEYS.CATALOG_COURSES] : [];
+        const courseMeta = cat.find((c) => String(c?.id) === cid);
+        if (courseMeta && Boolean(courseMeta.defaultEnabled) === targetEnabled) {
+          delete nextOverrides[cid];
+        } else {
+          nextOverrides[cid] = targetEnabled;
+        }
+        patch[STORAGE_KEYS.COURSE_OVERRIDES] = nextOverrides;
+        // Ensure dynamic term-based course selection remains active
+        patch[STORAGE_KEYS.ENABLED_COURSE_IDS] = null;
       }
       if (displayTimeZone !== undefined) {
         patch[STORAGE_KEYS.DISPLAY_TIME_ZONE] =
@@ -487,8 +591,38 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
       if (typeof hideGrades === "boolean") {
         patch[STORAGE_KEYS.HIDE_GRADES] = hideGrades;
       }
+      if (Array.isArray(favoriteRooms)) {
+        patch[STORAGE_KEYS.FAVORITE_ROOMS] = Array.from(
+          new Set(favoriteRooms.map((r) => String(r || "").trim()).filter(Boolean))
+        ).slice(0, 20);
+      }
+      if (canvasDarkMode !== undefined && ["off", "auto", "on"].includes(canvasDarkMode)) {
+        patch[STORAGE_KEYS.CANVAS_DARK_MODE] = canvasDarkMode;
+      }
+      if (typeof canvasBreakoutHelper === "boolean") {
+        patch[STORAGE_KEYS.CANVAS_BREAKOUT_HELPER] = canvasBreakoutHelper;
+      }
+      if (typeof canvasSidebarDeclutter === "boolean") {
+        patch[STORAGE_KEYS.CANVAS_SIDEBAR_DECLUTTER] = canvasSidebarDeclutter;
+      }
       if (gradeAllocations !== undefined && gradeAllocations && typeof gradeAllocations === "object") {
         patch[STORAGE_KEYS.GRADE_ALLOCATIONS] = gradeAllocations;
+      }
+      if (gradeAllocationPatch && gradeAllocationPatch.courseId != null) {
+        const stored = await readRaw([STORAGE_KEYS.GRADE_ALLOCATIONS]);
+        const nextAllocs = { ...(stored[STORAGE_KEYS.GRADE_ALLOCATIONS] || {}) };
+        const cid = String(gradeAllocationPatch.courseId);
+        const alloc = gradeAllocationPatch.allocation;
+        if (
+          !alloc ||
+          (!alloc.contributionWeight &&
+            (!alloc.groupWeights || !Object.keys(alloc.groupWeights).length))
+        ) {
+          delete nextAllocs[cid];
+        } else {
+          nextAllocs[cid] = alloc;
+        }
+        patch[STORAGE_KEYS.GRADE_ALLOCATIONS] = nextAllocs;
       }
       await storageArea.set(patch);
       return getFullState();
@@ -541,11 +675,29 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
       if (result.modulesCacheByCourseId !== undefined) {
         patch[STORAGE_KEYS.CATALOG_MODULES_CACHE] = result.modulesCacheByCourseId;
       }
+      if (result.filesCacheByCourseId !== undefined) {
+        patch[STORAGE_KEYS.CATALOG_FILES_CACHE] = result.filesCacheByCourseId;
+      }
+      if (result.activeTermKey !== undefined) {
+        patch[STORAGE_KEYS.ACTIVE_TERM_KEY] = result.activeTermKey;
+      }
+      if (result.enabledCourseIds !== undefined) {
+        patch[STORAGE_KEYS.ENABLED_COURSE_IDS] = result.enabledCourseIds;
+      }
+      if (result.courseOverrides !== undefined) {
+        patch[STORAGE_KEYS.COURSE_OVERRIDES] = result.courseOverrides;
+      }
       if (result.dues !== undefined) {
         patch[STORAGE_KEYS.TERM_DUES] = stripCompletedFromDues(result.dues);
       }
       if (result.grades !== undefined) {
         patch[STORAGE_KEYS.TERM_GRADES] = Array.isArray(result.grades) ? result.grades : [];
+      }
+      if (result.files !== undefined) {
+        patch[STORAGE_KEYS.TERM_FILES] = Array.isArray(result.files) ? result.files : [];
+      }
+      if (result.groups !== undefined) {
+        patch[STORAGE_KEYS.TERM_GROUPS] = Array.isArray(result.groups) ? result.groups : [];
       }
       if (result.announcements !== undefined) {
         patch[STORAGE_KEYS.TERM_ANNOUNCEMENTS] = result.announcements;
@@ -585,8 +737,11 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
         [STORAGE_KEYS.CATALOG_LAST_SYNC]: null,
         [STORAGE_KEYS.CATALOG_TABS_CACHE]: {},
         [STORAGE_KEYS.CATALOG_MODULES_CACHE]: {},
+        [STORAGE_KEYS.CATALOG_FILES_CACHE]: {},
         [STORAGE_KEYS.TERM_DUES]: [],
         [STORAGE_KEYS.TERM_GRADES]: [],
+        [STORAGE_KEYS.TERM_FILES]: [],
+        [STORAGE_KEYS.TERM_GROUPS]: [],
         [STORAGE_KEYS.TERM_ANNOUNCEMENTS]: [],
         [STORAGE_KEYS.TERM_NOTIFICATIONS]: [],
         [STORAGE_KEYS.KNOWN_IDS]: {},
@@ -598,6 +753,7 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
       if (includeOverrides) {
         patch[STORAGE_KEYS.MANUAL_OVERRIDES] = {};
         patch[STORAGE_KEYS.SEEN_NOTIFICATION_IDS] = {};
+        patch[STORAGE_KEYS.TERM_ROOM_BOOKINGS] = [];
       }
       if (includePrefs) {
         patch[STORAGE_KEYS.ENABLED_COURSE_IDS] = null;
@@ -606,8 +762,148 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
         patch[STORAGE_KEYS.BADGE_MODE] = "soon";
         patch[STORAGE_KEYS.HIDE_GRADES] = false;
         patch[STORAGE_KEYS.GRADE_ALLOCATIONS] = {};
+        patch[STORAGE_KEYS.FAVORITE_ROOMS] = [];
+        patch[STORAGE_KEYS.CANVAS_DARK_MODE] = "auto";
+        patch[STORAGE_KEYS.CANVAS_BREAKOUT_HELPER] = true;
+        patch[STORAGE_KEYS.CANVAS_SIDEBAR_DECLUTTER] = true;
       }
       await storageArea.set(patch);
+      return getFullState();
+    });
+  }
+
+  /**
+   * Auto-clear cached Canvas user & term data when a session has stayed expired for >= 7 days.
+   * Preserves device UI prefs and manual check-offs so returning users don't lose work.
+   */
+  function clearTermDataForExpiredSession({ sessionExpiredSince, lastAttemptAt, errorMessage } = {}) {
+    return enqueueWrite(async () => {
+      await storageArea.set({
+        [STORAGE_KEYS.SCHEMA_VERSION]: SCHEMA_VERSION,
+        [STORAGE_KEYS.USER]: null,
+        [STORAGE_KEYS.CATALOG_COURSES]: [],
+        [STORAGE_KEYS.CATALOG_LAST_SYNC]: null,
+        [STORAGE_KEYS.CATALOG_TABS_CACHE]: {},
+        [STORAGE_KEYS.CATALOG_MODULES_CACHE]: {},
+        [STORAGE_KEYS.CATALOG_FILES_CACHE]: {},
+        [STORAGE_KEYS.ACTIVE_TERM_KEY]: null,
+        [STORAGE_KEYS.TERM_DUES]: [],
+        [STORAGE_KEYS.TERM_GRADES]: [],
+        [STORAGE_KEYS.TERM_FILES]: [],
+        [STORAGE_KEYS.TERM_GROUPS]: [],
+        [STORAGE_KEYS.TERM_ANNOUNCEMENTS]: [],
+        [STORAGE_KEYS.TERM_NOTIFICATIONS]: [],
+        [STORAGE_KEYS.TERM_LAST_SYNC]: null,
+        [STORAGE_KEYS.SYNC_STATUS]: {
+          ...createDefaultSyncStatus(),
+          state: "session_expired",
+          sessionExpiredSince: sessionExpiredSince ?? lastAttemptAt ?? null,
+          lastAttemptAt: lastAttemptAt ?? null,
+          lastSuccessAt: null,
+          errorMessage: errorMessage ?? null
+        }
+      });
+      return getFullState();
+    });
+  }
+
+  /**
+   * Sign out of IveDue: wipe all Canvas user, term, check-off, and outline weight data while
+   * preserving device-level UI preferences (theme, time zone, toolbar badge mode, hideGrades).
+   */
+  function signOut() {
+    return enqueueWrite(async () => {
+      await storageArea.set({
+        [STORAGE_KEYS.SCHEMA_VERSION]: SCHEMA_VERSION,
+        [STORAGE_KEYS.USER]: null,
+        [STORAGE_KEYS.OWNER_USER_ID]: null,
+        [STORAGE_KEYS.CATALOG_COURSES]: [],
+        [STORAGE_KEYS.CATALOG_LAST_SYNC]: null,
+        [STORAGE_KEYS.CATALOG_TABS_CACHE]: {},
+        [STORAGE_KEYS.CATALOG_MODULES_CACHE]: {},
+        [STORAGE_KEYS.CATALOG_FILES_CACHE]: {},
+        [STORAGE_KEYS.ACTIVE_TERM_KEY]: null,
+        [STORAGE_KEYS.ENABLED_COURSE_IDS]: null,
+        [STORAGE_KEYS.COURSE_OVERRIDES]: {},
+        [STORAGE_KEYS.GRADE_ALLOCATIONS]: {},
+        [STORAGE_KEYS.TERM_DUES]: [],
+        [STORAGE_KEYS.TERM_GRADES]: [],
+        [STORAGE_KEYS.TERM_FILES]: [],
+        [STORAGE_KEYS.TERM_GROUPS]: [],
+        [STORAGE_KEYS.TERM_ROOM_BOOKINGS]: [],
+        [STORAGE_KEYS.TERM_ANNOUNCEMENTS]: [],
+        [STORAGE_KEYS.TERM_NOTIFICATIONS]: [],
+        [STORAGE_KEYS.SEEN_NOTIFICATION_IDS]: {},
+        [STORAGE_KEYS.MANUAL_OVERRIDES]: {},
+        [STORAGE_KEYS.KNOWN_IDS]: {},
+        [STORAGE_KEYS.DUE_SNAPSHOT_BY_ID]: {},
+        [STORAGE_KEYS.DDL_CHANGE_ACKS]: {},
+        [STORAGE_KEYS.TERM_LAST_SYNC]: null,
+        [STORAGE_KEYS.SYNC_STATUS]: createDefaultSyncStatus()
+      });
+      return getFullState();
+    });
+  }
+
+  /**
+   * Atomically save/upsert a user-logged Breakout Room booking into `term.roomBookings` (max 50 items).
+   */
+  function saveRoomBooking(booking) {
+    return enqueueWrite(async () => {
+      if (!booking || !booking.room || !booking.startAt || !booking.endAt) {
+        return getFullState();
+      }
+      const room = String(booking.room).trim();
+      const dateKey = String(booking.dateKey || "").trim();
+      const startHour = Number(booking.startHour);
+      const id = booking.id
+        ? String(booking.id)
+        : `room-${dateKey || booking.startAt.slice(0, 10)}-${Number.isFinite(startHour) ? startHour : 0}-${room}`;
+
+      const normalized = {
+        id,
+        room,
+        dateKey,
+        startHour: Number.isFinite(startHour) ? startHour : 0,
+        durationHours: Math.max(1, Math.min(4, Number(booking.durationHours) || 2)),
+        startAt: String(booking.startAt),
+        endAt: String(booking.endAt),
+        note: typeof booking.note === "string" ? booking.note.trim().slice(0, 120) : "",
+        createdAt: booking.createdAt ? String(booking.createdAt) : new Date().toISOString()
+      };
+
+      const stored = await readRaw([STORAGE_KEYS.TERM_ROOM_BOOKINGS]);
+      const existing = Array.isArray(stored[STORAGE_KEYS.TERM_ROOM_BOOKINGS])
+        ? stored[STORAGE_KEYS.TERM_ROOM_BOOKINGS]
+        : [];
+      const filtered = existing.filter((b) => b && b.id !== id);
+      const next = [normalized, ...filtered]
+        .sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt))
+        .slice(0, 50);
+
+      await storageArea.set({
+        [STORAGE_KEYS.SCHEMA_VERSION]: SCHEMA_VERSION,
+        [STORAGE_KEYS.TERM_ROOM_BOOKINGS]: next
+      });
+      return getFullState();
+    });
+  }
+
+  /**
+   * Atomically remove a saved Breakout Room booking by id.
+   */
+  function deleteRoomBooking(id) {
+    return enqueueWrite(async () => {
+      const targetId = String(id || "");
+      const stored = await readRaw([STORAGE_KEYS.TERM_ROOM_BOOKINGS]);
+      const existing = Array.isArray(stored[STORAGE_KEYS.TERM_ROOM_BOOKINGS])
+        ? stored[STORAGE_KEYS.TERM_ROOM_BOOKINGS]
+        : [];
+      const next = existing.filter((b) => b && b.id !== targetId);
+      await storageArea.set({
+        [STORAGE_KEYS.SCHEMA_VERSION]: SCHEMA_VERSION,
+        [STORAGE_KEYS.TERM_ROOM_BOOKINGS]: next
+      });
       return getFullState();
     });
   }
@@ -625,6 +921,10 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
     updatePrefs,
     setSyncStatus,
     commitSyncTransaction,
-    clearCache
+    clearCache,
+    clearTermDataForExpiredSession,
+    signOut,
+    saveRoomBooking,
+    deleteRoomBooking
   };
 }

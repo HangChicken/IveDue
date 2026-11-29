@@ -21,12 +21,21 @@ export function createController({ render }) {
     expandedAnnIds: new Set(),
     expandedGradeCourseIds: new Set(),
     editingAllocCourseIds: new Set(),
+    allocDrafts: {}, // courseId -> { contributionWeight, contributionScore, groupWeights }
+    targetDrafts: {}, // courseId -> raw target % string
+    selectedFileIds: new Set(),
+    fileCourseFilter: "all",
+    fileExtFilter: "all",
+    omniOpen: false,
+    omniIdx: 0,
     openFolds: new Set(),
     filter: "all", // "all" | "tasks" | "classes"
-    notifFilter: "all", // "all" | "grade" | "ddl" | "announcement" | "inbox"
+    notifFilter: "all", // "all" | "grade" | "feedback" | "ddl" | "announcement" | "inbox"
     popupTab: "dues", // "dues" | "updates"
+    searchQueries: { dues: "", files: "", teams: "", grades: "", updates: "" },
     searchQuery: "",
     whatIfScores: {}, // itemId -> number
+    whatIfDrafts: {}, // itemId -> raw string
     localSyncing: false,
     bgUnavailable: false, // SW didn't answer the last sync request
     toast: null
@@ -55,9 +64,14 @@ export function createController({ render }) {
   function view(now = new Date()) {
     const state = ui.state;
     const timeZone = resolveDisplayTimeZone(state[STORAGE_KEYS.DISPLAY_TIME_ZONE]);
-    const enabled = getEnabledCourseIdSet(state[STORAGE_KEYS.CATALOG_COURSES], state[STORAGE_KEYS.ENABLED_COURSE_IDS]);
+    const enabled = getEnabledCourseIdSet(
+      state[STORAGE_KEYS.CATALOG_COURSES],
+      state[STORAGE_KEYS.ENABLED_COURSE_IDS],
+      state[STORAGE_KEYS.COURSE_OVERRIDES]
+    );
     const model = buildDueModel({
       dues: state[STORAGE_KEYS.TERM_DUES],
+      roomBookings: state[STORAGE_KEYS.TERM_ROOM_BOOKINGS],
       manualOverrides: overrides(),
       now,
       timeZone,
@@ -87,10 +101,12 @@ export function createController({ render }) {
     restoreFocus(focusKey);
   }
 
-  /** Timer tick: skip while the user is selecting text (a rebuild would drop the selection). */
+  /** Timer tick: skip while user is selecting text or actively typing in a form field. */
   function tick() {
     const sel = typeof window !== "undefined" && window.getSelection ? window.getSelection() : null;
     if (sel && !sel.isCollapsed && String(sel).trim()) return;
+    const activeTag = typeof document !== "undefined" ? document.activeElement?.tagName : null;
+    if (activeTag === "INPUT" || activeTag === "TEXTAREA") return;
     rerender();
   }
 
@@ -126,6 +142,31 @@ export function createController({ render }) {
       onStateChange(reload);
       // Keep relative labels ("in 3h") fresh.
       setInterval(tick, 60_000);
+      if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+        document.addEventListener("visibilitychange", () => {
+          if (document.hidden || !ui.state) return;
+          const st = ui.state[STORAGE_KEYS.SYNC_STATUS]?.state;
+          const needsRecovery = st === "session_expired" || st === "error" || st === "offline";
+          const lastSyncMs = ui.state[STORAGE_KEYS.TERM_LAST_SYNC]
+            ? Date.parse(ui.state[STORAGE_KEYS.TERM_LAST_SYNC])
+            : NaN;
+          const stale = !Number.isFinite(lastSyncMs) || Date.now() - lastSyncMs >= 5 * 60_000;
+          if (needsRecovery || stale) {
+            requestSync(needsRecovery).then((r) => {
+              noteSyncResult(r);
+              if (ui.bgUnavailable) rerender();
+            });
+          }
+        });
+      }
+      if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+        window.addEventListener("online", () => {
+          requestSync(true).then((r) => {
+            noteSyncResult(r);
+            reload();
+          });
+        });
+      }
       const res = await requestSync(false);
       noteSyncResult(res);
       if (ui.bgUnavailable) rerender();
@@ -203,15 +244,62 @@ export function createController({ render }) {
       else ui.expandedAnnIds.delete(id);
       rerender();
       if (opening) {
-        send({ type: "markNotificationSeen", id }).then(() => reload());
+        const seen = ui.state?.[STORAGE_KEYS.SEEN_NOTIFICATION_IDS] || {};
+        if (!seen[id]) {
+          send({ type: "markNotificationSeen", id }).then(() => reload());
+        }
       }
     },
 
     setNotifFilter(next) {
-      const valid = ["all", "grade", "ddl", "announcement", "inbox"];
+      const valid = ["all", "grade", "feedback", "ddl", "announcement", "inbox"];
       const normalized = valid.includes(next) ? next : "all";
       if (ui.notifFilter === normalized) return;
       ui.notifFilter = normalized;
+      rerender();
+    },
+
+    setFileCourseFilter(next) {
+      const val = String(next || "all");
+      if (ui.fileCourseFilter === val) return;
+      ui.fileCourseFilter = val;
+      rerender();
+    },
+
+    setFileExtFilter(next) {
+      const valid = ["all", "pdf", "slides", "sheet", "doc"];
+      const val = valid.includes(next) ? next : "all";
+      if (ui.fileExtFilter === val) return;
+      ui.fileExtFilter = val;
+      rerender();
+    },
+
+    toggleFileSelection(id, checked) {
+      const fid = String(id);
+      if (checked) ui.selectedFileIds.add(fid);
+      else ui.selectedFileIds.delete(fid);
+      rerender();
+    },
+
+    selectManyFiles(ids = [], checked = true) {
+      for (const id of ids) {
+        if (checked) ui.selectedFileIds.add(String(id));
+        else ui.selectedFileIds.delete(String(id));
+      }
+      rerender();
+    },
+
+    clearSelectedFiles() {
+      if (!ui.selectedFileIds.size) return;
+      ui.selectedFileIds.clear();
+      rerender();
+    },
+
+    setTargetGrade(courseId, rawValue) {
+      const cid = String(courseId);
+      const val = String(rawValue ?? "");
+      if (val !== "" && !/^\d*\.?\d*$/.test(val.trim())) return;
+      ui.targetDrafts = { ...ui.targetDrafts, [cid]: val };
       rerender();
     },
 
@@ -228,9 +316,18 @@ export function createController({ render }) {
       await reload();
     },
 
-    setSearch(query) {
+    getSearch(viewKey = "dues") {
+      if (viewKey && Object.prototype.hasOwnProperty.call(ui.searchQueries, viewKey)) {
+        return ui.searchQueries[viewKey];
+      }
+      return ui.searchQuery || "";
+    },
+
+    setSearch(query, viewKey = "dues") {
       const next = String(query || "");
-      if (ui.searchQuery === next) return;
+      const key = viewKey && Object.prototype.hasOwnProperty.call(ui.searchQueries, viewKey) ? viewKey : "dues";
+      if (ui.searchQueries[key] === next && ui.searchQuery === next) return;
+      ui.searchQueries[key] = next;
       ui.searchQuery = next;
       rerender();
     },
@@ -244,20 +341,45 @@ export function createController({ render }) {
 
     toggleAllocEditor(courseId) {
       const cid = String(courseId);
-      if (ui.editingAllocCourseIds.has(cid)) ui.editingAllocCourseIds.delete(cid);
-      else ui.editingAllocCourseIds.add(cid);
+      if (ui.editingAllocCourseIds.has(cid)) {
+        ui.editingAllocCourseIds.delete(cid);
+        delete ui.allocDrafts[cid];
+      } else {
+        ui.editingAllocCourseIds.add(cid);
+      }
       rerender();
+    },
+
+    setAllocDraft(courseId, draft) {
+      const cid = String(courseId);
+      ui.allocDrafts[cid] = draft;
+    },
+
+    clearAllocDraft(courseId) {
+      delete ui.allocDrafts[String(courseId)];
     },
 
     setWhatIf(itemId, rawValue) {
       const key = String(itemId);
-      const trimmed = String(rawValue ?? "").trim();
+      const raw = String(rawValue ?? "");
+      const trimmed = raw.trim();
       if (trimmed === "") {
-        if (!Object.prototype.hasOwnProperty.call(ui.whatIfScores, key)) return;
-        const next = { ...ui.whatIfScores };
-        delete next[key];
-        ui.whatIfScores = next;
+        const hadScore = Object.prototype.hasOwnProperty.call(ui.whatIfScores, key);
+        const hadDraft = Object.prototype.hasOwnProperty.call(ui.whatIfDrafts, key);
+        if (!hadScore && !hadDraft) return;
+        const nextScores = { ...ui.whatIfScores };
+        const nextDrafts = { ...ui.whatIfDrafts };
+        delete nextScores[key];
+        delete nextDrafts[key];
+        ui.whatIfScores = nextScores;
+        ui.whatIfDrafts = nextDrafts;
         rerender();
+        return;
+      }
+      if (!/^\d*\.?\d*$/.test(trimmed)) return;
+      ui.whatIfDrafts = { ...ui.whatIfDrafts, [key]: raw };
+      if (trimmed.endsWith(".")) {
+        // Keep trailing dot in draft without triggering premature NaN/rerender disruption
         return;
       }
       const parsed = Number(trimmed);
@@ -267,8 +389,9 @@ export function createController({ render }) {
     },
 
     clearWhatIf() {
-      if (!Object.keys(ui.whatIfScores).length) return;
+      if (!Object.keys(ui.whatIfScores).length && !Object.keys(ui.whatIfDrafts).length) return;
       ui.whatIfScores = {};
+      ui.whatIfDrafts = {};
       rerender();
     },
 

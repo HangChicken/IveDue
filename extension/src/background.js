@@ -16,22 +16,25 @@ import {
   createStorageManager
 } from "./services/storage-manager.js";
 import { createSyncService } from "./services/sync-service.js";
-import { isPastNonSubmittable, isRoutineScheduleItem } from "./utils/due-rules.js";
+import { isPastNonSubmittable, isRoutineScheduleItem, resolveEnabledCourseIdSet } from "./utils/due-rules.js";
 
 export const SYNC_ALARM_NAME = "iveytodue-periodic-sync";
-export const SYNC_ALARM_PERIOD_MINUTES = 30;
+export const SYNC_ALARM_PERIOD_MINUTES = 20;
+export const CANVAS_TAB_SYNC_COOLDOWN_MS = 10_000;
 const BADGE_BG_COLOR = "#0F5C4D";
 const BADGE_WARN_COLOR = "#B91C1C";
 
 const canvasClient = createCanvasClient();
 const storageManager = createStorageManager();
 const syncService = createSyncService({ canvasClient, storageManager });
+let lastCanvasTabSyncAt = 0;
 
 async function ensureSyncAlarm() {
   if (typeof chrome === "undefined" || !chrome?.alarms) return;
   try {
     const existing = await chrome.alarms.get(SYNC_ALARM_NAME);
-    if (!existing) {
+    if (!existing || existing.periodInMinutes !== SYNC_ALARM_PERIOD_MINUTES) {
+      await chrome.alarms.clear(SYNC_ALARM_NAME);
       await chrome.alarms.create(SYNC_ALARM_NAME, {
         delayInMinutes: SYNC_ALARM_PERIOD_MINUTES,
         periodInMinutes: SYNC_ALARM_PERIOD_MINUTES
@@ -63,25 +66,11 @@ export function computeBadgeSummary(state, now = new Date()) {
   const dues = state?.[STORAGE_KEYS.TERM_DUES] || [];
   const courses = state?.[STORAGE_KEYS.CATALOG_COURSES] || [];
   const enabledPref = state?.[STORAGE_KEYS.ENABLED_COURSE_IDS];
+  const courseOverrides = state?.[STORAGE_KEYS.COURSE_OVERRIDES];
   const overrides = state?.[STORAGE_KEYS.MANUAL_OVERRIDES] || {};
   const timeZone = state?.[STORAGE_KEYS.DISPLAY_TIME_ZONE] || DEFAULT_TIME_ZONE;
 
-  const restrictedIds = new Set(
-    (Array.isArray(courses) ? courses : [])
-      .filter((c) => c?.accessRestricted)
-      .map((c) => String(c.id))
-  );
-
-  let enabledSet = null;
-  if (Array.isArray(enabledPref)) {
-    enabledSet = new Set(enabledPref.map(String).filter((id) => !restrictedIds.has(id)));
-  } else if (Array.isArray(courses) && courses.length > 0) {
-    enabledSet = new Set(
-      courses
-        .filter((c) => c?.defaultEnabled && !c?.accessRestricted)
-        .map((c) => String(c.id))
-    );
-  }
+  const enabledSet = resolveEnabledCourseIdSet(courses, enabledPref, courseOverrides);
 
   let urgentCount = 0;
   let hasOverdue = false;
@@ -208,7 +197,11 @@ export async function handleRuntimeMessage(
       const prefs = message.prefs || {};
       let state = await storage.updatePrefs(prefs);
       let syncResult = null;
-      if (prefs.enabledCourseIds !== undefined && message.resync !== false) {
+      const coursesChanged =
+        prefs.enabledCourseIds !== undefined ||
+        prefs.courseOverrides !== undefined ||
+        prefs.courseToggle !== undefined;
+      if (coursesChanged && message.resync !== false) {
         syncResult = await service.sync({ force: true, reason: "prefs_courses_changed" });
         state = await storage.getFullState();
       }
@@ -225,9 +218,77 @@ export async function handleRuntimeMessage(
       return { ok: true, state };
     }
 
+    case "signOut": {
+      const state = await storage.signOut();
+      await onStateMutated();
+      return { ok: true, state };
+    }
+
+    case "saveRoomBooking": {
+      if (!message.booking?.room || !message.booking?.startAt || !message.booking?.endAt) {
+        return { ok: false, error: "Missing required booking fields: room, startAt, endAt" };
+      }
+      const state = await storage.saveRoomBooking(message.booking);
+      await onStateMutated();
+      return { ok: true, state };
+    }
+
+    case "deleteRoomBooking": {
+      if (!message.id) return { ok: false, error: "Missing required field: id" };
+      const state = await storage.deleteRoomBooking(message.id);
+      await onStateMutated();
+      return { ok: true, state };
+    }
+
     default:
       return { ok: false, error: `Unknown message type: ${String(message?.type)}` };
   }
+}
+
+/**
+ * Automatically recover / refresh whenever the user finishes loading an authenticated
+ * learn.ivey.ca page in Chrome (zero extra permissions — covered by host_permissions).
+ */
+export async function handleCanvasTabUpdated(
+  _tabId,
+  changeInfo,
+  tab,
+  {
+    service = syncService,
+    storage = storageManager,
+    onStateMutated = refreshBadge,
+    nowMs = () => Date.now()
+  } = {}
+) {
+  if (changeInfo?.status !== "complete") return { triggered: false };
+  const rawUrl = typeof tab?.url === "string" ? tab.url : "";
+  if (!rawUrl.startsWith("https://learn.ivey.ca/")) return { triggered: false };
+  if (/^https:\/\/learn\.ivey\.ca\/(?:login|logout)(?:[/?#]|$)/i.test(rawUrl)) {
+    return { triggered: false };
+  }
+
+  const now = nowMs();
+  if (now - lastCanvasTabSyncAt < CANVAS_TAB_SYNC_COOLDOWN_MS) {
+    return { triggered: false };
+  }
+
+  const state = await storage.getFullState();
+  const syncState = state?.[STORAGE_KEYS.SYNC_STATUS]?.state;
+  const needsRecovery =
+    syncState === "session_expired" || syncState === "error" || syncState === "offline";
+  const lastSyncMs = state?.[STORAGE_KEYS.TERM_LAST_SYNC]
+    ? Date.parse(state[STORAGE_KEYS.TERM_LAST_SYNC])
+    : NaN;
+  const isStale = !Number.isFinite(lastSyncMs) || now - lastSyncMs >= 5 * 60_000;
+
+  if (!needsRecovery && !isStale) {
+    return { triggered: false };
+  }
+
+  lastCanvasTabSyncAt = now;
+  const result = await service.sync({ force: needsRecovery, reason: "canvas_tab_loaded" });
+  await onStateMutated();
+  return { triggered: true, result };
 }
 
 if (typeof chrome !== "undefined" && chrome?.runtime?.onMessage) {
@@ -246,6 +307,12 @@ if (typeof chrome !== "undefined" && chrome?.runtime?.onMessage) {
       if (alarm?.name === SYNC_ALARM_NAME) {
         syncService.sync({ force: false, reason: "alarm" }).then(() => refreshBadge());
       }
+    });
+  }
+
+  if (chrome.tabs?.onUpdated) {
+    chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+      handleCanvasTabUpdated(tabId, changeInfo, tab).catch(() => {});
     });
   }
 

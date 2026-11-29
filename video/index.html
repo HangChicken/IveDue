@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>IveDue v1.3 — 24s Product Tour</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1920px;
+      height: 1080px;
+      background: #121413;
+      overflow: hidden;
+      font-family: "Inter", sans-serif;
+    }
+    #root {
+      position: relative;
+      width: 1920px;
+      height: 1080px;
+      background: #121413;
+    }
+  </style>
+  <script src="assets/gsap.min.js"></script>
+</head>
+<body>
+  <div
+    id="root"
+    data-composition-id="main"
+    data-start="0"
+    data-duration="24"
+    data-width="1920"
+    data-height="1080"
+    data-fps="30"
+  >
+    <div
+      id="scene-agenda"
+      class="clip"
+      data-composition-id="scene-agenda"
+      data-composition-src="compositions/scene-agenda.html"
+      data-track-index="1"
+      data-track-kind="graphics"
+      data-start="0"
+      data-duration="6"
+      data-width="1920"
+      data-height="1080"
+    ></div>
+    <div
+      id="scene-files-teams"
+      class="clip"
+      data-composition-id="scene-files-teams"
+      data-composition-src="compositions/scene-files-teams.html"
+      data-track-index="1"
+      data-track-kind="graphics"
+      data-start="6"
+      data-duration="6"
+      data-width="1920"
+      data-height="1080"
+    ></div>
+    <div
+      id="scene-grades"
+      class="clip"
+      data-composition-id="scene-grades"
+      data-composition-src="compositions/scene-grades.html"
+      data-track-index="1"
+      data-track-kind="graphics"
+      data-start="12"
+      data-duration="6"
+      data-width="1920"
+      data-height="1080"
+    ></div>
+    <div
+      id="scene-canvas"
+      class="clip"
+      data-composition-id="scene-canvas"
+      data-composition-src="compositions/scene-canvas.html"
+      data-track-index="1"
+      data-track-kind="graphics"
+      data-start="18"
+      data-duration="6"
+      data-width="1920"
+      data-height="1080"
+    ></div>
+  </div>
+  <script>
+    window.__timelines = window.__timelines || {};
+    window.__timelines["main"] = gsap.timeline({ paused: true });
+  </script>
+</body>
+</html>

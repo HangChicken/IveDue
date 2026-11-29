@@ -34,7 +34,7 @@ function foldIcsLine(line) {
 /**
  * Build a standards-compliant `.ics` string from `DueModel.entries` (or raw `DueItem[]`).
  */
-export function buildIcsCalendar(entriesOrItems, { now = new Date() } = {}) {
+export function buildIcsCalendar(entriesOrItems, { now = new Date(), timeZone = "America/Toronto" } = {}) {
   const dtStamp = toIcsUtcStamp(now.toISOString()) || "20261128T000000Z";
   const lines = [
     "BEGIN:VCALENDAR",
@@ -42,7 +42,8 @@ export function buildIcsCalendar(entriesOrItems, { now = new Date() } = {}) {
     "PRODID:-//IveDue//Ivey Canvas Schedule//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
-    "X-WR-CALNAME:IveDue Deadlines & Exams"
+    "X-WR-CALNAME:IveDue Agenda",
+    `X-WR-TIMEZONE:${timeZone}`
   ];
 
   for (const raw of Array.isArray(entriesOrItems) ? entriesOrItems : []) {
@@ -77,7 +78,7 @@ export function buildIcsCalendar(entriesOrItems, { now = new Date() } = {}) {
       lines.push(foldIcsLine(`LOCATION:${escapeIcsText(item.locationName)}`));
     }
     if (item.assignmentUrl) {
-      lines.push(foldIcsLine(`URL:${escapeIcsText(item.assignmentUrl)}`));
+      lines.push(foldIcsLine(`URL:${String(item.assignmentUrl).replace(/[\r\n]/g, "")}`));
     }
     if (descParts.length) {
       lines.push(foldIcsLine(`DESCRIPTION:${escapeIcsText(descParts.join("\n"))}`));

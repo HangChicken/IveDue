@@ -12,7 +12,13 @@ import {
   resolveTimeZone
 } from "../services/date-utils.js";
 import { computeEffectiveCompleted } from "../services/storage-manager.js";
-import { classifyCalendarEvent, isPastNonSubmittable, isRoutineScheduleItem } from "./due-rules.js";
+import {
+  classifyCalendarEvent,
+  isPastNonSubmittable,
+  isRoutineScheduleItem,
+  resolveEnabledCourseIdSet
+} from "./due-rules.js";
+import { roomBookingToDueItem } from "./breakout-utils.js";
 
 const fmtCache = new Map();
 function fmt(timeZone, options) {
@@ -70,6 +76,18 @@ export function formatEventTimeRange(startIso, endIso, timeZone = DEFAULT_TIME_Z
     if (compact) return { text: range, hasRange: true };
     const date = fmt(tz, { weekday: "short", month: "short", day: "numeric" }).format(start);
     return { text: `${date} · ${range}`, hasRange: true };
+  }
+
+  if (end !== null && end.getTime() > start.getTime()) {
+    const startShort = formatShortDate(startIso, tz);
+    const endShort = formatShortDate(endIso, tz);
+    if (compact) {
+      return { text: `${startShort} – ${endShort}`, hasRange: true };
+    }
+    return {
+      text: `${startShort}, ${formatTime(startIso, tz)} – ${endShort}, ${formatTime(endIso, tz)}`,
+      hasRange: true
+    };
   }
 
   return {
@@ -130,20 +148,15 @@ export function formatRelative(iso, now = new Date(), timeZone = DEFAULT_TIME_ZO
   return days === 1 ? "yesterday" : `${days} days ago`;
 }
 
+export { resolveEnabledCourseIdSet };
+
 /**
  * Enabled course set for UI filtering.
- * `enabledCourseIds === null` → courses flagged `defaultEnabled`.
+ * Supports legacy `enabledCourseIds` array as well as dynamic `defaultEnabled` + `courseOverrides`.
  * Returns null when no catalog is known yet (show everything).
  */
-export function getEnabledCourseIdSet(courses, enabledCourseIds) {
-  const list = Array.isArray(courses) ? courses : [];
-  // Mirror the SW: date-restricted courses are never synced, whatever the prefs say.
-  const restricted = new Set(list.filter((c) => c && c.accessRestricted).map((c) => String(c.id)));
-  if (Array.isArray(enabledCourseIds)) {
-    return new Set(enabledCourseIds.map(String).filter((id) => !restricted.has(id)));
-  }
-  if (list.length === 0) return null;
-  return new Set(list.filter((c) => c && c.defaultEnabled && !c.accessRestricted).map((c) => String(c.id)));
+export function getEnabledCourseIdSet(courses, enabledCourseIds, courseOverrides = null) {
+  return resolveEnabledCourseIdSet(courses, enabledCourseIds, courseOverrides);
 }
 
 export const AGENDA_SECTIONS = Object.freeze([
@@ -160,6 +173,7 @@ export const AGENDA_SECTIONS = Object.freeze([
  */
 export function buildDueModel({
   dues = [],
+  roomBookings = [],
   manualOverrides = {},
   now = new Date(),
   timeZone = DEFAULT_TIME_ZONE,
@@ -167,9 +181,13 @@ export function buildDueModel({
 } = {}) {
   const tz = resolveTimeZone(timeZone);
   const entries = [];
-  for (const item of Array.isArray(dues) ? dues : []) {
+  const combinedItems = [
+    ...(Array.isArray(dues) ? dues : []),
+    ...(Array.isArray(roomBookings) ? roomBookings.map(roomBookingToDueItem).filter(Boolean) : [])
+  ];
+  for (const item of combinedItems) {
     if (!item || typeof item.id !== "string") continue;
-    // Personal planner notes carry courseId "" and are never filtered by course prefs.
+    // Personal planner notes & room bookings carry courseId "" and are never filtered by course prefs.
     if (enabledCourseIds && item.courseId && !enabledCourseIds.has(String(item.courseId))) continue;
     const completed = computeEffectiveCompleted(item, manualOverrides);
     const cls = classifyDueBucket(item.dueAt, now, tz);
@@ -617,6 +635,7 @@ export function selectNotifications(
     all: allowed.length,
     unread: allowed.filter((n) => n.effectiveUnread).length,
     grade: allowed.filter((n) => n.category === "grade").length,
+    feedback: allowed.filter((n) => n.category === "feedback").length,
     ddl: allowed.filter((n) => n.category === "ddl").length,
     announcement: allowed.filter((n) => n.category === "announcement").length,
     inbox: allowed.filter((n) => n.category === "inbox").length

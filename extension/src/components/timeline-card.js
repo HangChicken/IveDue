@@ -20,7 +20,9 @@ import {
   getDdlChangeInfo,
   getLockInfo,
   pickBestEventLink,
-  submissionTypeLabels
+  resolveDisplayTimeZone,
+  submissionTypeLabels,
+  timeZoneShortName
 } from "../utils/format.js";
 
 const eventLinksCache = new Map();
@@ -95,12 +97,12 @@ function statusBadges(entry, ctx) {
   if (kindBadge) out.push(badge(kindBadge.label, kindBadge.tone));
   if (item.isNew && !completed) out.push(badge("New", "accent", "sparkle"));
   const ddl = getDdlChangeInfo(item, ctx.timeZone);
-  if (ddl) out.push(badge("DDL changed", "warn", "clock", ddl.text));
-  if (item.missing && !completed) out.push(badge("Missing", "danger", null, "Canvas marks this as missing. If it was submitted by your group, check it off."));
+  if (ddl) out.push(badge("Due date changed", "warn", "clock", ddl.text));
+  if (item.missing && !completed) out.push(badge("Missing", "danger"));
   if (item.late) out.push(badge("Late", "warn"));
   if (item.excused) out.push(badge("Excused", "neutral"));
   if (item.isGroupTask) out.push(badge("Group", "neutral", "users"));
-  if (isManual && completed && !item.autoCompleted) out.push(badge("Checked off", "accent", "check", "Checked off manually — Canvas still shows it as not submitted"));
+  if (isManual && completed && !item.autoCompleted) out.push(badge("Checked off", "accent", "check"));
   if (item.lockedForUser) out.push(badge("Locked", "neutral", "lock"));
   return out;
 }
@@ -188,6 +190,50 @@ function buildDrawer(entry, ctx, primary) {
   const lock = getLockInfo(item, ctx.now, ctx.timeZone);
   if (lock) drawer.append(h("div", { class: `td-note td-note--${lock.tone === "locked" ? "danger" : lock.tone}` }, icon("lock", { size: 14 }), h("span", { class: "td-note-text", text: lock.text })));
 
+  if (item.dueAt) {
+    const systemTz = resolveDisplayTimeZone("system");
+    if (systemTz !== ctx.timeZone) {
+      const otherTz = ctx.timeZone === "America/Toronto" ? systemTz : "America/Toronto";
+      const otherLabel = ctx.timeZone === "America/Toronto" ? "Your local time" : "Toronto time";
+      const otherText = formatDueDateTime(item.dueAt, otherTz);
+      const otherShort = timeZoneShortName(otherTz, ctx.now);
+      drawer.append(
+        h(
+          "div",
+          { class: "td-note td-note--muted" },
+          icon("clock", { size: 14 }),
+          h("span", { class: "td-note-text", text: `${otherLabel}: ${otherText} (${otherShort})` })
+        )
+      );
+    }
+  }
+
+  if (item.missing && !entry.completed) {
+    drawer.append(
+      h(
+        "div",
+        { class: "td-note td-note--danger" },
+        icon("alert", { size: 14 }),
+        h("span", {
+          class: "td-note-text",
+          text: "Canvas marks this as missing. If a teammate already submitted it, check it off locally."
+        })
+      )
+    );
+  } else if (entry.isManual && entry.completed && !item.autoCompleted) {
+    drawer.append(
+      h(
+        "div",
+        { class: "td-note td-note--muted" },
+        icon("check", { size: 14 }),
+        h("span", {
+          class: "td-note-text",
+          text: "Checked off locally — Canvas still shows this as unsubmitted."
+        })
+      )
+    );
+  }
+
   if (Array.isArray(item.sessionModule?.items) && item.sessionModule.items.length) {
     const modBox = h("div", { class: "td-mod-box" });
     modBox.append(
@@ -195,8 +241,8 @@ function buildDrawer(entry, ctx, primary) {
         "div",
         { class: "td-links-title" },
         item.sessionModule.sessionNumber
-          ? `Session #${item.sessionModule.sessionNumber} Coursework`
-          : "Session Coursework"
+          ? `Session ${item.sessionModule.sessionNumber} · Module items`
+          : "Module items"
       )
     );
     const list = h("ul", { class: "td-mod-list" });
@@ -285,12 +331,12 @@ function buildDrawer(entry, ctx, primary) {
         "button",
         {
           class: "td-btn td-btn--ghost",
-          attrs: { type: "button", title: "Forget your manual check-off and follow Canvas’s submission status again" },
+          attrs: { type: "button", title: "Follow Canvas submission status again" },
           dataset: { focusKey: `reset:${item.id}` },
           on: { click: () => ctx.onResetOverride(item.id) }
         },
         icon("undo", { size: 14 }),
-        "Use Canvas status"
+        "Undo check-off"
       )
     );
   }
