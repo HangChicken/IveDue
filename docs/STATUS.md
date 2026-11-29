@@ -16,11 +16,11 @@
      - 基于 `video/`（HyperFrames + `ffmpeg` 编码）生成 1080p/30fps faststart 优化版 [ivedue-demo.mp4](site/public/ivedue-demo.mp4)（约 513 KB）与 [ivedue-demo-poster.jpg](site/public/ivedue-demo-poster.jpg)，并通过 `site/wrangler.jsonc` `assets` 托管。
      - 更新 `site/ivedue-worker.js` 加入 `uwloo.ca` 风格底线动作索引与 `<dialog>` 视频弹窗，并同步升级 `README.md`、`PRIVACY.md`、`docs/DESIGN.md`、`docs/COPY.md`、`docs/STORE-LISTING.md`、`package.json` 与 `manifest.json` 至 `v1.3.0`。
      - 已按要求剔除：个人自定义任务、Canvas 全站 `⌘K`、PDF 宽屏直链、讨论区本地草稿。
-- 测试与打包：四时区全量测试（`America/Toronto` / `Asia/Shanghai` / `Asia/Seoul` / `UTC`）`141/141` 通过；`ivedue-v1.3.0.zip` 已打包（185 KB）；官网与 24 秒演示视频（`/ivedue-demo.mp4` & `/ivedue-demo-poster.jpg`）已部署至 `https://ivedue.hangchicken.com` 并验证全路由 HTTP `200`。
+- 官网缓存已更新：`site/ivedue-worker.js` 将 `/`, `/demo.js`, `/privacy`, `/terms` 设为 `public, max-age=0, must-revalidate` 并启用 `/demo.js?v=1.3.0`，确保每次部署官网秒生效；测试 `141/141` 通过；`ivedue-v1.3.0.zip`（185 KB）本地就绪；官网与 `/ivedue-demo.mp4` 已部署至 `https://ivedue.hangchicken.com` 并验证 HTTP `200`。
 
 ## Next
-- 待 Steve 手动完成：
-  1. 上传 `ivedue-v1.3.0.zip` 至 Chrome Web Store 开发者后台，按 `docs/STORE-LISTING.md` 与本次交付指南更新商店文案、隐私声明、权限说明与截图/视频。
+- 待 Steve 完成与反馈：
+  1. 等待 Chrome Web Store `v1.2.0` 审核通过，并结合 Steve 整理在 Obsidian 的问题清单修复打磨后再一并发布 `v1.3.x`。
 - 后续迭代安排：
-  1. 收集 Steve 实机体验 `v1.3.0`（Course Files ZIP、Breakout Rooms 助手、Canvas 深色模式等）的调试反馈，整理 `v1.3.1` 细节打磨。
+  1. 根据 Steve Obsidian 问题清单与实机体验（Course Files ZIP、Breakout Rooms 助手、Canvas 深色模式、官网表现等）逐项修复打磨。
   2. 等 IveDue 形成完整稳定用户反馈后，再评估是否给 AI 装 `modern-web-guidance` 与补上对 WatToDue 的专门鸣谢。

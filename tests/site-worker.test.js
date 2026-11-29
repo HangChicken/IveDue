@@ -7,8 +7,10 @@ test("site worker serves distinctive editorial IveDue site with animated flip-de
   const homeRes = await worker.fetch(new Request("https://ivedue.hangchicken.com/"));
   assert.equal(homeRes.status, 200);
   assert.match(homeRes.headers.get("content-type"), /text\/html/);
+  assert.equal(homeRes.headers.get("cache-control"), "public, max-age=0, must-revalidate");
   assert.match(homeRes.headers.get("content-security-policy"), /script-src 'self'/);
   const html = await homeRes.text();
+  assert.match(html, /\/demo\.js\?v=1\.3\.0/);
   assert.match(
     html,
     /<title>IveDue — Free Ivey Canvas Due Tracker, Grade Tracker &amp; Session Hub<\/title>/
@@ -34,8 +36,9 @@ test("site worker serves distinctive editorial IveDue site with animated flip-de
   assert.equal(iconRes.status, 200);
   assert.match(iconRes.headers.get("content-type"), /image\/svg\+xml/);
 
-  const demoRes = await worker.fetch(new Request("https://ivedue.hangchicken.com/demo.js"));
+  const demoRes = await worker.fetch(new Request("https://ivedue.hangchicken.com/demo.js?v=1.3.0"));
   assert.equal(demoRes.status, 200);
+  assert.equal(demoRes.headers.get("cache-control"), "public, max-age=0, must-revalidate");
   const demoJs = await demoRes.text();
   assert.doesNotMatch(demoJs, /wattodue/i);
   assert.doesNotMatch(demoJs, /Class · not in badge|\bDDL\b/);

@@ -1173,7 +1173,7 @@ const HOME_HTML = `<!DOCTYPE html>
     </video>
   </dialog>
 
-  <script src="/demo.js"></script>
+  <script src="/demo.js?v=1.3.0"></script>
 </body>
 </html>
 `;
@@ -1301,7 +1301,7 @@ export default {
           "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self'; base-uri 'none'; form-action 'none'",
           "x-content-type-options": "nosniff",
           "referrer-policy": "strict-origin-when-cross-origin",
-          "cache-control": "public, max-age=1800"
+          "cache-control": "public, max-age=0, must-revalidate"
         }
       });
     }
@@ -1311,7 +1311,7 @@ export default {
         headers: {
           "content-type": "application/javascript; charset=utf-8",
           "x-content-type-options": "nosniff",
-          "cache-control": "public, max-age=1800"
+          "cache-control": "public, max-age=0, must-revalidate"
         }
       });
     }
@@ -1333,7 +1333,7 @@ export default {
           "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'",
           "x-content-type-options": "nosniff",
           "referrer-policy": "strict-origin-when-cross-origin",
-          "cache-control": "public, max-age=3600"
+          "cache-control": "public, max-age=0, must-revalidate"
         }
       });
     }
@@ -1345,7 +1345,7 @@ export default {
           "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'",
           "x-content-type-options": "nosniff",
           "referrer-policy": "strict-origin-when-cross-origin",
-          "cache-control": "public, max-age=3600"
+          "cache-control": "public, max-age=0, must-revalidate"
         }
       });
     }
