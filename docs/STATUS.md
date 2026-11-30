@@ -1,6 +1,7 @@
 主写手：Claude Code（2026-11-29 起，Antigravity 无额度，Steve 授权）
 
 ## Status
+- 2026-11-30（续）：Steve 说"打包发布"→ `main` 快进到 `28e1b68` 并已推送；官网已部署（Worker `d260207c`，/、/terms、/privacy 200，新 Terms 与 Ivey Learn Plus 致谢已上线）；`ivedue-v1.4.1.zip` 已按最新代码重打（项目根目录，66 个文件），仍等 v1.4.0 过审后由 Steve 上传商店。A4 海报：`store/build-poster.mjs` → `store/out/poster-a4.pdf/png`（根目录也有一份）。
 - 2026-11-30（分支 `claude/ivedue-booking-cancel-ideas-5fbbd6`，`v1.4.1` 之上，**未推送/未打包/未部署**）：
   1. 约房页内 "Your bookings" 列表：每条 Cancel → "Yes, cancel / Keep"；取消时在隐藏 iframe 里打开工具的 My Bookings、点它自己的 Delete，不离开约房页；iframe 不可用（如真实站点禁止嵌入）时自动退回旧流程（整页跳到 My Bookings）。模拟器 e2e `tests/sim/e2e/cancel-inline.mjs`：订 2h → 页内取消 → 停在原页、列表清空、状态 "Booking cancelled."。
   2. 有窗户房间 🪟（13 间，Steve 已核对）：表头、推荐空档、房号按钮、预订列表都有标记；"🪟 Window rooms only" 筛选（存 `rooms.windowOnly`）。
