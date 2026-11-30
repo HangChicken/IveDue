@@ -1,6 +1,6 @@
 import { h, icon, extLink } from "../utils/dom.js";
 import { STORAGE_KEYS } from "../utils/store.js";
-import { courseColorSlot, formatDueDateTime, getEnabledCourseIdSet, resolveDisplayTimeZone } from "../utils/format.js";
+import { courseColorSlot, courseTitle, formatDueDateTime, getEnabledCourseIdSet, resolveDisplayTimeZone } from "../utils/format.js";
 
 function card(title, desc, ...body) {
   return h("section", { class: "td-set-card" }, h("h2", { class: "td-set-title", text: title }), desc ? h("p", { class: "td-set-desc", text: desc }) : null, ...body);
@@ -60,7 +60,7 @@ export function createSettingsView(ctx = {}) {
         "label",
         { class: "td-course-label", attrs: { for: inputId } },
         h("span", { class: "td-course", dataset: { slot: courseColorSlot(id) } }, h("span", { class: "td-course-dot" }), (c.courseCode || "").trim() || "Course"),
-        h("span", { class: "td-course-name", text: c.name || "" }),
+        h("span", { class: "td-course-name", text: courseTitle(c.name) }),
         h("span", { class: "td-course-term", text: c.accessRestricted ? "Not open yet" : c.termName || "" })
       ),
       h("input", {

@@ -315,3 +315,30 @@ test("solveTargetGrade computes exact required averages across points, weighted,
   assert.equal(contribBridge.status, "achievable");
   assert.equal(contribBridge.requiredPercent, 85.4);
 });
+
+test("nothing graded yet: the score comes from Learn's gradebook and says so; course name drops the number", () => {
+  const course = {
+    courseId: "6885",
+    courseCode: "9073-1 DE1",
+    courseName: "9073-Digital Essentials 1",
+    officialCurrentScore: 84.2,
+    groups: [{ id: "g", name: "Assignments", weight: 0, items: [{ id: "x", title: "Check-in", pointsPossible: 10, score: null }] }]
+  };
+  const st = computeCourseStanding(course);
+  assert.equal(st.percent, 84.2);
+  assert.equal(st.fromLearn, true);
+  const dom = new JSDOM("<!DOCTYPE html><html><body></body></html>");
+  globalThis.document = dom.window.document;
+  globalThis.Node = dom.window.Node;
+  let el;
+  try {
+    el = createGradesView({ grades: [course], expandedCourseIds: new Set(), whatIfScores: {}, hideGrades: false });
+  } finally {
+    delete globalThis.document;
+    delete globalThis.Node;
+  }
+  assert.match(el.textContent, /Score from Learn’s gradebook/);
+  assert.doesNotMatch(el.textContent, /0 \/ 0 pts/);
+  assert.match(el.textContent, /Digital Essentials 1/);
+  assert.doesNotMatch(el.textContent, /9073-Digital/, "number already in the chip");
+});

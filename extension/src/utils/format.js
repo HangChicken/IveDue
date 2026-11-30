@@ -37,6 +37,11 @@ function toDate(iso) {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+/** "9073-Digital Essentials 1" → "Digital Essentials 1": the course chip already shows the number. */
+export function courseTitle(name) {
+  return String(name || "").replace(/^\d{4}[A-Z]?\s*-\s*/, "");
+}
+
 export function resolveDisplayTimeZone(pref) {
   return resolveTimeZone(pref || DEFAULT_TIME_ZONE);
 }

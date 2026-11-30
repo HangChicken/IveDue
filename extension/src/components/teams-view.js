@@ -1,5 +1,5 @@
 import { h, icon, extLink } from "../utils/dom.js";
-import { courseColorSlot, formatEventTimeRange } from "../utils/format.js";
+import { courseColorSlot, courseTitle, formatEventTimeRange } from "../utils/format.js";
 import { BREAKOUT_ROOMS_URL, formatTeamBookingMessage } from "../utils/breakout-utils.js";
 
 function matchesTeamSearch(group, q) {
@@ -88,7 +88,7 @@ export function createTeamsView({
                 grp.courseCode || "Learning Team"
               ),
               h("h2", { class: "td-team-name", text: grp.name }),
-              grp.courseName ? h("span", { class: "td-muted td-team-cname", text: grp.courseName }) : null
+              grp.courseName ? h("span", { class: "td-muted td-team-cname", text: courseTitle(grp.courseName) }) : null
             ),
             h(
               "div",

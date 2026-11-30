@@ -241,7 +241,7 @@
 .td-notif-wrap.is-compact .td-ann-trigger { padding: 7px 4px; gap: 6px; font-size: 12.5px; }
 .td-notif-wrap.is-compact .td-ann-body { margin-left: 12px; padding: 8px 10px; }
 .td-updates-card { padding: 14px 16px; }
-.td-ann-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; background: transparent; }
+.td-ann-dot { width: 3px; height: 14px; border-radius: 2px; flex: none; background: transparent; } /* a bar, so it never reads as a second course dot */
 .td-ann.is-unread .td-ann-dot { background: var(--td-accent); }
 .td-ann.is-unread .td-ann-title { font-weight: 600; }
 .td-ann-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -46,7 +46,6 @@ function go(hash) {
 const cal = { year: null, month: null, selectedKey: null };
 const settingsUi = { confirmWipe: false, confirmSignOut: false, busy: null };
 const zipUi = { busy: false, completed: 0, total: 0, skipped: [] };
-let annInitialised = false;
 let latestOmniMatches = [];
 
 function activateOmniMatch(hit) {
@@ -588,10 +587,7 @@ function announcementsFold(v, ctl, notifModel) {
     items: notifModel.allItems.slice(0, 6)
   };
   const unread = notifModel.counts.unread;
-  if (!annInitialised && v.state[STORAGE_KEYS.TERM_LAST_SYNC]) {
-    annInitialised = true;
-    if (unread) ctl.ui.openFolds.add("ann");
-  }
+  // Folded by default: the agenda comes first; the head line still says how many are unread.
   return collapsible({
     key: "ann",
     title: "Recent Updates",

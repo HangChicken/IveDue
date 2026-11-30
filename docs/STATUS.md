@@ -62,7 +62,7 @@
 ## Next
 - **待 Steve 在真实 Learn 上验**：约房页内取消（看是否无跳转完成；若跳到 My Bookings 说明 Ivey 禁止 iframe，功能仍可用）；🪟 显示；左侧开关灯。记得在 chrome://extensions 刷新插件。
 - 待 Steve 给 WatToDue 官网网址再做官网对比（wattodue.com/.ca 解析不到）。
-- Full view 未改、待拍板：Agenda 顶部 Recent Updates 压住真正的待办（建议默认折叠成一行"4 unread"）；未读点 + 课程点两个圆点并排像重影；课程名重复（"9047-1 DT" 芯片 + "9047-Digital Transformation"）；Grades 里 "0 / 0 pts earned" 却显示 84.2%（模拟数据，需查分数来源）。
+- （已完成）Full view 四项：Recent Updates 默认折叠只留"N unread"；未读标记改为竖条，不再和课程圆点重影；Grades / Settings / Teams 课程名去掉课号（`courseTitle`）；没有可见已评分项时显示 Learn 自己的课程分并注明"Score from Learn’s gradebook"（根因：回退到 `officialCurrentScore`）。`npm test` 164/164。
 - 打印：printing.ivey.ca 只在校园网可用（Steve 截图确认），插件最多加一个链接，暂不做。
 - 2026-11-29 已发布：`main` 已推送（`88d0aea`）；官网 6C 已部署到 `https://ivedue.hangchicken.com`（Worker 版本 `f365f1fb`，首页/隐私页/字体/`demo.js?v=1.4.0` 均 200）。`ivedue-v1.4.0.zip` 在项目根目录，由 Steve 上传商店（权限说明见 `docs/STORE-LISTING.md`）。主文件夹旧的未提交热修已备份在 stash `ivedue-hotfix-backup-20261129-pre-v140`（内容与 `1da99b5` 相同，确认无误后可删）。
 - 官网控制台有一条 Cloudflare Web Analytics 信标被本站 CSP 拦截的报错：无害，且符合"无分析"承诺；想消掉就在 Cloudflare 面板关闭该域名的 Web Analytics。**v1.4.0 尚未在真实 Learn 上实测**，上线后优先看 Breakout Connect、日历暗黑、新/旧 Dashboard、侧栏收起。

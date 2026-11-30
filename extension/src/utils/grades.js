@@ -234,6 +234,7 @@ export function computeCourseStanding(courseGrade, whatIfScores = {}, courseAllo
   }
 
   let percent = null;
+  let fromLearn = false; // nothing graded is visible here, so the number is Learn's own course score
   if (weighted) {
     if (activeWeightSum > 0) {
       percent = weightedSum / activeWeightSum;
@@ -250,10 +251,12 @@ export function computeCourseStanding(courseGrade, whatIfScores = {}, courseAllo
     Number.isFinite(courseGrade.officialCurrentScore)
   ) {
     percent = courseGrade.officialCurrentScore;
+    fromLearn = true;
   }
 
   return {
     percent: percent !== null ? Math.round(percent * 10) / 10 : null,
+    fromLearn,
     isWhatIf,
     hasCustomAllocation,
     weighted,

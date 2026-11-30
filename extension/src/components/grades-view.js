@@ -1,5 +1,5 @@
 import { h, icon, extLink } from "../utils/dom.js";
-import { courseColorSlot, formatShortDate } from "../utils/format.js";
+import { courseColorSlot, courseTitle, formatShortDate } from "../utils/format.js";
 import { computeCourseStanding, formatPercent, solveTargetGrade } from "../utils/grades.js";
 
 function matchesQuery(course, q) {
@@ -146,7 +146,9 @@ export function createGradesView({
         : 0;
 
     let subText;
-    if (standing.weighted) {
+    if (standing.fromLearn) {
+      subText = "Score from Learn’s gradebook · nothing graded shows here yet";
+    } else if (standing.weighted) {
       subText = `${standing.gradedWeight}% of ${standing.totalWeight}% syllabus weight graded · ${standing.gradedCount}/${standing.totalCount} items`;
     } else if (standing.totalPoints > 0) {
       subText = hideGrades
@@ -176,7 +178,7 @@ export function createGradesView({
             h("span", { class: "td-course-dot" }),
             course.courseCode || "Course"
           ),
-          h("span", { class: "td-grade-cname", text: course.courseName || "" }),
+          h("span", { class: "td-grade-cname", text: courseTitle(course.courseName) }),
           standing.hasCustomAllocation
             ? h("span", { class: "td-badge td-badge--accent", text: "Outline weights" })
             : null,
