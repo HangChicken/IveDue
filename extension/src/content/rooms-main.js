@@ -43,14 +43,19 @@
   });
 
   if (window.jQuery) {
+    // Judge the outcome the way the user sees it: the tool shows #errorContainer on failure and hides it
+    // on success. (Its response is a JSON string, so comparing raw text is unreliable.)
     window.jQuery(document).ajaxComplete(function (_ev, xhr, opts) {
       if (!/AddRoomBooking/i.test((opts && opts.url) || "")) return;
-      var text = String((xhr && xhr.responseText) || "");
-      if (xhr && xhr.status === 200 && (!text || text === "Timeslot Booked Successfully")) emit("booked");
-      else
+      setTimeout(function () {
+        var box = document.getElementById("errorContainer");
+        var failed = (xhr && xhr.status >= 400) || (box && box.style.display !== "none" && box.offsetParent !== null);
+        if (!failed) return emit("booked");
+        var msg = document.getElementById("errorMsg");
         document.dispatchEvent(
-          new CustomEvent("ivedue-rooms:bookfail", { detail: { message: text.replace(/<[^>]*>/g, "").slice(0, 160) } })
+          new CustomEvent("ivedue-rooms:bookfail", { detail: { message: ((msg && msg.textContent) || "").trim().slice(0, 160) } })
         );
+      }, 0);
     });
   }
 })();

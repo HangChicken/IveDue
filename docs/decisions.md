@@ -29,3 +29,4 @@
 - 2026-11-30 · Course Outline 权重自动读取：Ivey 的 Course Outline 是 `apps2.ivey.ca/lti/CourseOutline` 的 HTML 页面（与 Breakout 同一可选权限），读其 "% of Grade" 表格，按课号（先精确到 section）匹配课程，把 Contribution/Participation 之和写入成绩分配；用户手填过的不覆盖 · PDF 是 HTML 转印且字形编码，前端解析需要整个 pdf.js 且不稳；HTML 表格稳定、零新权限。
 - 2026-11-30 · Departure Mono 只做 11px 像素点缀层，正文保留 Geist Mono · 像素字体只有常规字重、只在 11px 倍数清晰；整段正文换掉会损失粗体与可读性。
 - 2026-11-30 · 弹窗改为 Today 优先（5B）：今天课程时间轴 + 空档 + 订房，然后紧凑的 7 天截止列表；保留 Today/Updates 两个标签（与设计稿的唯一差异），删除只被弹窗使用的 `popup-due-list.js`。
+- 2026-11-30 · 一键订房的成功判断改为看工具页面结果（失败时工具会显示 `#errorContainer`），不再比对返回文字 · Steve 实测只订到 1 小时：Ivey 服务器返回的是 JSON 字符串（带引号），原文比对误判失败而停在第一小时；模拟器已改为同样返回 JSON 并复现、验证修复。

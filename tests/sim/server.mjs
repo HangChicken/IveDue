@@ -317,7 +317,7 @@ W.prototype.prop=function(){return this};W.prototype.datepicker=function(){retur
 function $(s){if(typeof s==='function'){document.readyState==='loading'?document.addEventListener('DOMContentLoaded',s):s();return}return new W(typeof s==='string'?Array.from(document.querySelectorAll(s)):[s])}
 $.__done=[];$.ajax=function(o){var x=new XMLHttpRequest();var q=new URLSearchParams(o.data||{}).toString();var u=new URL(o.url,location.href);if(o.type==='GET'&&q)u.search=q;
 x.open(o.type,u);if(o.beforeSend)o.beforeSend(x);if(o.type==='POST')x.setRequestHeader('content-type','application/x-www-form-urlencoded');
-x.onload=function(){if(x.status<400){o.success&&o.success(x.responseText)}else{o.error&&o.error(x)}o.complete&&o.complete();$.__done.forEach(function(f){f({},x,{url:u.toString()})})};x.send(o.type==='POST'?q:null)};
+x.onload=function(){var body=x.responseText;if(/json/.test(x.getResponseHeader('content-type')||'')){try{body=JSON.parse(body)}catch(e){}}if(x.status<400){o.success&&o.success(body)}else{o.error&&o.error(x)}o.complete&&o.complete();$.__done.forEach(function(f){f({},x,{url:u.toString()})})};x.send(o.type==='POST'?q:null)};
 window.jQuery=window.$=$})();`;
 // Mirrors apps2.ivey.ca/lti/RoomBooking/js/availableroombookings.js, including its start-hour bug.
 const TOOL_JS = `function dayOrTimeChange(day){var now=new Date();$.ajax({type:'GET',url:'../Provider/SelectRoom',data:{studentDetailId:$('#hml').val(),day:day,startHour:now.getHours(),startMinute:now.getMinutes(),dayChange:true},
@@ -369,9 +369,10 @@ function roomsTool(url, req, res) {
     return req.on("end", () => {
       const f = new URLSearchParams(body);
       const day = f.get("day");
-      if (BOOKINGS.filter((b) => b.day === day).length >= 2) return html(res, "You have already booked the maximum amount of time for this day.");
+      // Likely real behaviour (ASP.NET): a JSON-encoded string, which jQuery parses before the tool compares it.
+      if (BOOKINGS.filter((b) => b.day === day).length >= 2) return json(res, "You have already booked the maximum amount of time for this day.");
       BOOKINGS.push({ id: `b${BOOKINGS.length + 1}`, room: f.get("roomName"), day, hour: Number(f.get("hour")) });
-      html(res, "Timeslot Booked Successfully");
+      json(res, "Timeslot Booked Successfully");
     });
   }
   if (p === "/lti/roombooking/mybookings/mybookings") return html(res, myBookingsPage());
