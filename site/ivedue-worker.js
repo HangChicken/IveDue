@@ -420,41 +420,20 @@ const DEMO_JS = `(() => {
     });
   });
 
-  // ---- Demo video dialog ------------------------------------------------------
-  const openVideoBtn = document.getElementById("watch-demo-btn");
-  const videoModal = document.getElementById("demo-video-modal");
-  const closeVideoBtn = document.getElementById("close-demo-btn");
-  const demoVideo = document.getElementById("demo-video-el");
-
-  function openDemoModal() {
-    if (!videoModal) return;
-    if (typeof videoModal.showModal === "function" && !videoModal.open) videoModal.showModal();
-    else videoModal.setAttribute("open", "");
-    if (demoVideo && typeof demoVideo.play === "function") {
-      try { demoVideo.play().catch(() => {}); } catch {}
+  // ---- Product film: plays inline while on screen; reduced motion gets controls instead ----
+  const film = document.getElementById("film");
+  if (film) {
+    const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (still) {
+      film.controls = true;
+    } else if ("IntersectionObserver" in window) {
+      new IntersectionObserver((entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) film.play().catch(() => { film.controls = true; });
+          else film.pause();
+        }
+      }, { threshold: 0.35 }).observe(film);
     }
-  }
-  function closeDemoModal() {
-    if (!videoModal) return;
-    if (demoVideo && typeof demoVideo.pause === "function") { try { demoVideo.pause(); } catch {} }
-    if (typeof videoModal.close === "function" && videoModal.open) videoModal.close();
-    else videoModal.removeAttribute("open");
-  }
-  if (openVideoBtn) openVideoBtn.addEventListener("click", openDemoModal);
-  if (closeVideoBtn) closeVideoBtn.addEventListener("click", closeDemoModal);
-  if (videoModal) {
-    // Safari has no closedby yet: close on a click outside the dialog box.
-    if (typeof HTMLDialogElement === "undefined" || !("closedBy" in HTMLDialogElement.prototype)) {
-      videoModal.addEventListener("click", (ev) => {
-        if (ev.target !== videoModal) return;
-        const r = videoModal.getBoundingClientRect();
-        const inside = r.top <= ev.clientY && ev.clientY <= r.bottom && r.left <= ev.clientX && ev.clientX <= r.right;
-        if (!inside || !r.width) closeDemoModal();
-      });
-    }
-    videoModal.addEventListener("close", () => {
-      if (demoVideo && typeof demoVideo.pause === "function") { try { demoVideo.pause(); } catch {} }
-    });
   }
 
   renderDues();
@@ -560,7 +539,7 @@ const BASE_CSS = `
     code { font-family: var(--mono); font-size: 0.93em; }
 
     /* Pixel accent layer: Departure Mono at its native 11px, regular weight only (no faux bold). */
-    :root :is(.nav a, .facts, .deck-tab, .deck-count, .w-pill, .bdg, .c-tag, .seg button, .g-axis, .g-legend,
+    :root :is(.nav a, .facts, .film-head, .deck-tab, .deck-count, .w-pill, .bdg, .c-tag, .seg button, .g-axis, .g-legend,
       .frow .where, .f-where, .f-size, .s-kind, footer, .muted, .hint) {
       font-family: var(--pixel);
       font-size: 11px;
@@ -826,15 +805,10 @@ const HOME_HTML = `<!DOCTYPE html>
     .foot-links { display: flex; flex-wrap: wrap; gap: 8px 20px; }
     .foot-links a { color: var(--fg-2); }
 
-    dialog.demo-dialog {
-      width: min(960px, 94vw); max-width: none; padding: 0; border: 2px solid var(--lcd-3);
-      background: var(--lcd-0); color: var(--lcd-3);
-    }
-    dialog.demo-dialog::backdrop { background: rgba(4, 12, 10, 0.78); }
-    .demo-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 16px; font-size: 13px; }
-    .demo-dialog-head .btn { color: var(--lcd-3); border-color: var(--lcd-3); }
-    .demo-dialog-head .btn:hover { background: var(--lcd-3); color: var(--lcd-0); }
-    .demo-dialog video { display: block; width: 100%; height: auto; background: #000; }
+    .film-sec { padding-block: 0 72px; }
+    .film-frame { background: var(--lcd-0); border: 2px solid var(--lcd-1); }
+    .film-head { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; color: var(--lcd-ink-2); border-bottom: 1px dashed var(--lcd-2); }
+    .film { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #0b1210; }
 
     @media (max-width: 1100px) {
       .hero { grid-template-columns: 1fr; padding-top: 56px; }
@@ -890,15 +864,25 @@ const HOME_HTML = `<!DOCTYPE html>
         <p class="lede">IveDue is a free Chrome extension for Ivey students. It reads your courses on <strong>Learn</strong> and puts assignments, exams and session prep in one list you can open from any tab.</p>
         <div class="cta">
           <a class="btn btn-primary" href="${CWS_URL}" target="_blank" rel="noopener noreferrer">${ICON.add}<span>Add to Chrome</span></a>
-          <button id="watch-demo-btn" class="btn-text" type="button">${ICON.play}<span>Watch 24s demo</span></button>
+          <a class="btn-text" href="#film-sec">${ICON.play}<span>See it work</span></a>
         </div>
         <div class="mobile-install-note">
           <span>Chrome extensions install on a computer.</span>
           <button id="copy-store-btn" class="copy-link-btn" type="button" data-url="${CWS_URL}">Copy store link</button>
         </div>
         <ul class="facts" aria-label="At a glance">
-          <li>Free</li><li>Read-only</li><li>No account</li><li>No IveDue server</li>
+          <li>Free</li><li>No account</li><li>No IveDue server</li><li>Stays in Chrome</li>
         </ul>
+      </div>
+    </section>
+
+    <section id="film-sec" class="wrap film-sec" aria-labelledby="film-title">
+      <div class="film-frame">
+        <div class="film-head"><span id="film-title">IveDue, start to finish · 40 s</span><span>recorded from the real extension</span></div>
+        <video id="film" class="film" muted loop playsinline preload="metadata" poster="/ivedue-demo-poster.jpg?v=1.4.1"
+          aria-label="Demo: today's schedule in the popup, session prep, course files ZIP, finding and booking a breakout room, grades with class contribution, the updates feed, and Learn in dark mode">
+          <source src="/ivedue-demo.mp4?v=1.4.1" type="video/mp4" />
+        </video>
       </div>
     </section>
 
@@ -1059,17 +1043,8 @@ const HOME_HTML = `<!DOCTYPE html>
     </div>
   </footer>
 
-  <dialog id="demo-video-modal" class="demo-dialog" closedby="any" aria-labelledby="demo-video-title">
-    <div class="demo-dialog-head">
-      <strong id="demo-video-title">IveDue in 24 seconds</strong>
-      <button id="close-demo-btn" class="btn btn-sm" type="button">Close</button>
-    </div>
-    <video id="demo-video-el" controls playsinline preload="none" poster="/ivedue-demo-poster.jpg">
-      <source src="/ivedue-demo.mp4" type="video/mp4" />
-    </video>
-  </dialog>
 
-  <script src="/demo.js?v=1.4.0"></script>
+  <script src="/demo.js?v=1.4.1"></script>
 </body>
 </html>
 `;

@@ -13,7 +13,7 @@ test("site worker serves the mono + pixel IveDue site with flip deck, clean copy
   assert.match(csp, /media-src 'self'/);
   assert.match(csp, /font-src 'self'/);
   const html = await homeRes.text();
-  assert.match(html, /\/demo\.js\?v=1\.4\.0/);
+  assert.match(html, /\/demo\.js\?v=1\.4\.1/);
   assert.match(html, /<title>IveDue — Ivey deadlines, session prep and course files in one list<\/title>/);
   assert.match(html, /<h1><span class="sr-only">Every Ivey deadline in one list<\/span>/);
   assert.match(html, /class="pxw"/);
@@ -23,9 +23,9 @@ test("site worker serves the mono + pixel IveDue site with flip deck, clean copy
   assert.match(html, /SoftwareApplication/);
   assert.match(html, /DOMPurify/);
   assert.match(html, /fflate/);
-  assert.match(html, /Watch 24s demo/);
+  assert.match(html, /<video id="film"[^>]*muted[^>]*playsinline/, "demo plays inline, muted");
+  assert.doesNotMatch(html, /<dialog/, "no popup dialog for the video");
   assert.match(html, /Copy store link/);
-  assert.match(html, /closedby="any"/);
   assert.doesNotMatch(html, /wattodue/i);
   assert.doesNotMatch(html, /learn\.ivey\.ca/i);
   assert.doesNotMatch(html, /London|rollover|Winter|term switching/i);
@@ -105,15 +105,10 @@ test("site worker serves the mono + pixel IveDue site with flip deck, clean copy
   await new Promise((r) => setTimeout(r, 10));
   assert.match(copiedUrl || "", /chromewebstore\.google\.com/);
 
-  // Editorial Q&A rows & Video Modal exist
+  // Editorial Q&A rows & the inline film
   assert.ok(doc.querySelectorAll("#faq details.qa-row").length >= 5);
   assert.match(doc.querySelector("#faq").textContent, /new term starts/);
-  const videoModal = doc.getElementById("demo-video-modal");
-  assert.ok(videoModal);
-  doc.getElementById("watch-demo-btn").click();
-  assert.equal(videoModal.hasAttribute("open"), true);
-  doc.getElementById("close-demo-btn").click();
-  assert.equal(videoModal.hasAttribute("open"), false);
+  assert.ok(doc.getElementById("film"));
 
   // Mocked env.ASSETS serves /ivedue-demo.mp4 cleanly
   const assetRes = await worker.fetch(

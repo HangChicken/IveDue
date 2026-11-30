@@ -1,6 +1,7 @@
 主写手：Claude Code（2026-11-29 起，Antigravity 无额度，Steve 授权）
 
 ## Status
+- 2026-11-30：`v1.4.1` 已打包（`ivedue-v1.4.1.zip`，项目根目录，待 Steve 上传商店）、`main` 已推送、官网已部署。随后新增 40 秒产品片：`tests/sim/e2e/record-demo.mjs` 在模拟器里录真实扩展界面（CDP screencast + 字幕叠层 + ffmpeg），覆盖 Today 弹窗、勾选、Session 准备、Course Files ZIP、Breakout 14 天→选房→一键确认、Grades（大纲权重）、Updates、Learn 暗黑与侧栏；官网改为首屏下方内嵌自动播放（静音、循环、进入视口才播；减少动态偏好时改为带控件），去掉弹窗与 "Watch" 按钮；"Read-only" 事实条改为 "Stays in Chrome"。**产品片这次改动尚未推送/部署（等 Steve 确认）。**
 - 2026-11-30（续，`v1.4.1`，未推送/未打包/未部署）：
   1. Steve 授权，用 Claude in Chrome 只读巡检真实 Learn：新版 Dashboard、课程主页、Modules、Assignments、Grades、Inbox、Calendar、Announcements、Syllabus、Discussions 暗黑均正常；未暗化的是 Ivey 自家工具页（Course Outline、Session Summary，均在 `apps2.ivey.ca`）→ 已用 `ivey-tools.js/css` 覆盖（连接后生效）。
   2. 9B：读 Course Outline 的 "% of Grade" 表格自动填 Class Contribution（见 decisions）；Grades 链接改为课程大纲；模拟器 + e2e（`tests/sim/e2e/outline.mjs`）验证写入 35%。
@@ -51,7 +52,7 @@
 - 防幻觉做法：开工先读本文件与 `docs/decisions.md`，跑 `npm test`；所有 Learn / 约房工具行为以 `tests/sim/`（按真实 DOM 建）和 `tests/sim/e2e/` 的真机脚本截图为准；不确定的真实页面行为先让 Steve 截图或保存 HTML，不凭记忆写选择器。
 - 已拍板、额度刷新后再做（按顺序）：
   1. （已完成）5B Today 弹窗；9B 改为读 Course Outline HTML 表格。
-  3. 7A+C 视频：模拟器真实录屏 + 官网内嵌短循环（`/ivedue-demo.mp4` 弹窗位已保留）。
+  3. （已完成，待部署）视频：模拟器真实录屏、官网内嵌。可再做：按功能拆成 4–6 秒短循环放进各段落。
   4. 10A 商店素材全套（等宽+像素风，与官网 6C 一致）。
   5. （已完成）Departure Mono 像素点缀层。
   6. 待定：Settings 内 Connect 按钮；下节课教室、预订冲突提醒（Steve：Breakout 稳定后再议）。

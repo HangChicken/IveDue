@@ -12,3 +12,12 @@ node tests/sim/e2e/site-serve.mjs "$PWD"                      # product site at 
 ```
 
 Screenshots land in `tests/sim/e2e/shots/`. Certs: `tests/sim/certs/` (git-ignored; regenerate with openssl, SAN learn.ivey.ca + apps2.ivey.ca).
+
+## Product film
+
+```bash
+node tests/sim/server.mjs &          # restart it first: room bookings live in memory
+node tests/sim/e2e/record-demo.mjs "$PWD"
+cd tests/sim/e2e/demo && ffmpeg -y -f concat -safe 0 -i concat.txt -vf "fps=30,scale=1280:720:flags=lanczos,format=yuv420p" -c:v libx264 -preset slow -crf 23 -movflags +faststart -an demo.mp4
+```
+Then copy `demo.mp4` to `site/public/ivedue-demo.mp4`; poster: `ffmpeg -ss 5 -i demo.mp4 -frames:v 1 ivedue-demo-poster.jpg`.
