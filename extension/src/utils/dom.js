@@ -152,18 +152,26 @@ export function icon(name, { size = 16, label = null, className = "" } = {}) {
 }
 
 /** Original geometric brand mark (no institutional marks): rounded square + check. */
+// Pixel mark, same 16x16 grid as the toolbar icon (store/icon-grid.mjs): 1 body, 3 band, 2 check.
+const MARK_ROWS = [
+  "0111111111111110", "1333333333333331", "1333333333333331", "1111111111111111",
+  "1111111111111111", "1111111111112211", "1111111111122211", "1111111111222111",
+  "1122111112221111", "1122211122211111", "1112222222111111", "1111222221111111",
+  "1111122211111111", "1111111111111111", "1111111111111111", "0111111111111110"
+];
+const MARK_FILL = { 1: "#0d5245", 2: "#ffffff", 3: "#6fc4ab" };
+
 export function brandMark(size = 20) {
   const svg = document.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("width", String(size));
-  svg.setAttribute("height", String(size));
-  svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("class", "td-brandmark");
-  const rect = document.createElementNS(SVG_NS, "rect");
-  for (const [k, v] of Object.entries({ x: "2", y: "2", width: "20", height: "20", rx: "6", fill: "currentColor" })) rect.setAttribute(k, v);
-  const path = document.createElementNS(SVG_NS, "path");
-  for (const [k, v] of Object.entries({ d: "M7.5 12.5l3 3 6-6.5", fill: "none", class: "td-brandmark-check", "stroke-width": "2.25", "stroke-linecap": "round", "stroke-linejoin": "round" })) path.setAttribute(k, v);
-  svg.append(rect, path);
+  for (const [k, v] of Object.entries({ viewBox: "0 0 16 16", width: String(size), height: String(size), "aria-hidden": "true", class: "td-brandmark", "shape-rendering": "crispEdges" })) svg.setAttribute(k, v);
+  MARK_ROWS.forEach((row, y) => {
+    [...row].forEach((c, x) => {
+      if (c === "0") return;
+      const r = document.createElementNS(SVG_NS, "rect");
+      for (const [k, v] of Object.entries({ x: String(x), y: String(y), width: "1", height: "1", fill: MARK_FILL[c] })) r.setAttribute(k, v);
+      svg.append(r);
+    });
+  });
   return svg;
 }
 

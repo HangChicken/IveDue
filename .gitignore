@@ -8,3 +8,6 @@ tests/sim/e2e/shots/
 tests/sim/e2e/ext-*/
 tests/sim/e2e/profile-*/
 tests/sim/e2e/demo/
+store/.profile/
+store/raw/
+store/.ext/

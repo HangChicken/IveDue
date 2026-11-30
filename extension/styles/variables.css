@@ -129,8 +129,7 @@ a { color: var(--td-accent-text); }
 [data-slot="6"] { --slot: var(--td-c6); } [data-slot="7"] { --slot: var(--td-c7); }
 
 .td-icon { flex: none; display: block; }
-.td-brandmark { color: var(--td-accent); flex: none; }
-.td-brandmark-check { stroke: var(--td-on-accent); }
+.td-brandmark { flex: none; }
 .td-muted { color: var(--td-text-3); }
 .td-pad { padding: 10px 2px; margin: 0; }
 .td-text-danger { color: var(--td-danger) !important; }
