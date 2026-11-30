@@ -873,11 +873,11 @@ const HOME_HTML = `<!DOCTYPE html>
     <section class="masthead">
       <div class="status-banner">
         <span class="pulse-dot" aria-hidden="true"></span>
-        <span>Free on Chrome Web Store · Built for learn.ivey.ca</span>
+        <span>Free Chrome extension · learn.ivey.ca</span>
       </div>
       <h1>Built for how Ivey courses <em>actually</em> run.</h1>
       <p class="masthead-sub">
-        <code>learn.ivey.ca</code> scatters cases across Session Summaries, Modules, and Calendars, leaves Learning Team uploads stuck as <em>Missing</em>, and keeps grading splits in PDF outlines. IveDue puts everything in one click.
+        Deadlines, session links, course files, and real grades for <code>learn.ivey.ca</code> — all local in Chrome.
       </p>
       <div class="cta-bar">
         <a class="btn btn-ivey" href="${CWS_URL}" target="_blank" rel="noopener noreferrer">${CHROME_SVG}<span>Add to Chrome — Free</span></a>
@@ -891,22 +891,22 @@ const HOME_HTML = `<!DOCTYPE html>
       <div class="specs-strip">
         <span>Read-only</span>
         <span>·</span>
-        <span>Zero external servers</span>
+        <span>Local only</span>
         <span>·</span>
-        <span>Course Files ZIP · Breakout Gaps · Dark Mode</span>
+        <span>Open source</span>
       </div>
       <div class="quick-routes" aria-label="Quick highlights">
         <a class="quick-route" href="#deck">
-          <span class="quick-route-title">Try the interactive workspace tour →</span>
-          <span class="quick-route-sub">Check off team reports, test grades &amp; filter updates</span>
+          <span class="quick-route-title">Interactive tour →</span>
+          <span class="quick-route-sub">Try check-offs, grades &amp; updates</span>
         </a>
         <a class="quick-route" href="#ivey">
-          <span class="quick-route-title">See Better Canvas tools for learn.ivey.ca →</span>
-          <span class="quick-route-sub">Breakout 2h free gaps, matte dark mode &amp; sidebar labels</span>
+          <span class="quick-route-title">Canvas tools →</span>
+          <span class="quick-route-sub">Dark mode, sidebar labels &amp; Breakout gaps</span>
         </a>
         <a class="quick-route" href="#faq">
-          <span class="quick-route-title">Read privacy &amp; grading Q&amp;A →</span>
-          <span class="quick-route-sub">No passwords seen, automatic Winter rollover</span>
+          <span class="quick-route-title">Common questions →</span>
+          <span class="quick-route-sub">Privacy, grading &amp; term rollover</span>
         </a>
       </div>
     </section>
@@ -936,9 +936,9 @@ const HOME_HTML = `<!DOCTYPE html>
             <article class="deck-slide is-active" aria-hidden="false">
               <div class="slide-copy">
                 <p class="chap">Page 01 · Agenda &amp; Teams</p>
-                <h2>Clear false “Missing” badges in one click.</h2>
-                <p>Routine classes stay on your schedule without inflating your toolbar badge. When a Learning Team mate submits a report for the group, one check-off clears Canvas’s red Missing warning locally.</p>
-                <span class="slide-hint">Try clicking the checkbox on the group handbook →</span>
+                <h2>Clear false “Missing” badges.</h2>
+                <p>Classes stay on your schedule without inflating the badge. Check off group hand-ins locally when a teammate submits.</p>
+                <span class="slide-hint">Click the checkbox on the group handbook →</span>
               </div>
               <div class="widget-box">
                 <div class="w-head">
@@ -953,9 +953,9 @@ const HOME_HTML = `<!DOCTYPE html>
             <article class="deck-slide" aria-hidden="true" inert>
               <div class="slide-copy">
                 <p class="chap">Page 02 · Sessions, Files ZIP &amp; Teams</p>
-                <h2>Straight to Session #N cases, batch ZIP &amp; teammates.</h2>
-                <p>Search slides across all courses with <code>ivey /</code>, pack selected files locally into a structured <code>.zip</code>, jump directly to <code>(Session 10)</code> Prep Work, and copy Learning Team contacts in one click.</p>
-                <span class="slide-hint">Skips 3 extra Canvas menu hops per class</span>
+                <h2>Session links, batch ZIP &amp; team emails.</h2>
+                <p>Jump straight to <code>(Session 10)</code> prep work, pack course slides into a local <code>.zip</code>, or copy Learning Team emails.</p>
+                <span class="slide-hint">Use / in Full view to search everything</span>
               </div>
               <div class="widget-box">
                 <div class="w-head">
@@ -979,9 +979,9 @@ const HOME_HTML = `<!DOCTYPE html>
             <article class="deck-slide" aria-hidden="true" inert>
               <div class="slide-copy">
                 <p class="chap">Page 03 · Grades &amp; What-If</p>
-                <h2>Factor in Class Contribution &amp; What-Ifs.</h2>
-                <p>Canvas’s gradebook often leaves out <strong>Class Contribution (30%–50%)</strong> and outline weights from PDF syllabi. Enter your Contribution percentage once per course locally, and test final exam scenarios without touching your live record.</p>
-                <span class="slide-hint">Try changing the Contribution or Final Exam scores →</span>
+                <h2>Class Contribution &amp; What-If grades.</h2>
+                <p>Add your syllabus <strong>Class Contribution</strong> weight once per course locally and test final exam scenarios.</p>
+                <span class="slide-hint">Edit the Contribution or Final Exam scores →</span>
               </div>
               <div class="widget-box">
                 <div class="w-head">
@@ -1016,9 +1016,9 @@ const HOME_HTML = `<!DOCTYPE html>
             <article class="deck-slide" aria-hidden="true" inert>
               <div class="slide-copy">
                 <p class="chap">Page 04 · Better Canvas &amp; Updates</p>
-                <h2>Breakout room gaps, dark mode &amp; professor feedback.</h2>
-                <p>Spot 2-hour gaps between classes inside Canvas Breakout Rooms, toggle a matte charcoal dark theme with clean sidebar labels on <code>learn.ivey.ca</code>, and read submission feedback, grade posts, and <code>.ics</code> schedules noise-free.</p>
-                <span class="slide-hint">Press / inside Full view to search files, teams &amp; dues</span>
+                <h2>Dark mode, sidebar labels &amp; updates.</h2>
+                <p>Toggle dark mode and tidy sidebar labels on <code>learn.ivey.ca</code>, check Breakout gaps, and read feedback in one feed.</p>
+                <span class="slide-hint">Filter updates by type →</span>
               </div>
               <div class="widget-box">
                 <div class="w-head">
@@ -1041,47 +1041,47 @@ const HOME_HTML = `<!DOCTYPE html>
     <!-- Editorial Ledger -->
     <section id="ivey" class="sec">
       <div class="sec-head">
-        <h2>Designed around how Ivey runs Canvas.</h2>
-        <p>No accounts to register, no scripts injected into web pages, and zero telemetry.</p>
+        <h2>Why I built it.</h2>
+        <p>Runs locally in Chrome. No account, no backend, no tracking.</p>
       </div>
 
       <div class="ledger">
         <div class="ledger-cell">
           <span class="l-tag">01 · Learning Teams</span>
-          <h3>Local check-offs that survive every sync</h3>
-          <p>Group assignments submitted by one teammate stay marked Missing for the other five. Check them off once in IveDue; your override never bounces back.</p>
+          <h3>Local check-offs that survive syncs</h3>
+          <p>Check off group hand-ins once after a teammate uploads; IveDue keeps them cleared across Canvas syncs.</p>
         </div>
         <div class="ledger-cell">
           <span class="l-tag">02 · Travel &amp; Time Zones</span>
-          <h3>Toronto time by default — or follow your clock</h3>
-          <p>Flying to Vancouver, New York, or Shanghai for interviews won’t shift an <code>11:59 PM EST</code> submission onto the wrong day, and each card shows your local time when you travel.</p>
+          <h3>Toronto time by default</h3>
+          <p>Keeps <code>11:59 PM EST</code> deadlines on the right day when traveling, with an option to follow your local clock.</p>
         </div>
         <div class="ledger-cell">
           <span class="l-tag">03 · Course Outlines &amp; Target Solver</span>
-          <h3>Add Class Contribution &amp; solve target grades</h3>
-          <p>Because Ivey syllabi keep Contribution weights in PDF outlines, enter your percentage once per course, see real standing, and calculate what average you need on remaining work.</p>
+          <h3>Class Contribution &amp; target grades</h3>
+          <p>Save syllabus Contribution weights once per course locally and check what average you need on remaining work.</p>
         </div>
         <div class="ledger-cell">
           <span class="l-tag">04 · Classroom Privacy</span>
-          <h3>Hide grades everywhere &amp; search with ivey /</h3>
-          <p>Mask percentages as <code>•••%</code> across Grades, Updates, and the popup before opening your laptop in class, or hit <code>/</code> to search cases, slides, and teams.</p>
+          <h3>Hide grades &amp; search with /</h3>
+          <p>Mask percentages as <code>•••%</code> in class, or hit <code>/</code> in Full view to jump straight to any case, file, or teammate.</p>
         </div>
         <div class="ledger-cell">
           <span class="l-tag">05 · Course Files &amp; Teams</span>
-          <h3>Batch ZIP decks &amp; copy Learning Team emails</h3>
-          <p>Filter slides, Excel models, and PDFs across enabled courses and bundle them locally into one <code>.zip</code>, or copy your Learning Team roster in one click.</p>
+          <h3>Batch ZIP decks &amp; team emails</h3>
+          <p>Filter slides, Excel models, and PDFs across courses to bundle a local <code>.zip</code>, or copy your Learning Team roster.</p>
         </div>
         <div class="ledger-cell">
-          <span class="l-tag">06 · learn.ivey.ca Better Canvas</span>
-          <h3>Breakout 2h gaps, dark mode &amp; tidy sidebar</h3>
-          <p>Overlays your daily class schedule and 2-hour free windows above Canvas Breakout Rooms, adds readable sidebar labels, and offers a toggleable matte dark theme.</p>
+          <span class="l-tag">06 · learn.ivey.ca Tools</span>
+          <h3>Dark mode, sidebar labels &amp; Breakout gaps</h3>
+          <p>Optional tweaks on <code>learn.ivey.ca</code>: charcoal dark theme, readable nav labels, and daily free windows for Breakout Rooms.</p>
         </div>
       </div>
 
       <div class="arch-strip">
         <div>
-          <strong style="font-size:14.5px;display:block;margin-bottom:2px">Direct browser-to-Canvas architecture</strong>
-          <span style="font-size:13px;color:var(--ink-2)">IveDue never sees your password or Duo 2FA. Cached course data stays in your browser.</span>
+          <strong style="font-size:14.5px;display:block;margin-bottom:2px">How it works</strong>
+          <span style="font-size:13px;color:var(--ink-2)">Talks straight to learn.ivey.ca using your existing login. Nothing leaves your browser.</span>
         </div>
         <div class="arch-flow" aria-label="Data flow">
           <span class="arch-node">Your Chrome</span>
@@ -1097,7 +1097,7 @@ const HOME_HTML = `<!DOCTYPE html>
       <div class="qa-wrap">
         <div class="qa-intro">
           <h2>Common questions</h2>
-          <p>Quick answers on privacy, group hand-ins, and Ivey grading.</p>
+          <p>Privacy, group hand-ins, and grading.</p>
         </div>
         <div class="qa-list">
           <details class="qa-row" open>
@@ -1105,42 +1105,42 @@ const HOME_HTML = `<!DOCTYPE html>
               <span>Why doesn’t Canvas know my Class Contribution weight — and how does IveDue handle it?</span>
               <span class="qa-plus" aria-hidden="true">+</span>
             </summary>
-            <p>Many Ivey courses leave Canvas assignment group weights at <code>0%</code> and state the real allocation (including 30%–50% Class Contribution) inside a PDF course outline. Open any course in <strong>Grades</strong> and click <strong>Course outline weights</strong> to save your split once locally.</p>
+            <p>Many Ivey courses leave Canvas weights at <code>0%</code> and put the split (including 30%–50% Class Contribution) in a PDF outline. Open any course in <strong>Grades</strong> and click <strong>Course outline weights</strong> to save it locally.</p>
           </details>
           <details class="qa-row">
             <summary>
               <span>Does IveDue ever see my Western/Ivey login or Duo 2FA?</span>
               <span class="qa-plus" aria-hidden="true">+</span>
             </summary>
-            <p>Never. You sign in to <code>learn.ivey.ca</code> in Chrome as usual. IveDue reuses your browser’s existing session for read-only requests directly to Canvas — nothing is proxied or sent anywhere else. Whenever you open a Canvas page, IveDue refreshes automatically.</p>
+            <p>Never. You sign in to <code>learn.ivey.ca</code> as usual, and IveDue makes read-only requests using that existing session.</p>
           </details>
           <details class="qa-row">
             <summary>
               <span>Why does Canvas still say “Missing” after my teammate uploaded our group report?</span>
               <span class="qa-plus" aria-hidden="true">+</span>
             </summary>
-            <p>When an assignment is created as an individual Canvas submission rather than linked to a Canvas Group Set, only the uploader’s account turns green. Checking it off in IveDue clears it locally without altering Canvas.</p>
+            <p>If an assignment isn’t tied to a Canvas Group Set, only the uploader turns green. Checking it off in IveDue clears it locally without touching Canvas.</p>
           </details>
           <details class="qa-row">
             <summary>
               <span>What happens when a new term like Winter starts?</span>
               <span class="qa-plus" aria-hidden="true">+</span>
             </summary>
-            <p>IveDue switches terms automatically: upcoming courses appear within 14 days of their start date while Fall finals finish, then past-term courses turn off once the new term begins. You can also toggle any course manually in Settings.</p>
+            <p>Upcoming courses show up 14 days before they start, and past-term courses turn off once the new term begins. You can also toggle any course in Settings.</p>
           </details>
           <details class="qa-row">
             <summary>
               <span>Can IveDue modify, submit, or mark anything on my Canvas account?</span>
               <span class="qa-plus" aria-hidden="true">+</span>
             </summary>
-            <p>No. IveDue is strictly read-only. Check-offs, read states, custom outline weights, and What-If scores stay inside your browser.</p>
+            <p>No. IveDue is read-only; check-offs, outline weights, and What-If scores stay in your browser.</p>
           </details>
           <details class="qa-row">
             <summary>
               <span>Which browsers are supported, and is it open source?</span>
               <span class="qa-plus" aria-hidden="true">+</span>
             </summary>
-            <p>Works in Google Chrome, Arc, Brave, and Edge (regular profiles signed in to Canvas). Free and open source under the MIT License.</p>
+            <p>Chrome, Arc, Brave, and Edge (regular profiles signed in to Canvas). Open source under the MIT License.</p>
           </details>
         </div>
       </div>
@@ -1150,8 +1150,8 @@ const HOME_HTML = `<!DOCTYPE html>
   <footer>
     <div class="wrap foot-in">
       <div>
-        <strong>IveDue</strong> · Built by <a href="https://hangchicken.com" target="_blank" rel="noopener noreferrer">Steve Jin</a> · Sanitization by <a href="https://github.com/cure53/DOMPurify" target="_blank" rel="noopener noreferrer">DOMPurify (@cure53)</a> · ZIP bundling by <a href="https://github.com/101arrowz/fflate" target="_blank" rel="noopener noreferrer">fflate (@101arrowz)</a>.
-        <div style="font-size:12px;color:var(--ink-3);margin-top:3px">Independent student project — not affiliated with or endorsed by Ivey Business School, Western University, or Instructure.</div>
+        <strong>IveDue</strong> · Made by <a href="https://hangchicken.com" target="_blank" rel="noopener noreferrer">Steve Jin</a> · Uses <a href="https://github.com/cure53/DOMPurify" target="_blank" rel="noopener noreferrer">DOMPurify</a> &amp; <a href="https://github.com/101arrowz/fflate" target="_blank" rel="noopener noreferrer">fflate</a>.
+        <div style="font-size:12px;color:var(--ink-3);margin-top:3px">Independent student project. Not affiliated with Ivey, Western, or Instructure.</div>
       </div>
       <div class="foot-links">
         <a href="${CWS_URL}" target="_blank" rel="noopener noreferrer">Chrome Web Store</a>

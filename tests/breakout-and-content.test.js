@@ -161,3 +161,52 @@ test("canvas-enhance.js applies Dark Mode, sidebar declutter labels, and Breakou
   assert.equal(savedMessages[0].type, "saveRoomBooking");
   assert.equal(savedMessages[0].booking.room, "1231");
 });
+
+test("canvas-enhance.js sidebar declutter stays idempotent across DOM mutations without duplicating More", async () => {
+  const scriptSrc = fs.readFileSync(path.join(repoRoot, "extension/src/content/canvas-enhance.js"), "utf8");
+  const html = `<!DOCTYPE html><html><body>
+    <ul id="menu" class="ic-app-header__menu-list">
+      <li><a href="/profile"><span class="menu-item__text">Account</span></a></li>
+      <li><a href="/"><span class="menu-item__text">Dashboard</span></a></li>
+      <li><a href="/courses"><span class="menu-item__text">Courses</span></a></li>
+      <li><a href="/groups"><span class="menu-item__text">Groups</span></a></li>
+      <li><a href="/calendar"><span class="menu-item__text">Calendar</span></a></li>
+      <li><a href="/conversations"><span class="menu-item__text">Inbox</span></a></li>
+      <li><a href="/accounts/1/external_tools/735"><span class="menu-item__text">Breakout Rooms</span></a></li>
+      <li><a href="/accounts/1/external_tools/901"><span class="menu-item__text">Library</span></a></li>
+      <li><a href="/accounts/1/external_tools/902"><span class="menu-item__text">Zoom</span></a></li>
+    </ul>
+  </body></html>`;
+
+  const dom = new JSDOM(html, {
+    url: "https://learn.ivey.ca/accounts/1/external_tools/735",
+    runScripts: "outside-only"
+  });
+
+  let onChangedCb = null;
+  dom.window.matchMedia = () => ({ matches: true, addEventListener: () => {} });
+  dom.window.chrome = {
+    storage: {
+      local: {
+        get: (_keys, cb) => cb({ "prefs.canvasDarkMode": "auto", "prefs.canvasSidebarDeclutter": true })
+      },
+      onChanged: { addListener: (cb) => { onChangedCb = cb; } }
+    }
+  };
+
+  dom.window.eval(scriptSrc);
+  const doc = dom.window.document;
+  const menu = doc.getElementById("menu");
+
+  // Simulate repeated storage updates + dynamic nav item insertion triggering MutationObserver
+  onChangedCb({ "prefs.canvasSidebarDeclutter": { newValue: true } }, "local");
+  const extraLi = doc.createElement("li");
+  extraLi.innerHTML = '<a href="/accounts/1/external_tools/903"><span class="menu-item__text">Studio</span></a>';
+  menu.appendChild(extraLi);
+
+  await new Promise((r) => setTimeout(r, 320));
+
+  assert.equal(doc.querySelectorAll(".ivedue-sidebar-more-li").length, 1);
+  assert.equal(doc.querySelectorAll(".ivedue-sidebar-more-btn").length, 1);
+  assert.equal(doc.querySelector(".ivedue-sidebar-more-btn").textContent, "More (3)");
+});

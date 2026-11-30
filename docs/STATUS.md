@@ -1,6 +1,11 @@
-主写手：Antigravity
+主写手：Claude Code（2026-11-29 起，Antigravity 无额度，Steve 授权）
 
 ## Status
+- 2026-11-29（本地热修与打磨，未打包/未推送/未部署）：
+  1. Canvas 侧栏与暗黑模式：`More (N)` 幂等防重复注入、图标与短标签不重叠（`canvas-enhance.js` + `canvas-sidebar.css`）；暗黑模式修复顶栏白块、隐形 SVG 图标、课程分组白杠与复选框对比度（`canvas-dark.css`）。
+  2. 文案全面瘦身：精简官网 `site/ivedue-worker.js`（标题改 `Why I built it.` 并清理冗长/不实表述）、扩展 `settings-view.js` 与 `grades-view.js`。
+  3. 交互与极简排版：工作区侧栏收窄至 `212px`、扁平化激活态并增加留白（`layout.css` + `timeline.css`）；任务勾选新增克制绿色环扩庆祝微动效（尊重 `prefers-reduced-motion`）；`Report a problem` 改为跳转 `https://hangchicken.com/#guestbook`。
+  4. Breakout 助手稳健性：`breakout-helper.css` 与 `canvas-enhance.js` 修复右上角文字溢出截断、补齐剪贴板回退与全部按钮状态反馈、新增 `Hide`/`Show` 折叠开关。全套 `npm test` 通过。
 - 2026-11-28（`v1.3.0` Milestone A+B+C 全量落地：**已推送 `origin/main` 并部署官网 `https://ivedue.hangchicken.com`，待 Steve 手动上传 `ivedue-v1.3.0.zip` 至 Chrome Web Store**）：
   1. **Milestone A — 插件本体能力全面补齐（零新增权限）**：
      - **Course Files 全局搜索 + 一键批量 ZIP 打包**（`files-view.js` / `zip-packager.js` + 本地 vendored `fflate@0.8.3`）：支持按课程与扩展名（PDF/Slides/Excel/Docs）筛选，兼容关闭 Files 页的课程回退扫描模块 `File` 项，按 `<课程>/<Session或目录>/<文件名>` 打包 `.zip` 并单独列出被跳过文件直链。

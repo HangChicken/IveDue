@@ -1,6 +1,9 @@
 /* IveDue — Breakout Rooms Smart Assistant Bar (matches uwloo.ca Swiss-editorial clarity) */
 
 .ivedue-bo-bar {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow: hidden;
   margin: 0 0 14px;
   padding: 14px 16px;
   border: 1px solid #d5d8d3;
@@ -28,6 +31,24 @@ html[data-ivedue-dark="on"] .ivedue-bo-bar {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  min-width: 0;
+}
+
+.ivedue-bo-head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.ivedue-bo-sub {
+  font-size: 12px;
+  color: #5f635e;
+}
+
+html[data-ivedue-dark="on"] .ivedue-bo-sub {
+  color: #9da39d;
 }
 
 .ivedue-bo-brand {
@@ -118,6 +139,9 @@ html[data-ivedue-dark="on"] .ivedue-bo-chip.is-good {
 .ivedue-bo-busy {
   font-size: 12px;
   color: #5f635e;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  max-width: 100%;
 }
 
 html[data-ivedue-dark="on"] .ivedue-bo-busy {

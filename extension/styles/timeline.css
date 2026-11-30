@@ -1,5 +1,5 @@
 /* Cards, badges, drawer, folds — shared by popup and full view */
-.td-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.td-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 
 .td-card {
   background: var(--td-surface); border: 1px solid var(--td-border); border-radius: var(--td-radius);
@@ -21,6 +21,7 @@
 .td-card-row { display: flex; align-items: stretch; gap: 2px; }
 
 .td-check {
+  position: relative; overflow: visible;
   flex: none; align-self: flex-start; display: grid; place-items: center;
   width: 20px; height: 20px; margin: 13px 0 0 12px; padding: 0;
   border: 1.5px solid var(--td-border-strong); border-radius: 6px; background: var(--td-surface);
@@ -29,12 +30,37 @@
 }
 .td-check:hover { border-color: var(--td-accent); }
 .td-check:active { transform: scale(0.92); }
-.td-check.is-checked { background: var(--td-accent); border-color: var(--td-accent); color: var(--td-on-accent); }
+.td-check.is-checked {
+  background: var(--td-accent); border-color: var(--td-accent); color: var(--td-on-accent);
+  animation: td-check-bounce 260ms cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+.td-check.is-checked::after {
+  content: ""; position: absolute; inset: -4px; border-radius: 9px;
+  border: 2px solid var(--td-accent); pointer-events: none;
+  animation: td-check-burst 380ms ease-out forwards;
+}
 .td-check.is-checked .td-icon { animation: td-pop 180ms var(--td-ease); }
 @keyframes td-pop { from { transform: scale(0.4); opacity: 0; } }
+@keyframes td-check-bounce {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.18); }
+  75% { transform: scale(0.96); }
+  100% { transform: scale(1); }
+}
+@keyframes td-check-burst {
+  0% { opacity: 0.75; transform: scale(0.75); }
+  100% { opacity: 0; transform: scale(1.6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .td-check.is-checked,
+  .td-check.is-checked::after,
+  .td-check.is-checked .td-icon {
+    animation: none !important;
+  }
+}
 
 .td-card-main {
-  flex: 1; min-width: 0; display: grid; gap: 3px; padding: 10px 10px 10px 10px;
+  flex: 1; min-width: 0; display: grid; gap: 4px; padding: 12px 12px;
   border: 0; background: transparent; text-align: left; cursor: pointer; border-radius: var(--td-radius);
 }
 .td-card-top { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 18px; }
@@ -44,7 +70,7 @@
 }
 .td-card:hover .td-card-chevron, .td-card.is-expanded .td-card-chevron { opacity: 0.85; }
 .td-card.is-expanded .td-card-chevron { transform: rotate(180deg); }
-.td-title { font-size: 14px; font-weight: 550; letter-spacing: -0.005em; color: var(--td-text); overflow-wrap: anywhere; }
+.td-title { font-size: 14.5px; font-weight: 600; letter-spacing: -0.01em; color: var(--td-text); overflow-wrap: anywhere; }
 .td-card.is-class .td-title { font-weight: 500; }
 .td-subtitle { font-size: 12.5px; color: var(--td-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .td-card.is-expanded .td-subtitle { white-space: normal; }

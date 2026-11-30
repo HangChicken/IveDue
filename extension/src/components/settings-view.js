@@ -173,8 +173,8 @@ export function createSettingsView(ctx = {}) {
   );
 
   const canvasCard = card(
-    "learn.ivey.ca Page Enhancements",
-    "Optional overlays on Canvas pages. Each toggle works independently and never auto-submits quizzes or bookings.",
+    "learn.ivey.ca",
+    "Optional local tweaks on Canvas pages.",
     h(
       "div",
       { class: "td-set-stack" },
@@ -185,7 +185,7 @@ export function createSettingsView(ctx = {}) {
           "span",
           { class: "td-switch-row-text" },
           h("strong", { text: "Canvas dark mode" }),
-          h("span", { class: "td-muted", text: "Matte charcoal + emerald palette across learn.ivey.ca (safe on quiz editors)." })
+          h("span", { class: "td-muted", text: "Charcoal dark theme on learn.ivey.ca." })
         ),
         segmented("Canvas dark mode", [
           { value: "off", label: "Off" },
@@ -200,7 +200,7 @@ export function createSettingsView(ctx = {}) {
           "span",
           { class: "td-switch-row-text" },
           h("strong", { text: "Breakout Rooms assistant" }),
-          h("span", { class: "td-muted", text: "Show your daily class gaps (2h free blocks), favorite rooms, and quick team copy above Breakout Rooms." })
+          h("span", { class: "td-muted", text: "Show free gaps and favorite rooms above Breakout Rooms." })
         ),
         h("input", {
           class: "td-switch",
@@ -218,7 +218,7 @@ export function createSettingsView(ctx = {}) {
           "span",
           { class: "td-switch-row-text" },
           h("strong", { text: "Canvas sidebar labels & declutter" }),
-          h("span", { class: "td-muted", text: "Show short readable labels under left-rail icons and fold secondary tools under More." })
+          h("span", { class: "td-muted", text: "Short labels under nav icons; fold extra tools under More." })
         ),
         h("input", {
           class: "td-switch",
@@ -236,7 +236,7 @@ export function createSettingsView(ctx = {}) {
   const overrideCount = Object.keys(state[STORAGE_KEYS.MANUAL_OVERRIDES] || {}).length;
   const dataCard = card(
     "Data",
-    "Everything stays in this browser. IveDue only makes read-only requests to learn.ivey.ca.",
+    "Stored locally in Chrome. Read-only access to learn.ivey.ca.",
     h("dl", { class: "td-kv" },
       h("dt", { text: "Last sync" }), h("dd", { text: lastSync ? formatDueDateTime(lastSync, resolveDisplayTimeZone(tzPref)) : "Never" }),
       h("dt", { text: "Signed in as" }), h("dd", { text: state[STORAGE_KEYS.USER]?.name || "—" }),
@@ -301,33 +301,33 @@ export function createSettingsView(ctx = {}) {
   const faqItems = [
     [
       "Why does Canvas still say “Missing” after my teammate submitted our group report?",
-      "When an instructor creates a regular Canvas assignment without linking Canvas Group Sets, only the uploader’s account turns green. Check it off once in IveDue — your local check-off never bounces back on sync."
+      "If an assignment isn’t linked to a Canvas Group Set, only the uploader turns green. Check it off in IveDue to clear it locally."
     ],
     [
       "Why does IveDue sometimes ask me to sign in to learn.ivey.ca?",
-      "Canvas signs out idle browser sessions automatically. Whenever you open or refresh any learn.ivey.ca tab in Chrome, IveDue detects your fresh session and refreshes in the background."
+      "Canvas expires idle sessions. Opening any learn.ivey.ca tab refreshes it automatically."
     ],
     [
       "What happens when Winter term starts?",
-      "IveDue switches terms automatically: upcoming courses appear within 14 days of their start date while Fall finals finish, then past-term courses turn off once the new term begins."
+      "New courses appear 14 days before they start, and finished ones turn off once the new term begins."
     ],
     [
       "Does IveDue ever see my Western/Ivey password or Duo 2FA?",
-      "Never. IveDue runs locally in Chrome and reuses your existing signed-in learn.ivey.ca session for read-only requests. Nothing leaves your browser."
+      "No. It runs locally in Chrome using your existing Canvas session."
     ],
     [
       "How are course grades calculated when finals aren’t graded yet?",
-      "Current grade counts graded work only, so ungraded finals never drag down your average unless you type a What-If score."
+      "Current grade counts graded work only, unless you enter a What-If score."
     ],
     [
       "Which browsers are supported, and why not Incognito?",
-      "Works in Google Chrome, Arc, Brave, and Edge. Incognito windows use an isolated cookie jar without your Canvas sign-in, so they aren’t supported."
+      "Chrome, Arc, Brave, and Edge. Incognito profiles don’t share your Canvas sign-in."
     ]
   ];
 
   const faqCard = card(
     "Common questions",
-    "Quick answers on Canvas quirks, term switching, and privacy.",
+    null,
     h(
       "div",
       { class: "td-faq-list" },
@@ -348,24 +348,23 @@ export function createSettingsView(ctx = {}) {
   const aboutCard = card(
     `About IveDue v${version}`,
     null,
-    h("p", { class: "td-set-desc", text: "IveDue is an independent student tool. It is not affiliated with, endorsed by, or sponsored by Ivey Business School, Western University, or Instructure." }),
-    h("p", { class: "td-set-desc", text: "Read-only: it never submits, edits or marks anything in Canvas. Check-offs and What-If scores live only in this browser." }),
+    h("p", { class: "td-set-desc", text: "Independent student project — not affiliated with Ivey, Western, or Instructure. Read-only; everything stays in your browser." }),
     h(
       "div",
       { class: "td-about-links" },
       extLink("https://ivedue.hangchicken.com", { class: "td-btn td-btn--sm" }, "Website", icon("external", { size: 13 })),
       extLink("https://ivedue.hangchicken.com/privacy", { class: "td-btn td-btn--ghost td-btn--sm" }, "Privacy policy", icon("external", { size: 13 })),
       extLink("https://github.com/HangChicken/IveDue", { class: "td-btn td-btn--ghost td-btn--sm" }, "GitHub", icon("external", { size: 13 })),
-      extLink("https://github.com/HangChicken/IveDue/issues", { class: "td-btn td-btn--ghost td-btn--sm" }, "Report a problem", icon("external", { size: 13 }))
+      extLink("https://hangchicken.com/#guestbook", { class: "td-btn td-btn--ghost td-btn--sm" }, "Report a problem", icon("external", { size: 13 }))
     ),
     h(
       "p",
       { class: "td-set-desc td-credits" },
-      "HTML sanitization powered by ",
+      "Uses ",
       extLink("https://github.com/cure53/DOMPurify", {}, "DOMPurify (@cure53)"),
-      " (Apache-2.0 / MPL-2.0); local ZIP bundling powered by ",
+      " and ",
       extLink("https://github.com/101arrowz/fflate", {}, "fflate (@101arrowz)"),
-      " (MIT)."
+      "."
     )
   );
 

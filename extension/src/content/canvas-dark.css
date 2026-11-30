@@ -30,7 +30,9 @@ html[data-ivedue-dark="on"] .ic-app-header__main-navigation {
 }
 
 html[data-ivedue-dark="on"] .ic-app-header__logomark-container {
-  background-color: #141816 !important;
+  background-color: #f3f5f4 !important;
+  margin: 8px 6px !important;
+  border-radius: 8px !important;
 }
 
 html[data-ivedue-dark="on"] .ic-app-crumbs,
@@ -141,4 +143,82 @@ html[data-ivedue-dark="on"] .question_holder .display_question {
   background-color: #181a19 !important;
   border-color: #323734 !important;
   color: #eceee9 !important;
+}
+
+/* InstUI Dashboard / Planner header buttons & icon buttons */
+html[data-ivedue-dark="on"] #dashboard_header_container,
+html[data-ivedue-dark="on"] #dashboard,
+html[data-ivedue-dark="on"] #dashboard-planner,
+html[data-ivedue-dark="on"] [class*="PlannerApp"] {
+  background-color: #121413 !important;
+  color: #eceee9 !important;
+}
+
+html[data-ivedue-dark="on"] button[class*="-baseButton"]:not(.btn-primary):not(.Button--primary),
+html[data-ivedue-dark="on"] .ic-Dashboard-header__layout button:not(.btn-primary):not(.Button--primary),
+html[data-ivedue-dark="on"] #dashboard_header_container button:not(.btn-primary):not(.Button--primary),
+html[data-ivedue-dark="on"] [class*="PlannerHeader"] button:not(.btn-primary):not(.Button--primary) {
+  background-color: #1e2321 !important;
+  color: #eceee9 !important;
+  border-color: #323936 !important;
+}
+
+html[data-ivedue-dark="on"] button[class*="-baseButton"]:not(.btn-primary):not(.Button--primary):hover,
+html[data-ivedue-dark="on"] .ic-Dashboard-header__layout button:not(.btn-primary):not(.Button--primary):hover,
+html[data-ivedue-dark="on"] #dashboard_header_container button:not(.btn-primary):not(.Button--primary):hover,
+html[data-ivedue-dark="on"] [class*="PlannerHeader"] button:not(.btn-primary):not(.Button--primary):hover {
+  background-color: #282f2c !important;
+}
+
+html[data-ivedue-dark="on"] button[class*="-baseButton"] svg,
+html[data-ivedue-dark="on"] .ic-Dashboard-header__layout button svg,
+html[data-ivedue-dark="on"] #dashboard_header_container button svg,
+html[data-ivedue-dark="on"] [class*="PlannerHeader"] button svg,
+html[data-ivedue-dark="on"] [class*="PlannerItem"] svg {
+  color: #dce2de !important;
+  fill: currentColor !important;
+}
+
+/* Planner course grouping bars, dividers & inner surfaces */
+html[data-ivedue-dark="on"] [class*="Day-styles"] *,
+html[data-ivedue-dark="on"] [class*="Grouping-styles"] *,
+html[data-ivedue-dark="on"] [class*="PlannerHeader-styles"] * {
+  border-color: #2a312e !important;
+}
+
+html[data-ivedue-dark="on"] [class*="Grouping-styles__title"],
+html[data-ivedue-dark="on"] [class*="Grouping-styles__header"],
+html[data-ivedue-dark="on"] [class*="Grouping-styles__root"] hr {
+  background-color: transparent !important;
+  color: #d7e2dd !important;
+  border-color: #2a312e !important;
+}
+
+html[data-ivedue-dark="on"] [class*="Grouping-styles__root"] a {
+  color: #6cc7b2 !important;
+}
+
+/* Checkboxes */
+html[data-ivedue-dark="on"] [class*="PlannerItem"] input[type="checkbox"],
+html[data-ivedue-dark="on"] [class*="Checkbox"] [class*="facade"],
+html[data-ivedue-dark="on"] [class*="checkboxFacade"],
+html[data-ivedue-dark="on"] [role="checkbox"] {
+  background-color: #1b201e !important;
+  border-color: #4a5550 !important;
+  accent-color: #4fb8a1;
+}
+
+html[data-ivedue-dark="on"] [class*="PlannerItem"] input[type="checkbox"]:checked,
+html[data-ivedue-dark="on"] [role="checkbox"][aria-checked="true"] {
+  background-color: #0f5c4d !important;
+  border-color: #4fb8a1 !important;
+}
+
+/* InstUI popovers, menus & trays */
+html[data-ivedue-dark="on"] [class*="Menu-styles__menu"],
+html[data-ivedue-dark="on"] [class*="Popover-styles__content"],
+html[data-ivedue-dark="on"] [class*="Tray-styles__content"] {
+  background-color: #181c1a !important;
+  color: #eceee9 !important;
+  border-color: #2e3633 !important;
 }

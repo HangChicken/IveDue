@@ -56,6 +56,7 @@
 
   var uiState = {
     sidebarExpanded: false,
+    breakoutCollapsed: false,
     selectedDateKey: null,
     selectedHour: 13,
     selectedDuration: 2,
@@ -325,9 +326,22 @@
     var menu = document.getElementById("menu");
     if (!menu) return;
 
-    var existingMore = menu.querySelector(".ivedue-sidebar-more-li");
+    var moreSet = new Set();
+    var matchedMore = menu.querySelectorAll("#ivedue-sidebar-more-li, .ivedue-sidebar-more-li, [data-ivedue-more]");
+    for (var m1 = 0; m1 < matchedMore.length; m1 += 1) moreSet.add(matchedMore[m1]);
+    var matchedMoreBtns = menu.querySelectorAll(".ivedue-sidebar-more-btn, [data-ivedue-more-btn]");
+    for (var m2 = 0; m2 < matchedMoreBtns.length; m2 += 1) {
+      var parentLi = matchedMoreBtns[m2].closest("li");
+      if (parentLi && parentLi.parentElement === menu) moreSet.add(parentLi);
+    }
+    var existingMores = Array.from(moreSet);
+    var existingMore = existingMores[0] || null;
+    for (var m3 = 1; m3 < existingMores.length; m3 += 1) {
+      existingMores[m3].remove();
+    }
+
     if (!state.sidebarDeclutter) {
-      if (existingMore) existingMore.remove();
+      for (var m4 = 0; m4 < existingMores.length; m4 += 1) existingMores[m4].remove();
       var allLis = menu.querySelectorAll("li.ivedue-nav-secondary");
       for (var r = 0; r < allLis.length; r += 1) allLis[r].classList.remove("ivedue-nav-secondary");
       return;
@@ -337,7 +351,18 @@
     var items = menu.children;
     for (var i = 0; i < items.length; i += 1) {
       var li = items[i];
-      if (!li || li.tagName !== "LI" || li.classList.contains("ivedue-sidebar-more-li")) continue;
+      if (
+        !li ||
+        li.tagName !== "LI" ||
+        li === existingMore ||
+        li.id === "ivedue-sidebar-more-li" ||
+        li.classList.contains("ivedue-sidebar-more-li") ||
+        li.hasAttribute("data-ivedue-more") ||
+        li.querySelector(".ivedue-sidebar-more-btn, [data-ivedue-more-btn]")
+      ) {
+        continue;
+      }
+      li.setAttribute("data-ivedue-nav-seen", "1");
       var link = li.querySelector("a, button");
       if (!link) continue;
 
@@ -371,10 +396,15 @@
 
     if (secondaryCount > 0) {
       if (!existingMore) {
-        existingMore = el("li", { class: "ivedue-sidebar-more-li" }, [
+        existingMore = el("li", {
+          id: "ivedue-sidebar-more-li",
+          class: "ivedue-sidebar-more-li",
+          "data-ivedue-more": "1"
+        }, [
           el("button", {
             class: "ivedue-sidebar-more-btn",
-            type: "button"
+            type: "button",
+            "data-ivedue-more-btn": "1"
           })
         ]);
         existingMore.firstChild.addEventListener("click", function () {
@@ -382,8 +412,12 @@
           applySidebarDeclutter();
         });
         menu.appendChild(existingMore);
+      } else {
+        existingMore.id = "ivedue-sidebar-more-li";
+        existingMore.setAttribute("data-ivedue-more", "1");
       }
-      var btn = existingMore.firstChild;
+      var btn = existingMore.querySelector(".ivedue-sidebar-more-btn, [data-ivedue-more-btn]") || existingMore.firstChild;
+      btn.setAttribute("data-ivedue-more-btn", "1");
       btn.textContent = uiState.sidebarExpanded ? "Less" : "More (" + secondaryCount + ")";
       btn.setAttribute("aria-expanded", uiState.sidebarExpanded ? "true" : "false");
     } else if (existingMore) {
@@ -489,12 +523,45 @@
       }
       try {
         chrome.runtime.sendMessage(msg, function (res) {
+          if (chrome.runtime && chrome.runtime.lastError) {
+            resolve({ ok: false, error: chrome.runtime.lastError.message });
+            return;
+          }
           resolve(res || { ok: false });
         });
       } catch (_e) {
         resolve({ ok: false });
       }
     });
+  }
+
+  function copyTextWithFallback(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      return navigator.clipboard.writeText(text).then(function () {
+        return true;
+      }).catch(function () {
+        return execCopyFallback(text);
+      });
+    }
+    return Promise.resolve(execCopyFallback(text));
+  }
+
+  function execCopyFallback(text) {
+    try {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = typeof document.execCommand === "function" && document.execCommand("copy");
+      ta.remove();
+      return Boolean(ok);
+    } catch (_err) {
+      return false;
+    }
   }
 
   function renderBreakoutAssistant() {
@@ -620,7 +687,11 @@
     var saveBtn = el("button", { class: "ivedue-bo-btn ivedue-bo-btn--primary", type: "button", text: "Save to IveDue" });
     saveBtn.addEventListener("click", function () {
       var cleanRoom = String(uiState.roomInput || "").trim();
-      if (!cleanRoom) return;
+      if (!cleanRoom) {
+        uiState.statusText = "Enter a room # first.";
+        renderBreakoutAssistant();
+        return;
+      }
       var startAt = localDateHourToIso(uiState.selectedDateKey, uiState.selectedHour, tz);
       var endAt = localDateHourToIso(uiState.selectedDateKey, uiState.selectedHour + uiState.selectedDuration, tz);
       sendMessage({
@@ -640,8 +711,10 @@
           if (res.state && Array.isArray(res.state[STORAGE_KEYS.TERM_ROOM_BOOKINGS])) {
             state.roomBookings = res.state[STORAGE_KEYS.TERM_ROOM_BOOKINGS];
           }
-          renderBreakoutAssistant();
+        } else {
+          uiState.statusText = "Couldn’t save — refresh IveDue and try again.";
         }
+        renderBreakoutAssistant();
       });
     });
 
@@ -660,24 +733,39 @@
         " (" +
         uiState.selectedDuration +
         "h)";
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(msg).then(function () {
-          uiState.statusText = "Copied: " + msg;
-          renderBreakoutAssistant();
-        });
-      }
+      copyTextWithFallback(msg).then(function (ok) {
+        uiState.statusText = ok ? "Copied ✓" : "Copy blocked by browser — select text manually.";
+        renderBreakoutAssistant();
+      });
     });
 
-    var pinBtn = el("button", { class: "ivedue-bo-btn", type: "button", text: "★ Pin room" });
+    var trimmedRoom = String(uiState.roomInput || "").trim();
+    var isPinned = trimmedRoom && (state.favoriteRooms || []).indexOf(trimmedRoom) >= 0;
+    var pinBtn = el("button", { class: "ivedue-bo-btn", type: "button", text: isPinned ? "★ Pinned" : "★ Pin room" });
     pinBtn.addEventListener("click", function () {
       var cleanRoom = String(uiState.roomInput || "").trim();
-      if (!cleanRoom) return;
+      if (!cleanRoom) {
+        uiState.statusText = "Enter a room # first.";
+        renderBreakoutAssistant();
+        return;
+      }
       var nextFavs = (state.favoriteRooms || []).slice();
       var idx = nextFavs.indexOf(cleanRoom);
       if (idx >= 0) nextFavs.splice(idx, 1);
       else nextFavs.unshift(cleanRoom);
       state.favoriteRooms = nextFavs;
+      uiState.statusText = (idx >= 0 ? "Unpinned Room " : "Pinned Room ") + cleanRoom;
       sendMessage({ type: "updatePrefs", prefs: { favoriteRooms: nextFavs }, resync: false });
+      renderBreakoutAssistant();
+    });
+
+    var toggleBtn = el("button", {
+      class: "ivedue-bo-btn",
+      type: "button",
+      text: uiState.breakoutCollapsed ? "Show" : "Hide"
+    });
+    toggleBtn.addEventListener("click", function () {
+      uiState.breakoutCollapsed = !uiState.breakoutCollapsed;
       renderBreakoutAssistant();
     });
 
@@ -734,43 +822,53 @@
         ])
       : null;
 
-    var bar = el("section", { id: "ivedue-bo-bar", class: "ivedue-bo-bar", "aria-label": "IveDue Breakout Rooms Assistant" }, [
-      el("div", { class: "ivedue-bo-head" }, [
-        el("div", { class: "ivedue-bo-brand" }, [
-          el("span", { text: "IveDue · Breakout Assistant" }),
-          el("span", { class: "ivedue-bo-pill", text: fmtDateLabel(uiState.selectedDateKey) })
-        ]),
-        el("span", { class: "ivedue-bo-busy", text: "Busy: " + busySummary })
+    var headEl = el("div", { class: "ivedue-bo-head" }, [
+      el("div", { class: "ivedue-bo-brand" }, [
+        el("span", { text: "IveDue · Breakout Assistant" }),
+        el("span", { class: "ivedue-bo-pill", text: fmtDateLabel(uiState.selectedDateKey) })
       ]),
-      el("div", { class: "ivedue-bo-row" }, [
-        el("span", { class: "ivedue-bo-lbl", text: "Day" }),
-        el("div", { class: "ivedue-bo-chips" }, dayChips)
-      ]),
-      el("div", { class: "ivedue-bo-row" }, [
-        el("span", { class: "ivedue-bo-lbl", text: "Free gaps" }),
-        el(
-          "div",
-          { class: "ivedue-bo-chips" },
-          gapChips.length ? gapChips : [el("span", { class: "ivedue-bo-busy", text: "No 60+ min gaps found." })]
-        )
-      ]),
-      el("div", { class: "ivedue-bo-row" }, [
-        el("span", { class: "ivedue-bo-lbl", text: "Favorites" }),
-        el("div", { class: "ivedue-bo-chips" }, favChips.concat([pinBtn]))
-      ]),
-      floorRow,
-      savedRow,
-      el("div", { class: "ivedue-bo-form" }, [
-        el("span", { class: "ivedue-bo-lbl", text: "Quick log" }),
-        roomInp,
-        hourSel,
-        durSel,
-        noteInp,
-        saveBtn,
-        copyBtn,
-        uiState.statusText ? el("span", { class: "ivedue-bo-status", text: uiState.statusText }) : null
+      el("div", { class: "ivedue-bo-head-right" }, [
+        el("span", { class: "ivedue-bo-busy", text: "Busy: " + busySummary }),
+        toggleBtn
       ])
     ]);
+
+    var barChildren = uiState.breakoutCollapsed
+      ? [headEl]
+      : [
+          headEl,
+          el("div", { class: "ivedue-bo-sub", text: "Book in the grid below, then log here to sync to IveDue." }),
+          el("div", { class: "ivedue-bo-row" }, [
+            el("span", { class: "ivedue-bo-lbl", text: "Day" }),
+            el("div", { class: "ivedue-bo-chips" }, dayChips)
+          ]),
+          el("div", { class: "ivedue-bo-row" }, [
+            el("span", { class: "ivedue-bo-lbl", text: "Free gaps" }),
+            el(
+              "div",
+              { class: "ivedue-bo-chips" },
+              gapChips.length ? gapChips : [el("span", { class: "ivedue-bo-busy", text: "No 60+ min gaps found." })]
+            )
+          ]),
+          el("div", { class: "ivedue-bo-row" }, [
+            el("span", { class: "ivedue-bo-lbl", text: "Favorites" }),
+            el("div", { class: "ivedue-bo-chips" }, favChips.concat([pinBtn]))
+          ]),
+          floorRow,
+          savedRow,
+          el("div", { class: "ivedue-bo-form" }, [
+            el("span", { class: "ivedue-bo-lbl", text: "Quick log" }),
+            roomInp,
+            hourSel,
+            durSel,
+            noteInp,
+            saveBtn,
+            copyBtn,
+            uiState.statusText ? el("span", { class: "ivedue-bo-status", text: uiState.statusText }) : null
+          ])
+        ];
+
+    var bar = el("section", { id: "ivedue-bo-bar", class: "ivedue-bo-bar", "aria-label": "IveDue Breakout Rooms Assistant" }, barChildren);
 
     if (existing) existing.replaceWith(bar);
     else mountTarget.insertBefore(bar, mountTarget.firstChild);
@@ -851,8 +949,12 @@
           renderBreakoutAssistant();
         }
         var menu = document.getElementById("menu");
-        if (menu && state.sidebarDeclutter && !menu.querySelector(".ivedue-sidebar-more-li") && menu.children.length > 6) {
-          applySidebarDeclutter();
+        if (menu && state.sidebarDeclutter) {
+          var moreCount = menu.querySelectorAll(".ivedue-sidebar-more-li, .ivedue-sidebar-more-btn, [data-ivedue-more]").length;
+          var unseenLis = menu.querySelectorAll("li:not([data-ivedue-nav-seen]):not([data-ivedue-more])").length;
+          if (moreCount > 2 || (menu.children.length > 6 && (moreCount === 0 || unseenLis > 0))) {
+            applySidebarDeclutter();
+          }
         }
       }, 250);
     });

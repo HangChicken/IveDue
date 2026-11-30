@@ -104,7 +104,7 @@ export function createGradesView({
       ),
       h("p", {
         class: "td-grade-help-a",
-        text: "Many Ivey courses keep grading splits and Class Contribution (30%–50%) only in a PDF course outline, leaving Canvas weights at 0%. Expand any course and click Course outline weights to enter them once locally; Canvas assignments automatically take the remaining percentage."
+        text: "Missing Class Contribution weights? Expand a course and click Course outline weights to set them locally."
       })
     )
   );
