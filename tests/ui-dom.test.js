@@ -39,7 +39,7 @@ const { buildDueModel, selectNotifications } = await import("../extension/src/ut
 const { createDueCard } = await import("../extension/src/components/timeline-card.js");
 const { createAnnouncementList } = await import("../extension/src/components/announcements.js");
 const { createNotificationsView } = await import("../extension/src/components/notifications-view.js");
-const { createPopupDueList } = await import("../extension/src/components/popup-due-list.js");
+const { createPopupToday, buildTodaySchedule } = await import("../extension/src/components/popup-today.js");
 const { createCalendarView } = await import("../extension/src/components/calendar-view.js");
 
 function v(state, extra = {}) {
@@ -266,7 +266,7 @@ describe("smart calendar_event cards & inline announcements", () => {
     assert.equal(toggledId, "ann-5001");
   });
 
-  test("popup due list renders adaptive filter bar and calendar highlights Exam chips", () => {
+  test("popup Today tab lists deadlines with check-off, the day schedule, and calendar highlights Exam chips", () => {
     const model = buildDueModel({
       dues: [
         {
@@ -314,25 +314,20 @@ describe("smart calendar_event cards & inline announcements", () => {
       timeZone: "America/Toronto"
     });
 
-    let pickedFilter = null;
-    const popAll = createPopupDueList(model, baseCtx(new Set(), true), {
-      onOpenFull: () => {},
-      filter: "all",
-      onFilter: (f) => { pickedFilter = f; }
-    });
-    assert.equal(popAll.querySelectorAll(".td-filter-pill").length, 3);
-    assert.equal(popAll.querySelectorAll(".td-card").length, 3);
-    // Compact popup cards now display points for assignments
-    assert.match(popAll.querySelector(".td-pts").textContent, /35 pts/);
-    popAll.querySelector('[data-focus-key="filter:tasks"]').click();
-    assert.equal(pickedFilter, "tasks");
+    let toggled = null;
+    const pop = createPopupToday(model, { ...baseCtx(new Set(), true), onToggle: (id, done) => { toggled = [id, done]; } }, { onOpenFull: () => {} });
+    const rows = [...pop.querySelectorAll(".td-due-row")];
+    assert.equal(rows.length, 2, "assignment + exam; the class session is not a deadline");
+    assert.match(rows[0].textContent, /DIGITAL LEADERSHIP HANDBOOK/);
+    assert.match(rows[0].textContent, /35 pts/);
+    assert.ok([...pop.querySelectorAll(".td-due-tag")].some((t) => t.textContent === "Exam"));
+    rows[0].querySelector(".td-due-ck").click();
+    assert.deepEqual(toggled, ["assignment-1", true]);
 
-    const popTasks = createPopupDueList(model, baseCtx(new Set(), true), {
-      onOpenFull: () => {},
-      filter: "tasks",
-      onFilter: () => {}
-    });
-    assert.equal(popTasks.querySelectorAll(".td-card").length, 2);
+    // Next morning the session shows up in today's schedule.
+    const morning = new Date("2026-11-30T13:00:00Z");
+    const sched = buildTodaySchedule(buildDueModel({ dues: model.sections.flatMap((x) => x.entries).map((e) => e.item), now: morning, timeZone: "America/Toronto" }), morning, "America/Toronto");
+    assert.deepEqual(sched.map((r) => [r.kind, r.state]), [["class", "next"]]);
 
     const calEl = createCalendarView({
       model,

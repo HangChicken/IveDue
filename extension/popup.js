@@ -3,7 +3,7 @@ import { createController } from "./src/utils/controller.js";
 import { openFullView, STORAGE_KEYS } from "./src/utils/store.js";
 import { formatSyncAge, selectNotifications } from "./src/utils/format.js";
 import { createStatusBanner } from "./src/components/status-banner.js";
-import { createPopupDueList } from "./src/components/popup-due-list.js";
+import { createPopupToday } from "./src/components/popup-today.js";
 import { createNotificationsView } from "./src/components/notifications-view.js";
 import { bannerDuplicatesFirstRun, firstRunState } from "./src/components/empty-states.js";
 
@@ -13,6 +13,18 @@ async function openFull(hash) {
 }
 
 const root = document.getElementById("app");
+
+/** "Breakout 0123 · Mon 6–8 PM" for the next booking from today on, or null. */
+function nextBookingLabel(bookings, now) {
+  const next = (Array.isArray(bookings) ? bookings : [])
+    .filter((b) => b && Date.parse(b.endAt) > now.getTime())
+    .sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt))[0];
+  if (!next) return null;
+  const tz = "America/Toronto"; // bookings are Toronto times in the tool
+  const day = new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short" }).format(new Date(next.startAt));
+  const hr = (iso) => new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric" }).format(new Date(iso)).replace(" ", " ");
+  return `Breakout ${next.room} · ${day} ${hr(next.startAt)}–${hr(next.endAt)}`;
+}
 
 function render(v, ctl) {
   const { model, state, syncing } = v;
@@ -87,7 +99,7 @@ function render(v, ctl) {
             on: { click: () => ctl.setPopupTab("dues") }
           },
           icon("list", { size: 13 }),
-          h("span", { text: "Agenda" })
+          h("span", { text: "Today" })
         ),
         h(
           "button",
@@ -123,10 +135,9 @@ function render(v, ctl) {
           })
         ]
       : [
-          createPopupDueList(model, ctl.cardCtx(v, { compact: true }), {
+          createPopupToday(model, ctl.cardCtx(v, { compact: true }), {
             onOpenFull: (hash) => openFull(hash),
-            filter: ctl.ui.filter,
-            onFilter: ctl.setFilter
+            roomBooking: nextBookingLabel(state[STORAGE_KEYS.TERM_ROOM_BOOKINGS], v.now)
           })
         ];
 
@@ -138,7 +149,7 @@ function render(v, ctl) {
       "div",
       { class: "td-pop-quick" },
       h("button", { class: "td-pop-qbtn", attrs: { type: "button" }, text: "Files", on: { click: () => openFull("#files") } }),
-      h("button", { class: "td-pop-qbtn", attrs: { type: "button" }, text: "Teams", on: { click: () => openFull("#teams") } }),
+      h("button", { class: "td-pop-qbtn", attrs: { type: "button" }, text: "Rooms", on: { click: () => openFull("#teams") } }),
       h("button", { class: "td-pop-qbtn", attrs: { type: "button" }, text: "Grades", on: { click: () => openFull("#grades") } })
     ),
     h("span", { class: "td-muted", text: v.timeZoneLabel })
