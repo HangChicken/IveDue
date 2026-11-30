@@ -23,7 +23,7 @@ export function createStatusBanner(syncStatus, { hasData, onRetry, bgUnavailable
       icon("logIn", { size: 16 }),
       h("div", { class: "td-banner-text" },
         h("strong", { text: "Sign in to Learn to refresh." }),
-        h("span", { text: hasData ? " Showing your last synced list. Opens Canvas and syncs automatically." : " Opens Canvas and syncs automatically once loaded." })
+        h("span", { text: hasData ? " Showing your last synced list. Opens Learn and syncs automatically." : " Opens Learn and syncs automatically once loaded." })
       ),
       extLink(SIGN_IN_URL, { class: "td-btn td-btn--primary td-btn--sm" }, "Sign in", icon("external", { size: 13 })),
       h("button", { class: "td-btn td-btn--ghost td-btn--sm", attrs: { type: "button" }, text: "Retry", on: { click: onRetry } })
@@ -43,7 +43,7 @@ export function createStatusBanner(syncStatus, { hasData, onRetry, bgUnavailable
       "div",
       { class: "td-banner td-banner--warn", attrs: { role: "status" } },
       icon("alert", { size: 16 }),
-      h("div", { class: "td-banner-text" }, h("strong", { text: "Couldn’t refresh from Canvas." }), h("span", { text: hasData ? " Showing cached data. Try again in a moment." : " Check your connection and try again." })),
+      h("div", { class: "td-banner-text" }, h("strong", { text: "Couldn’t refresh from Learn." }), h("span", { text: hasData ? " Showing cached data. Try again in a moment." : " Check your connection and try again." })),
       h("button", { class: "td-btn td-btn--ghost td-btn--sm", attrs: { type: "button" }, text: "Retry", on: { click: onRetry } })
     );
   }

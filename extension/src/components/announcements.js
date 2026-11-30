@@ -51,7 +51,7 @@ export function createAnnouncementList(items, { timeZone, expandedIds = null, on
         ),
         extLink(
           a.url,
-          { class: "td-ann-open", attrs: { "aria-label": `Open announcement in Canvas: ${a.title || "Announcement"}`, title: "Open in Canvas ↗" } },
+          { class: "td-ann-open", attrs: { "aria-label": `Open announcement in Learn: ${a.title || "Announcement"}`, title: "Open in Learn ↗" } },
           icon("external", { size: 13 })
         )
       );
@@ -70,13 +70,13 @@ export function createAnnouncementList(items, { timeZone, expandedIds = null, on
         }
         const prose = h("div", { class: "td-prose" });
         if (isEmpty) {
-          prose.append(h("p", { class: "td-empty-desc", text: "Open in Canvas to view this announcement." }));
+          prose.append(h("p", { class: "td-empty-desc", text: "Open in Learn to view this announcement." }));
         } else {
           prose.append(fragment);
         }
         bodyEl.append(
           prose,
-          h("div", { class: "td-ann-foot" }, extLink(a.url, { class: "td-btn td-btn--sm" }, "Open in Canvas", icon("external", { size: 13 })))
+          h("div", { class: "td-ann-foot" }, extLink(a.url, { class: "td-btn td-btn--sm" }, "Open in Learn", icon("external", { size: 13 })))
         );
         li.append(bodyEl);
       }

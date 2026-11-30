@@ -284,7 +284,7 @@ export function createGradesView({
           fromOutline ? h("p", { class: "td-muted td-alloc-desc", text: "Filled in from the course outline. Editing it here keeps your version." }) : null,
           h("p", {
             class: "td-muted td-alloc-desc",
-            text: "Enter Class Contribution % (e.g. 35) to automatically allocate the remaining 65% across Canvas work."
+            text: "Enter Class Contribution % (e.g. 35) to automatically allocate the remaining 65% across your graded work on Learn."
           }),
           h(
             "div",
@@ -446,7 +446,7 @@ export function createGradesView({
                     it.url
                       ? extLink(
                           it.url,
-                          { class: "td-ann-open", attrs: { "aria-label": `Open ${it.title} in Canvas`, title: "Open in Canvas ↗" } },
+                          { class: "td-ann-open", attrs: { "aria-label": `Open ${it.title} in Learn`, title: "Open in Learn ↗" } },
                           icon("external", { size: 13 })
                         )
                       : null
@@ -554,7 +554,7 @@ export function createGradesView({
             "div",
             { class: "td-grade-foot-links" },
             extLink(outlineUrl, { class: "td-btn td-btn--ghost td-btn--sm" }, "Course outline", icon("external", { size: 13 })),
-            extLink(course.gradesUrl, { class: "td-btn td-btn--sm" }, "Canvas Gradebook", icon("external", { size: 13 }))
+            extLink(course.gradesUrl, { class: "td-btn td-btn--sm" }, "Grades on Learn", icon("external", { size: 13 }))
           )
         )
       );

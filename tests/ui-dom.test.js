@@ -491,7 +491,7 @@ describe("smart calendar_event cards & inline announcements", () => {
     });
     const checkedCard = createDueCard(missingModel.entries[0], baseCtx(new Set(["assignment-miss"])));
     assert.match(checkedCard.textContent, /Undo check-off/);
-    assert.match(checkedCard.textContent, /Checked off locally/);
+    assert.match(checkedCard.textContent, /Checked off here/);
 
     // U-01 & U-02: per-view search and draft preservation across rerenders
     const ctl = createController({ render: () => {} });

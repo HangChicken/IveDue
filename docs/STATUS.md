@@ -1,6 +1,15 @@
 主写手：Claude Code（2026-11-29 起，Antigravity 无额度，Steve 授权）
 
 ## Status
+- 2026-11-30（分支 `claude/ivedue-booking-cancel-ideas-5fbbd6`，`v1.4.1` 之上，**未推送/未打包/未部署**）：
+  1. 约房页内 "Your bookings" 列表：每条 Cancel → "Yes, cancel / Keep"；取消时在隐藏 iframe 里打开工具的 My Bookings、点它自己的 Delete，不离开约房页；iframe 不可用（如真实站点禁止嵌入）时自动退回旧流程（整页跳到 My Bookings）。模拟器 e2e `tests/sim/e2e/cancel-inline.mjs`：订 2h → 页内取消 → 停在原页、列表清空、状态 "Booking cancelled."。
+  2. 有窗户房间 🪟（13 间，Steve 已核对）：表头、推荐空档、房号按钮、预订列表都有标记；"🪟 Window rooms only" 筛选（存 `rooms.windowOnly`）。
+  3. README / 官网页脚 / Settings 致谢 Ivey Learn Plus。
+  4. 课程（Class/Office hours/Review）不再有勾选框，换成小圆点；考试和作业照旧可勾。
+  5. Learn 左侧导航最底部加 ☾/☀ 开关灯：一键在 Always / Off 间切换（Settings 仍可选 System / Scheduled）。模拟器两个方向均验证。
+  6. Full view 审查：插件内剩余 "Canvas" 文案统一为 "Learn"；搜索框占位符被截断 → "Search…"；Settings 暗黑四档换行 → "Follow system" 改 "System"；Teams & Rooms 删掉过时的 "log from assistant" 说明和重复链接；文件元信息不再重复 "Session 10 · Session 10"。
+  7. 官网 Terms 补全：替你执行的操作、合理使用、责任限制、变更与联系（guestbook）。
+  8. `npm test` 163/163。
 - 2026-11-30 收工小结（Claude Code 本次会话）：
   - 成果：v1.4.0 已上架审核中；v1.4.1 已打包待提交（Breakout 嵌入式找房 + 一键订/取消、Ivey 工具页暗黑、大纲权重自动读取、Today 弹窗 + 7 天预览 + 考试倒计时、勾选划线 + Undo、暗黑定时/Dim、加载提速）；官网 6C 重设计 + 40 秒内嵌产品片已上线；测试 142 → 160；`tests/sim/` 按真实 DOM 重建 + `tests/sim/e2e/` 真机脚本。
   - 教训：
@@ -51,6 +60,10 @@
 - 官网缓存已更新：`site/ivedue-worker.js` 将 `/`, `/demo.js`, `/privacy`, `/terms` 设为 `public, max-age=0, must-revalidate` 并启用 `/demo.js?v=1.3.0`，确保每次部署官网秒生效；测试 `141/141` 通过；`ivedue-v1.3.0.zip`（185 KB）本地就绪；官网与 `/ivedue-demo.mp4` 已部署至 `https://ivedue.hangchicken.com` 并验证 HTTP `200`。
 
 ## Next
+- **待 Steve 在真实 Learn 上验**：约房页内取消（看是否无跳转完成；若跳到 My Bookings 说明 Ivey 禁止 iframe，功能仍可用）；🪟 显示；左侧开关灯。记得在 chrome://extensions 刷新插件。
+- 待 Steve 给 WatToDue 官网网址再做官网对比（wattodue.com/.ca 解析不到）。
+- Full view 未改、待拍板：Agenda 顶部 Recent Updates 压住真正的待办（建议默认折叠成一行"4 unread"）；未读点 + 课程点两个圆点并排像重影；课程名重复（"9047-1 DT" 芯片 + "9047-Digital Transformation"）；Grades 里 "0 / 0 pts earned" 却显示 84.2%（模拟数据，需查分数来源）。
+- 打印：printing.ivey.ca 只在校园网可用（Steve 截图确认），插件最多加一个链接，暂不做。
 - 2026-11-29 已发布：`main` 已推送（`88d0aea`）；官网 6C 已部署到 `https://ivedue.hangchicken.com`（Worker 版本 `f365f1fb`，首页/隐私页/字体/`demo.js?v=1.4.0` 均 200）。`ivedue-v1.4.0.zip` 在项目根目录，由 Steve 上传商店（权限说明见 `docs/STORE-LISTING.md`）。主文件夹旧的未提交热修已备份在 stash `ivedue-hotfix-backup-20261129-pre-v140`（内容与 `1da99b5` 相同，确认无误后可删）。
 - 官网控制台有一条 Cloudflare Web Analytics 信标被本站 CSP 拦截的报错：无害，且符合"无分析"承诺；想消掉就在 Cloudflare 面板关闭该域名的 Web Analytics。**v1.4.0 尚未在真实 Learn 上实测**，上线后优先看 Breakout Connect、日历暗黑、新/旧 Dashboard、侧栏收起。
 - 2026-11-30 Steve：商店里 `v1.4.0` 仍在审核；审核通过后再一起提交 `v1.4.1`（`ivedue-v1.4.1.zip` 已在项目根目录）。新问题记在 Obsidian Inbox，Steve 说"triage / 收 Inbox"时再读。

@@ -114,7 +114,7 @@ export function createNotificationsView(
           "span",
           { class: "td-course td-course--plain", dataset: { slot: courseColorSlot(n.courseId || "inbox") } },
           h("span", { class: "td-course-dot" }),
-          n.courseCode || "Canvas"
+          n.courseCode || "Learn"
         ),
         h("span", { class: `td-badge td-badge--${catMeta.tone}`, text: catMeta.label }),
         scoreBadge,
@@ -146,7 +146,7 @@ export function createNotificationsView(
         ),
         extLink(
           n.url,
-          { class: "td-ann-open", attrs: { "aria-label": `Open in Canvas: ${n.title || "Update"}`, title: "Open in Canvas ↗" } },
+          { class: "td-ann-open", attrs: { "aria-label": `Open in Learn: ${n.title || "Update"}`, title: "Open in Learn ↗" } },
           icon("external", { size: 13 })
         )
       );
@@ -165,13 +165,13 @@ export function createNotificationsView(
         }
         const prose = h("div", { class: "td-prose" });
         if (isEmpty) {
-          prose.append(h("p", { class: "td-empty-desc", text: "Open in Canvas to view full details." }));
+          prose.append(h("p", { class: "td-empty-desc", text: "Open in Learn to view full details." }));
         } else {
           prose.append(fragment);
         }
         bodyEl.append(
           prose,
-          h("div", { class: "td-ann-foot" }, extLink(n.url, { class: "td-btn td-btn--sm" }, "Open in Canvas", icon("external", { size: 13 })))
+          h("div", { class: "td-ann-foot" }, extLink(n.url, { class: "td-btn td-btn--sm" }, "Open in Learn", icon("external", { size: 13 })))
         );
         li.append(bodyEl);
       }

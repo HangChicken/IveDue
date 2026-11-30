@@ -69,7 +69,7 @@ export function createSettingsView(ctx = {}) {
         id: inputId,
         checked: on,
         disabled: Boolean(c.accessRestricted) || ui.busy === "prefs",
-        attrs: { role: "switch", "aria-checked": on ? "true" : "false", title: c.accessRestricted ? "Canvas hasn’t opened this course yet" : "" },
+        attrs: { role: "switch", "aria-checked": on ? "true" : "false", title: c.accessRestricted ? "Learn hasn’t opened this course yet" : "" },
         dataset: { focusKey: `course:${id}` },
         on: { change: (ev) => toggleCourse(id, ev.target.checked) }
       })
@@ -189,7 +189,7 @@ export function createSettingsView(ctx = {}) {
         ),
         segmented("Dark mode on Learn", [
           { value: "off", label: "Off" },
-          { value: "auto", label: "Follow system" },
+          { value: "auto", label: "System" },
           { value: "schedule", label: "Scheduled" },
           { value: "on", label: "Always" }
         ], ["off", "auto", "schedule", "on"].includes(canvasDarkPref) ? canvasDarkPref : "auto", (v) => ctx.onPrefs({ canvasDarkMode: v }))
@@ -301,7 +301,7 @@ export function createSettingsView(ctx = {}) {
       h("button", {
         class: "td-btn td-btn--sm",
         attrs: { type: "button", disabled: ui.busy === "clear" ? true : null },
-        text: "Clear cached Canvas data",
+        text: "Clear cached Learn data",
         dataset: { focusKey: "clear:cache" },
         on: { click: () => ctx.onClearCache(false) }
       }),
@@ -340,8 +340,8 @@ export function createSettingsView(ctx = {}) {
 
   const faqItems = [
     [
-      "Why does Canvas still say “Missing” after my teammate submitted our group report?",
-      "If an assignment isn’t linked to a Canvas Group Set, only the uploader turns green. Check it off in IveDue to clear it locally."
+      "Why does Learn still say “Missing” after my teammate submitted our group report?",
+      "If an assignment isn’t linked to a group set on Learn, only the uploader turns green. Check it off in IveDue to clear it locally."
     ],
     [
       "Why does IveDue sometimes ask me to sign in?",
@@ -353,7 +353,7 @@ export function createSettingsView(ctx = {}) {
     ],
     [
       "Does IveDue ever see my Western/Ivey password or Duo 2FA?",
-      "No. It runs locally in Chrome using your existing Canvas session."
+      "No. It runs locally in Chrome using your existing Learn sign-in."
     ],
     [
       "How are course grades calculated when finals aren’t graded yet?",
@@ -361,7 +361,7 @@ export function createSettingsView(ctx = {}) {
     ],
     [
       "Which browsers are supported, and why not Incognito?",
-      "Chrome, Arc, Brave, and Edge. Incognito profiles don’t share your Canvas sign-in."
+      "Chrome, Arc, Brave, and Edge. Incognito profiles don’t share your Learn sign-in."
     ]
   ];
 

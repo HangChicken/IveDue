@@ -1145,12 +1145,22 @@ const TERMS_HTML = `<!DOCTYPE html>
 <main>
   <a class="back" href="/">${INLINE_MARK}<span>Back to IveDue</span></a>
   <h1>Terms of Use</h1>
-  <p class="muted">IveDue · Last updated November 29, 2026</p>
-  <p>IveDue is a free, open-source student tool provided “as is” under the <a href="https://github.com/HangChicken/IveDue/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>, without warranty of any kind.</p>
+  <p class="muted">IveDue · Last updated November 30, 2026</p>
+  <p>By installing or using IveDue you agree to these terms. If you don’t agree, uninstall it from <code>chrome://extensions</code>; nothing stays behind on any server.</p>
+  <h2>What IveDue is</h2>
+  <p>A free, open-source Chrome extension for Ivey students, provided “as is” under the <a href="https://github.com/HangChicken/IveDue/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>, without warranty of any kind. It reads Learn with your own signed-in session and keeps everything in your browser. See the <a href="/privacy">Privacy Policy</a> for exactly what it reads and stores.</p>
+  <h2>Actions taken for you</h2>
+  <p>IveDue books or cancels a Breakout Room only after you press Book or Cancel and confirm, and it does so through the room tool’s own buttons. Ivey’s booking rules, such as the two-hour daily limit, still apply, and the booking is yours. Check the tool’s My Bookings if anything looks wrong.</p>
   <h2>Academic responsibility</h2>
-  <p>Always check official deadlines, exam rooms and grading rules on Learn. Check-offs, course outline weights and what-if scores are personal planning aids and do not change any official record.</p>
+  <p>Always check official deadlines, exam rooms and grading rules on Learn. Check-offs, course outline weights and what-if scores are personal planning aids and do not change any official record. A missed deadline is never excused by what IveDue showed.</p>
+  <h2>Fair use</h2>
+  <p>Use IveDue only with your own Learn account, and don’t use it to get around Ivey or Western policies or to put unusual load on their systems.</p>
+  <h2>Limitation of liability</h2>
+  <p>To the extent the law allows, the author is not liable for any loss arising from using IveDue, including missed deadlines, lost bookings or incorrect grade estimates.</p>
   <h2>Non-affiliation</h2>
   <p>IveDue is an independent student project and is not affiliated with, endorsed by, or sponsored by Ivey Business School, Western University, or Instructure Inc.</p>
+  <h2>Changes and contact</h2>
+  <p>These terms may change as IveDue changes; the date above shows the latest version. Questions or problems: leave a note in the <a href="https://hangchicken.com/#guestbook" target="_blank" rel="noopener noreferrer">guestbook</a>.</p>
 </main>
 </body>
 </html>

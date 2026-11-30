@@ -225,7 +225,7 @@ function buildDrawer(entry, ctx, primary) {
         icon("alert", { size: 14 }),
         h("span", {
           class: "td-note-text",
-          text: "Canvas marks this as missing. If a teammate already submitted it, check it off locally."
+          text: "Learn marks this as missing. If a teammate already submitted it, check it off locally."
         })
       )
     );
@@ -237,7 +237,7 @@ function buildDrawer(entry, ctx, primary) {
         icon("check", { size: 14 }),
         h("span", {
           class: "td-note-text",
-          text: "Checked off locally — Canvas still shows this as unsubmitted."
+          text: "Checked off here. Learn still shows this as unsubmitted."
         })
       )
     );
@@ -340,7 +340,7 @@ function buildDrawer(entry, ctx, primary) {
         "button",
         {
           class: "td-btn td-btn--ghost",
-          attrs: { type: "button", title: "Follow Canvas submission status again" },
+          attrs: { type: "button", title: "Follow Learn’s submission status again" },
           dataset: { focusKey: `reset:${item.id}` },
           on: { click: () => ctx.onResetOverride(item.id) }
         },

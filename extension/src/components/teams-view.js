@@ -39,7 +39,7 @@ export function createTeamsView({
     { class: "td-teams-top" },
     h("p", {
       class: "td-muted td-grades-hint",
-      text: "Your Canvas Learning Teams and saved Breakout Room bookings in one place."
+      text: "Your Learning Teams and Breakout Room bookings."
     }),
     extLink(
       BREAKOUT_ROOMS_URL,
@@ -60,7 +60,7 @@ export function createTeamsView({
         h("p", {
           text: q
             ? `No Learning Teams match “${searchQuery.trim()}”.`
-            : "No Canvas Learning Teams found yet for your active courses."
+            : "No Learning Teams found yet for your active courses."
         })
       )
     );
@@ -115,7 +115,7 @@ export function createTeamsView({
                   )
                 )
               )
-            : h("p", { class: "td-muted td-pad", text: "Member details aren’t published on Canvas for this group." }),
+            : h("p", { class: "td-muted td-pad", text: "Member details aren’t published on Learn for this group." }),
           h(
             "div",
             { class: "td-team-actions" },
@@ -146,7 +146,7 @@ export function createTeamsView({
             extLink(
               grp.groupUrl,
               { class: "td-btn td-btn--sm" },
-              "Open in Canvas",
+              "Open in Learn",
               icon("external", { size: 12 })
             )
           )
@@ -164,12 +164,11 @@ export function createTeamsView({
     h(
       "div",
       { class: "td-bookings-head" },
-      h("h2", { class: "td-set-title", text: "Saved Breakout Room Bookings" }),
-      extLink(BREAKOUT_ROOMS_URL, { class: "td-link td-alloc-link" }, "Open Breakout Rooms ↗")
+      h("h2", { class: "td-set-title", text: "Your Breakout Room bookings" })
     ),
     h("p", {
       class: "td-set-desc",
-      text: "Bookings you log from the Breakout Rooms assistant appear here and on your Agenda & Calendar."
+      text: "Synced from Breakout Rooms each time you open it. They also appear on your Agenda and Calendar."
     }),
     bookings.length > 0
       ? h(

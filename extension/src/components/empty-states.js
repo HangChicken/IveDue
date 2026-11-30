@@ -23,7 +23,7 @@ export function firstRunState(v, { onRetry, large = false }) {
     : status === "offline"
       ? "You’re offline."
       : status === "error"
-        ? "Couldn’t refresh from Canvas."
+        ? "Couldn’t refresh from Learn."
         : "";
   return h("div", { class: cls }, icon("alert", { size: 20 }),
     reason ? h("p", { class: "td-empty-strong", text: reason }) : null,

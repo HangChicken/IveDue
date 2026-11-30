@@ -270,7 +270,7 @@ function computeOmniMatches(v, rawQ) {
     hits.unshift({
       kind: "url",
       url: BREAKOUT_ROOMS_URL,
-      badge: "Canvas",
+      badge: "Learn",
       title: "Breakout Rooms — Book a Room",
       meta: "Free rooms around your classes"
     });
@@ -297,7 +297,7 @@ function searchBox(v, ctl) {
         type: "search",
         value: q,
         attrs: {
-          placeholder: "session, slide, team, grade…",
+          placeholder: "Search…",
           "aria-label": "Search across courses, files, teams, and deadlines (press / to focus)",
           role: "combobox",
           "aria-expanded": latestOmniMatches.length ? "true" : "false"
@@ -688,7 +688,7 @@ function gradesView(v, ctl) {
         }
         ctl.ui.editingAllocCourseIds.delete(String(courseId));
         ctl.clearAllocDraft(courseId);
-        ctl.showToast(nextAlloc ? "Saved outline weights" : "Reset to Canvas defaults", "accent");
+        ctl.showToast(nextAlloc ? "Saved outline weights" : "Reset to Learn defaults", "accent");
       },
       onToggleHide: async (hideGrades) => {
         const res = await send({ type: "updatePrefs", prefs: { hideGrades }, resync: false });

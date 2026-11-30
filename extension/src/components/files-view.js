@@ -247,7 +247,7 @@ export function createFilesView({
       const checked = selectedFileIds.has(fid);
       const metaParts = [];
       if (file.sessionNumber != null) metaParts.push(`Session ${file.sessionNumber}`);
-      if (file.folderPath) metaParts.push(file.folderPath);
+      if (file.folderPath && file.folderPath !== metaParts[0]) metaParts.push(file.folderPath); // folder often just repeats "Session N"
       const sz = formatFileSize(file.size);
       if (sz) metaParts.push(sz);
       if (file.updatedAt) metaParts.push(formatShortDate(file.updatedAt, timeZone));

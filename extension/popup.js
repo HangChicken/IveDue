@@ -51,7 +51,7 @@ function render(v, ctl) {
         "button",
         {
           class: ["td-icon-btn", syncing && "is-busy"],
-          attrs: { type: "button", "aria-label": syncing ? "Syncing" : "Refresh from Canvas", title: syncing ? "Syncing…" : "Refresh", "aria-busy": syncing ? "true" : null },
+          attrs: { type: "button", "aria-label": syncing ? "Syncing" : "Refresh from Learn", title: syncing ? "Syncing…" : "Refresh", "aria-busy": syncing ? "true" : null },
           dataset: { focusKey: "refresh" },
           on: { click: () => ctl.refresh() }
         },
