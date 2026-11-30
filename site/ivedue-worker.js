@@ -1100,8 +1100,8 @@ const PRIVACY_HTML = `<!DOCTYPE html>
   </ul>
   <p>Optional page options on Learn (dark mode and a tidier sidebar) only change how pages look in your browser. IveDue never reads your password and never submits anything on Learn.</p>
 
-  <h2>Breakout Rooms (optional)</h2>
-  <p>If you click <strong>Connect Breakout Rooms</strong>, Chrome asks you to allow access to Ivey's room booking tool at <code>https://apps2.ivey.ca</code>. With that access, IveDue reads room availability for the next two weeks and your own bookings from the My Bookings page, so it can show free rooms around your classes and list your bookings. It makes a booking only when you press <strong>Book</strong> and then <strong>Confirm</strong> for a room and time you chose; it uses the tool's own booking step, so the tool's rules (such as 2 hours per day) still apply. It never books, retries, or deletes anything in the background. You can remove this access any time from Chrome's extension settings.</p>
+  <h2>Ivey tools: Breakout Rooms and Course Outline (optional)</h2>
+  <p>If you click <strong>Connect Breakout Rooms</strong>, Chrome asks you to allow access to Ivey's room booking tool at <code>https://apps2.ivey.ca</code>. With that access, IveDue reads room availability for the next two weeks and your own bookings from the My Bookings page, so it can show free rooms around your classes and list your bookings. It makes a booking only when you press <strong>Book</strong> and then <strong>Confirm</strong> for a room and time you chose; it uses the tool's own booking step, so the tool's rules (such as 2 hours per day) still apply. It never books, retries, or deletes anything in the background. The same access lets IveDue read the "% of Grade" table on a Course Outline you open, to fill in the Class Contribution weight in Grades (never overwriting one you typed), and show Ivey's tool pages in dark mode. You can remove this access any time from Chrome's extension settings.</p>
 
   <h2>Where the data is stored</h2>
   <ul>
@@ -1122,9 +1122,9 @@ const PRIVACY_HTML = `<!DOCTYPE html>
   <ul>
     <li><code>storage</code>: save your due list and settings locally.</li>
     <li><code>alarms</code>: refresh in the background at most every 20 minutes.</li>
-    <li><code>scripting</code>: after you connect Breakout Rooms, run the room finder on the room booking tool only.</li>
+    <li><code>scripting</code>: after you connect Ivey tools, run IveDue's scripts on Ivey's tool pages (<code>apps2.ivey.ca/lti/*</code>) only.</li>
     <li>Host access to Learn: read your Canvas data with your existing sign-in.</li>
-    <li>Optional host access to <code>https://apps2.ivey.ca</code>: only if you connect Breakout Rooms; reads availability and your bookings.</li>
+    <li>Optional host access to <code>https://apps2.ivey.ca</code>: only if you connect; reads room availability, your bookings, and course outline weights.</li>
   </ul>
 
   <h2>Limited Use</h2>

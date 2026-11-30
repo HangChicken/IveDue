@@ -375,6 +375,17 @@ function roomsTool(url, req, res) {
     });
   }
   if (p === "/lti/roombooking/mybookings/mybookings") return html(res, myBookingsPage());
+  if (p === "/lti/courseoutline/provider/tool") {
+    // Ivey Course Outline tool (shape from the 9084 IEF outline, Nov 2026)
+    return html(res, `<!doctype html><html><head><meta charset="utf-8"><style>body{font-family:Lato,Arial;margin:0;padding:24px 40px;color:#333;background:#fff}h2{font-weight:400;border-bottom:1px solid #ccc}.card{background:#f7f7f7;border:1px solid #ddd;border-radius:6px;padding:12px;margin:8px 0}table{border-collapse:collapse;width:100%}th{background:#00473a;color:#fff;text-align:left;padding:8px}td{border:1px solid #ddd;padding:8px}</style></head><body><div class="lti-wrapper">
+<h2>Ivey Essentials Finance 9084\u20102 IEF</h2><div class="card"><b>Faculty</b><br>Name: Instructor</div>
+<h2>Evaluation Components</h2><p>The grade in this course is a composite of class contribution, an individual assessment and a group project.</p>
+<table><tr><th>Component</th><th>Description</th><th>Type</th><th>% of Grade</th></tr>
+<tr><td>Contribution</td><td>Individual Class Contribution</td><td>Participation</td><td>35%</td></tr>
+<tr><td>Individual Assessment</td><td>Individual Assessment</td><td>Quiz</td><td>25%</td></tr>
+<tr><td>Group Project</td><td>Group Project (joint with Leadership and Operations)</td><td>Team Assignment</td><td>40%</td></tr>
+<tr><td><b>Total:</b></td><td colspan="2"></td><td><b>100%</b></td></tr></table></div></body></html>`);
+  }
   res.writeHead(404); res.end();
 }
 
@@ -412,8 +423,11 @@ const server = https.createServer(
     if (url.pathname === "/" || url.pathname === "/dashboard") return html(res, dashboard());
     if (url.pathname === "/calendar") return html(res, calendarPage());
     let m;
-    if ((m = url.pathname.match(/^\/courses\/(\d+)/))) return html(res, coursePage(m[1]));
     if (/^\/accounts\/1\/external_tools\/735/.test(url.pathname)) return html(res, breakoutPage());
+    if ((m = url.pathname.match(/^\/courses\/(\d+)\/external_tools\/763/)))
+      return html(res, page({ title: "Course Outline", active: "courses", crumbs: "Course Outline", bodyClass: "full-width",
+        body: `<div class="tool_content_wrapper"><iframe src="https://apps2.ivey.ca/lti/CourseOutline/provider/tool" name="tool_content_567" class="tool_launch" title="Course Outline" style="height: 606px; width: 100%; border: 0;"></iframe></div>` }));
+    if ((m = url.pathname.match(/^\/courses\/(\d+)/))) return html(res, coursePage(m[1]));
     return html(res, page({ title: "Canvas", active: "", body: `<h1>${url.pathname}</h1><p>Simulated page.</p>` }));
   }
 );

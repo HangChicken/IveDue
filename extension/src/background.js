@@ -33,12 +33,26 @@ let lastCanvasTabSyncAt = 0;
 export const ROOMS_ORIGINS = ["https://apps2.ivey.ca/*"];
 const ROOMS_MATCHES = ["https://apps2.ivey.ca/lti/RoomBooking/*"];
 const ROOMS_SCRIPTS = [
+  // All Ivey tool pages: dark theme + Course Outline weights. Same optional host as Breakout Rooms.
+  { id: "ivedue-ivey-tools", matches: ["https://apps2.ivey.ca/lti/*"], js: ["src/content/dark-pref.js", "src/content/ivey-tools.js"], css: ["src/content/ivey-tools.css"], allFrames: true, runAt: "document_idle" },
   { id: "ivedue-rooms", matches: ROOMS_MATCHES, js: ["src/content/dark-pref.js", "src/content/rooms-tool.js"], css: ["src/content/rooms-tool.css"], allFrames: true, runAt: "document_idle" },
   { id: "ivedue-rooms-main", matches: ROOMS_MATCHES, js: ["src/content/rooms-main.js"], allFrames: true, runAt: "document_idle", world: "MAIN" }
 ];
 
 // Messages a learn.ivey.ca / Breakout tool content script may send; everything else is extension-page only.
-export const CONTENT_SCRIPT_MESSAGES = new Set(["roomsAccess", "requestRoomsAccess", "syncRoomBookings", "updatePrefs"]);
+export const CONTENT_SCRIPT_MESSAGES = new Set(["roomsAccess", "requestRoomsAccess", "syncRoomBookings", "updatePrefs", "saveOutlineWeights"]);
+
+/** Catalog course for an outline code like "9084-2": exact section first, then the course number; newest wins. */
+export function pickOutlineCourse(courses, code) {
+  const [num] = String(code || "").split("-");
+  if (!/^\d{4}$/.test(num)) return null;
+  const list = (Array.isArray(courses) ? courses : []).filter((c) => c && c.id != null && !c.accessRestricted);
+  const byId = (a, b) => Number(b.id) - Number(a.id);
+  const exact = list.filter((c) => String(c.courseCode || "").startsWith(code)).sort(byId);
+  if (exact.length) return exact[0];
+  const loose = list.filter((c) => new RegExp("(^|\\D)" + num + "(\\D|$)").test(`${c.courseCode || ""} ${c.name || ""}`)).sort(byId);
+  return loose[0] || null;
+}
 
 export function isAllowedSender(message, sender, extensionId) {
   if (!sender || sender.id !== extensionId) return false;
@@ -284,6 +298,30 @@ export async function handleRuntimeMessage(
       const state = await storage.replaceRoomBookings(message.bookings);
       await onStateMutated();
       return { ok: true, count: state[STORAGE_KEYS.TERM_ROOM_BOOKINGS].length };
+    }
+
+    case "saveOutlineWeights": {
+      const contribution = Number(message.contribution);
+      if (!Number.isFinite(contribution) || contribution < 0 || contribution > 100) return { ok: false, error: "Bad weights" };
+      const state = await storage.getFullState();
+      const course = pickOutlineCourse(state[STORAGE_KEYS.CATALOG_COURSES], String(message.courseCode || ""));
+      if (!course) return { ok: false, error: "No matching course" };
+      const allocs = state[STORAGE_KEYS.GRADE_ALLOCATIONS] || {};
+      const existing = allocs[String(course.id)];
+      if (existing && existing.source !== "outline") return { ok: true, skipped: "manual" }; // never overwrite what the user typed
+      if (!contribution) return { ok: true, skipped: "no contribution" };
+      const outline = (Array.isArray(message.components) ? message.components : []).slice(0, 12).map((c) => ({
+        name: String(c?.name || "").slice(0, 80),
+        percent: Number(c?.percent) || 0
+      }));
+      await storage.updatePrefs({
+        gradeAllocationPatch: {
+          courseId: course.id,
+          allocation: { ...(existing || {}), contributionWeight: contribution, source: "outline", outline }
+        }
+      });
+      await onStateMutated();
+      return { ok: true, courseId: String(course.id), contribution };
     }
 
     case "saveRoomBooking": {

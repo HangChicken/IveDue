@@ -27,7 +27,7 @@ BREAKOUT ROOMS
 ALSO INCLUDED
 • Updates: posted grades, instructor feedback, due date changes, announcements and Inbox previews in one feed.
 • Learning Teams: copy your teammates' names and emails.
-• Grades: current grade from graded work, what-if scores, and the average you need for a target grade. Hide grades in class with one switch.
+• Grades: current grade from graded work, what-if scores, and the average you need for a target grade. Open a Course Outline once and its Class Contribution weight is filled in. Hide grades in class with one switch.
 • Check off group work a teammate already submitted, so it stops showing as missing.
 • Learn page options: dark mode (including the calendar) and a tidier sidebar.
 
@@ -43,9 +43,9 @@ Independent student project. Not affiliated with, endorsed by, or sponsored by I
 |---|---|
 | `storage` | Saves the user's deadlines, check-offs and settings on their computer. |
 | `alarms` | Refreshes deadlines in the background every 20 minutes. |
-| `scripting` | After the user connects Breakout Rooms, registers the room finder script for the Ivey room booking tool only (apps2.ivey.ca/lti/RoomBooking/*). |
+| `scripting` | After the user clicks Connect (on the Breakout Rooms or Course Outline page) and approves the optional apps2.ivey.ca access, registers IveDue's scripts for Ivey's tool pages only (apps2.ivey.ca/lti/*): the room finder, the course outline weight reader, and dark mode for those pages. |
 | Host `https://learn.ivey.ca/*` | Reads the user's courses, deadlines, files and grades from Ivey's Canvas with their existing sign-in, and applies the optional page options (dark mode, sidebar). |
-| Optional host `https://apps2.ivey.ca/*` | Requested only when the user clicks Connect on the Breakout Rooms page. Reads room availability and the user's own bookings from Ivey's room booking tool so it can show free rooms around their classes. It makes a booking only when the user presses Book and then Confirm for a room and time they chose, through the tool's own booking step; it never books, retries, or deletes in the background. |
+| Optional host `https://apps2.ivey.ca/*` | Requested only when the user clicks Connect on the Breakout Rooms or Course Outline page. Also reads the "% of Grade" table of a course outline the user opens, to fill in the Class Contribution weight. Reads room availability and the user's own bookings from Ivey's room booking tool so it can show free rooms around their classes. It makes a booking only when the user presses Book and then Confirm for a room and time they chose, through the tool's own booking step; it never books, retries, or deletes in the background. |
 
 ## Store metadata
 - **Website**: `https://ivedue.hangchicken.com`

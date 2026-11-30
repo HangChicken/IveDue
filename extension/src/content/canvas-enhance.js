@@ -84,48 +84,12 @@
     if (on && document.body) queueSweep(document.body);
   }
 
-  // Canvas mixes old pages with InstUI widgets whose class names are generated, so a selector list
-  // always misses some. After paint, mark anything still near-white (or with near-black text).
+  // Near-white sweep lives in dark-pref.js (shared with Ivey tool pages).
   var SWEEP_SKIP = "#header,#header *,img,video,canvas,iframe,svg,picture,.tox,.tox *,.ic-avatar,.ic-avatar *,.ivedue-bo-bar,.ivedue-bo-bar *,.ic-DashboardCard__header_hero";
-  var sweepQueue = [];
-  var sweepScheduled = false;
-
-  function luminance(color) {
-    var m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(color || "");
-    if (!m || (m[4] !== undefined && Number(m[4]) < 0.5)) return null;
-    return (0.2126 * m[1] + 0.7152 * m[2] + 0.0722 * m[3]) / 255;
-  }
-
-  function sweepNode(node) {
-    if (node.nodeType !== 1 || node.matches(SWEEP_SKIP)) return;
-    var cs = window.getComputedStyle(node);
-    var bg = luminance(cs.backgroundColor);
-    if (bg !== null && bg > 0.82 && cs.backgroundImage === "none") node.setAttribute("data-ivedue-surface", "");
-    var fg = luminance(cs.color);
-    if (fg !== null && fg < 0.35) node.setAttribute("data-ivedue-ink", "");
-    var line = luminance(cs.borderTopColor);
-    if (line !== null && line > 0.7 && cs.borderTopStyle !== "none" && parseFloat(cs.borderTopWidth) > 0) node.setAttribute("data-ivedue-line", "");
-  }
-
-  function runSweep() {
-    sweepScheduled = false;
-    if (document.documentElement.getAttribute("data-ivedue-dark") !== "on") return (sweepQueue = []);
-    var roots = sweepQueue.splice(0);
-    for (var i = 0; i < roots.length; i += 1) {
-      if (!roots[i].isConnected) continue;
-      sweepNode(roots[i]);
-      var all = roots[i].getElementsByTagName("*");
-      for (var j = 0; j < all.length; j += 1) sweepNode(all[j]);
-    }
-  }
-
   function queueSweep(root) {
-    sweepQueue.push(root);
-    if (sweepScheduled) return;
-    sweepScheduled = true;
-    if (window.requestIdleCallback) window.requestIdleCallback(runSweep, { timeout: 500 });
-    else window.setTimeout(runSweep, 200);
+    if (typeof window.__ivedueQueueSweep === "function") window.__ivedueQueueSweep(root, SWEEP_SKIP);
   }
+
   if (systemDark && systemDark.addEventListener) systemDark.addEventListener("change", applyDarkMode);
 
   // ---- Global Navigation: fold secondary tools behind "More" ----
@@ -194,20 +158,30 @@
     return BREAKOUT_HREF_RE.test(window.location.href);
   }
 
+  // Course Outline (tool 763) and Session Summary (731) are Ivey tools on the same optional host.
+  function isOutlinePage() {
+    return /\/courses\/\d+\/external_tools\/763\b/.test(window.location.pathname);
+  }
+  function isIveyToolPage() {
+    return isBreakoutPage() || isOutlinePage() || /\/external_tools\/731\b/.test(window.location.pathname);
+  }
+
   function renderBreakoutPrompt() {
     var existing = document.getElementById("ivedue-bo-bar");
     var dismissed = false;
     try {
       dismissed = window.sessionStorage.getItem("ivedue:bo-dismissed") === "1";
     } catch (_e) {}
-    if (!prefs.breakout || !isBreakoutPage() || ui.roomsGranted !== false || dismissed) {
+    var promptHere = (prefs.breakout && isBreakoutPage()) || isOutlinePage();
+    if (!promptHere || ui.roomsGranted !== false || dismissed) {
       if (existing) existing.remove();
       return;
     }
     var mount = document.getElementById("content") || document.querySelector("main");
     if (!mount) return;
 
-    var connect = el("button", { class: "ivedue-bo-btn ivedue-bo-btn--primary", type: "button", text: "Connect Breakout Rooms" });
+    var outline = isOutlinePage();
+    var connect = el("button", { class: "ivedue-bo-btn ivedue-bo-btn--primary", type: "button", text: outline ? "Connect Ivey tools" : "Connect Breakout Rooms" });
     connect.addEventListener("click", function () {
       // No await before sendMessage: Chrome needs this click to show its permission prompt.
       sendMessage({ type: "requestRoomsAccess" }).then(function (res) {
@@ -229,10 +203,12 @@
 
     var bar = el("section", { id: "ivedue-bo-bar", class: "ivedue-bo-bar", "aria-label": "IveDue room finder" }, [
       el("div", { class: "ivedue-bo-copy" }, [
-        el("strong", { text: "See two weeks of free rooms next to your classes." }),
+        el("strong", { text: outline ? "Let IveDue read this outline’s grade weights." : "See two weeks of free rooms next to your classes." }),
         el("span", {
           class: "ivedue-bo-sub",
-          text: ui.status || "IveDue needs one-time access to the room booking tool. It books only when you press Book and confirm."
+          text: ui.status || (outline
+            ? "One-time access to Ivey’s tools (outlines, Breakout Rooms). IveDue copies the Class Contribution share into Grades and darkens these pages."
+            : "IveDue needs one-time access to the room booking tool. It books only when you press Book and confirm.")
         })
       ]),
       el("div", { class: "ivedue-bo-actions" }, [connect, later])
@@ -242,7 +218,7 @@
   }
 
   function refreshBreakout() {
-    if (!prefs.breakout || !isBreakoutPage()) return renderBreakoutPrompt();
+    if (!isIveyToolPage()) return renderBreakoutPrompt();
     if (ui.roomsAsked) return renderBreakoutPrompt();
     ui.roomsAsked = true;
     sendMessage({ type: "roomsAccess" }).then(function (res) {

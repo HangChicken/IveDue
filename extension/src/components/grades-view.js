@@ -104,7 +104,7 @@ export function createGradesView({
       ),
       h("p", {
         class: "td-grade-help-a",
-        text: "Missing Class Contribution weights? Expand a course and click Course outline weights to set them locally."
+        text: "Open a course’s Course Outline tab on Learn once and IveDue copies the Class Contribution share in (Ivey tools must be connected). You can also type it under Course outline weights."
       })
     )
   );
@@ -133,7 +133,9 @@ export function createGradesView({
     const standing = computeCourseStanding(course, whatIfScores, courseAlloc);
     const expanded = expandedCourseIds.has(cid) || Boolean(q);
     const editingAlloc = editingAllocCourseIds.has(cid);
-    const syllabusUrl = `https://learn.ivey.ca/courses/${encodeURIComponent(cid)}/assignments/syllabus`;
+    // Ivey's Course Outline tool is external tool 763 in every course.
+    const outlineUrl = `https://learn.ivey.ca/courses/${encodeURIComponent(cid)}/external_tools/763`;
+    const fromOutline = courseAlloc?.source === "outline";
 
     const progressRatio = standing.weighted
       ? standing.totalWeight > 0
@@ -277,8 +279,9 @@ export function createGradesView({
             "div",
             { class: "td-alloc-head" },
             h("strong", { text: "Course outline weights" }),
-            extLink(syllabusUrl, { class: "td-link td-alloc-link" }, "Open syllabus ↗")
+            extLink(outlineUrl, { class: "td-link td-alloc-link" }, "Open course outline ↗")
           ),
+          fromOutline ? h("p", { class: "td-muted td-alloc-desc", text: "Filled in from the course outline. Editing it here keeps your version." }) : null,
           h("p", {
             class: "td-muted td-alloc-desc",
             text: "Enter Class Contribution % (e.g. 35) to automatically allocate the remaining 65% across Canvas work."
@@ -545,12 +548,12 @@ export function createGradesView({
               on: { click: () => onToggleAllocEditor(cid) }
             },
             icon("settings", { size: 13 }),
-            standing.hasCustomAllocation ? "Edit outline weights" : "Course outline weights"
+            standing.hasCustomAllocation ? (fromOutline ? "Outline weights (from outline)" : "Edit outline weights") : "Course outline weights"
           ),
           h(
             "div",
             { class: "td-grade-foot-links" },
-            extLink(syllabusUrl, { class: "td-btn td-btn--ghost td-btn--sm" }, "Syllabus", icon("external", { size: 13 })),
+            extLink(outlineUrl, { class: "td-btn td-btn--ghost td-btn--sm" }, "Course outline", icon("external", { size: 13 })),
             extLink(course.gradesUrl, { class: "td-btn td-btn--sm" }, "Canvas Gradebook", icon("external", { size: 13 }))
           )
         )

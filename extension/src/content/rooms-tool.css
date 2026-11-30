@@ -150,49 +150,12 @@ html[data-ivedue-dark="on"] .ivedue-rooms {
   #selectRoom td.selectRoomCell.ivedue-pick { animation: none; }
 }
 
-/* Dark mode for the tool page itself (follows IveDue's Canvas dark setting) */
-html[data-ivedue-dark="on"] {
-  color-scheme: dark;
-  --iv-d0: #121413;
-  --iv-d1: #181a19;
-  --iv-d2: #1f2220;
-  --iv-dl: #2a2e2c;
-}
-html[data-ivedue-dark="on"][data-ivedue-tone="dim"] { --iv-d0: #22262a; --iv-d1: #2a2e33; --iv-d2: #32373c; --iv-dl: #41474d; }
-html[data-ivedue-dark="on"] body,
-html[data-ivedue-dark="on"] .lti-wrapper { background: var(--iv-d0) !important; color: #eceee9 !important; }
-html[data-ivedue-dark="on"] h1,
-html[data-ivedue-dark="on"] h2,
-html[data-ivedue-dark="on"] p,
-html[data-ivedue-dark="on"] span,
-html[data-ivedue-dark="on"] td,
-html[data-ivedue-dark="on"] th { color: #eceee9; }
-html[data-ivedue-dark="on"] .header-bar,
-html[data-ivedue-dark="on"] .navBarBottom { border-color: var(--iv-dl) !important; background: transparent !important; }
-html[data-ivedue-dark="on"] .btn,
-html[data-ivedue-dark="on"] .btn-default {
-  background: var(--iv-d2) !important;
-  color: #eceee9 !important;
-  border-color: #3a403d !important;
-  background-image: none !important;
-}
-html[data-ivedue-dark="on"] .ic-Table,
-html[data-ivedue-dark="on"] .ic-Table td,
-html[data-ivedue-dark="on"] .ic-Table th { background-color: var(--iv-d0) !important; border-color: var(--iv-dl) !important; }
+/* Grid colours in dark mode (page theme itself: ivey-tools.css) */
 html[data-ivedue-dark="on"] #selectRoom td.selectRoomCell { background-color: #3a3f3c !important; }
 html[data-ivedue-dark="on"] #selectRoom td.selectRoomCell.bookableRoom { background-color: #0f6b58 !important; }
 html[data-ivedue-dark="on"] #selectRoom td.selectRoomCell.ivedue-busy {
   background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.22) 0 3px, transparent 3px 7px) !important;
 }
-html[data-ivedue-dark="on"] .ui-datepicker,
-html[data-ivedue-dark="on"] .ui-widget-content,
-html[data-ivedue-dark="on"] .ui-datepicker-header,
-html[data-ivedue-dark="on"] .ig-header,
-html[data-ivedue-dark="on"] .ig-row { background: var(--iv-d1) !important; color: #eceee9 !important; border-color: var(--iv-dl) !important; }
-html[data-ivedue-dark="on"] .ui-datepicker td a,
-html[data-ivedue-dark="on"] .ui-datepicker td span { background: var(--iv-d2) !important; color: #eceee9 !important; border-color: var(--iv-dl) !important; }
-html[data-ivedue-dark="on"] .ui-datepicker td.ui-datepicker-unselectable span { color: #5f655f !important; }
-html[data-ivedue-dark="on"] .ui-datepicker td a.ui-state-active { background: #0f5c4d !important; color: #fff !important; }
 
 /* v1.4.1: ranked slots, room chooser, one-click booking */
 .ivedue-slot.is-best { border-color: var(--iv-accent); }
