@@ -246,20 +246,47 @@
     return parseAvailability(new DOMParser().parseFromString(await res.text(), "text/html"));
   }
 
+  // The tool takes ~2 s per day. Show the last answer (kept 15 min in this tab's sessionStorage)
+  // straight away, then refresh every day in the background, 4 at a time.
+  const CACHE_KEY = "ivedue:rooms:v1";
+  const CACHE_MS = 15 * 60 * 1000;
+  function readCache() {
+    try {
+      const c = JSON.parse(sessionStorage.getItem(CACHE_KEY) || "{}");
+      return c && typeof c === "object" ? c : {};
+    } catch (_e) {
+      return {};
+    }
+  }
+  function writeCache(k, a) {
+    try {
+      const c = readCache();
+      c[k] = { t: Date.now(), a };
+      sessionStorage.setItem(CACHE_KEY, JSON.stringify(c));
+    } catch (_e) {}
+  }
+
   async function prefetchDays() {
-    const queue = ui.days.filter((k) => !ui.avail[k]);
+    const cache = readCache();
+    for (const k of ui.days) {
+      const hit = cache[k];
+      if (!ui.avail[k] && hit && Date.now() - hit.t < CACHE_MS) ui.avail[k] = hit.a;
+    }
+    render();
+    const queue = ui.days.filter((k) => !(k === ui.dateKey && ui.avail[k] && ui.avail[k].live));
     const worker = async () => {
       while (queue.length) {
         const k = queue.shift();
         try {
-          ui.avail[k] = await fetchDay(k);
+          ui.avail[k] = Object.assign(await fetchDay(k), { live: true });
+          writeCache(k, ui.avail[k]);
         } catch (_e) {
-          ui.avail[k] = { rooms: [], bookedMinutes: 0, failed: true };
+          if (!ui.avail[k]) ui.avail[k] = { rooms: [], bookedMinutes: 0, failed: true };
         }
         render();
       }
     };
-    await Promise.all([worker(), worker()]);
+    await Promise.all([worker(), worker(), worker(), worker()]);
   }
 
   async function syncBookings(root) {
@@ -577,7 +604,7 @@
     if (!document.getElementById("selectRoom")) return;
     initDays();
     const current = parseAvailability(document.getElementById("selectRoom"));
-    if (current.rooms.length && ui.dateKey === todayKey()) ui.avail[ui.dateKey] = current;
+    if (current.rooms.length && ui.dateKey === todayKey()) ui.avail[ui.dateKey] = Object.assign(current, { live: true });
     decorateGrid();
     render();
     prefetchDays();

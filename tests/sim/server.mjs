@@ -361,7 +361,9 @@ function roomsTool(url, req, res) {
   }
   if (p === "/lti/roombooking/provider/selectroom") {
     if (!req.headers.token) { res.writeHead(401); return res.end(); }
-    return html(res, selectRoomPartial(url.searchParams.get("day"), Number(url.searchParams.get("startHour")) || 6));
+    // SIM_SELECTROOM_MS mimics the real tool's ~2 s per day (measured Nov 30, 2026)
+    const body = selectRoomPartial(url.searchParams.get("day"), Number(url.searchParams.get("startHour")) || 6);
+    return setTimeout(() => html(res, body), Number(process.env.SIM_SELECTROOM_MS || 0));
   }
   if (p === "/lti/roombooking/provider/addroombooking" && req.method === "POST") {
     let body = "";
