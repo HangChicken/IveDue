@@ -33,7 +33,8 @@
 - 官网缓存已更新：`site/ivedue-worker.js` 将 `/`, `/demo.js`, `/privacy`, `/terms` 设为 `public, max-age=0, must-revalidate` 并启用 `/demo.js?v=1.3.0`，确保每次部署官网秒生效；测试 `141/141` 通过；`ivedue-v1.3.0.zip`（185 KB）本地就绪；官网与 `/ivedue-demo.mp4` 已部署至 `https://ivedue.hangchicken.com` 并验证 HTTP `200`。
 
 ## Next
-- 已打包待上线（Steve 手动）：`ivedue-v1.4.0.zip` 上传 Chrome Web Store；官网（含 6C 重设计）由 Steve 部署。**v1.4.0 尚未在真实 Learn 上实测**，上线后优先看 Breakout Connect、日历暗黑、新/旧 Dashboard、侧栏收起。
+- 2026-11-29 已发布：`main` 已推送（`88d0aea`）；官网 6C 已部署到 `https://ivedue.hangchicken.com`（Worker 版本 `f365f1fb`，首页/隐私页/字体/`demo.js?v=1.4.0` 均 200）。`ivedue-v1.4.0.zip` 在项目根目录，由 Steve 上传商店（权限说明见 `docs/STORE-LISTING.md`）。主文件夹旧的未提交热修已备份在 stash `ivedue-hotfix-backup-20261129-pre-v140`（内容与 `1da99b5` 相同，确认无误后可删）。
+- 官网控制台有一条 Cloudflare Web Analytics 信标被本站 CSP 拦截的报错：无害，且符合"无分析"承诺；想消掉就在 Cloudflare 面板关闭该域名的 Web Analytics。**v1.4.0 尚未在真实 Learn 上实测**，上线后优先看 Breakout Connect、日历暗黑、新/旧 Dashboard、侧栏收起。
 - 待 Steve：商店后台勾选 Personal communications，并按 `docs/STORE-LISTING.md` 填 `scripting` 与可选 `apps2.ivey.ca` 的权限说明。
 - 已拍板、额度刷新后再做（按顺序）：
   1. 5B 插件 Today 优先信息架构（先出图再做；插件界面这轮未改）。
