@@ -4,3 +4,6 @@ node_modules/
 *.zip
 video/.hyperframes/
 tests/sim/certs/
+tests/sim/e2e/shots/
+tests/sim/e2e/ext-*/
+tests/sim/e2e/profile-*/
