@@ -1,6 +1,7 @@
 主写手：Antigravity
 
 ## Status
+- 2026-11-29（分支 `claude/focused-turing-0c35c9`，**未推送、未部署**）：官网按 Steve 选定的方向 6C（等宽 + 像素）重做并重写文案（决定 8A）。`site/ivedue-worker.js`：自绘 5×7 像素标题字、Geist Mono 正文（`site/public/fonts/`）、常驻 Ivey 绿 LCD Deck 窗口；Deck 四页改为 Agenda → Session prep → Course files（勾选文件实时重建 ZIP 目录树）→ Breakout rooms（当日时间轴 + 1h/2h 空档切换）；文案统一叫 Learn、去掉 London 标签与换季宣传（只留一条 FAQ）、Missing / 时区 / 成绩各一行；隐私页与条款页同一套字体配色，`learn.ivey.ca` 只在隐私页出现一次。`npm test` 141/141；桌面 1440 与手机 375/390 已截图自检。
 - 2026-11-28（`v1.3.0` Milestone A+B+C 全量落地：**已推送 `origin/main` 并部署官网 `https://ivedue.hangchicken.com`，待 Steve 手动上传 `ivedue-v1.3.0.zip` 至 Chrome Web Store**）：
   1. **Milestone A — 插件本体能力全面补齐（零新增权限）**：
      - **Course Files 全局搜索 + 一键批量 ZIP 打包**（`files-view.js` / `zip-packager.js` + 本地 vendored `fflate@0.8.3`）：支持按课程与扩展名（PDF/Slides/Excel/Docs）筛选，兼容关闭 Files 页的课程回退扫描模块 `File` 项，按 `<课程>/<Session或目录>/<文件名>` 打包 `.zip` 并单独列出被跳过文件直链。
@@ -19,6 +20,7 @@
 - 官网缓存已更新：`site/ivedue-worker.js` 将 `/`, `/demo.js`, `/privacy`, `/terms` 设为 `public, max-age=0, must-revalidate` 并启用 `/demo.js?v=1.3.0`，确保每次部署官网秒生效；测试 `141/141` 通过；`ivedue-v1.3.0.zip`（185 KB）本地就绪；官网与 `/ivedue-demo.mp4` 已部署至 `https://ivedue.hangchicken.com` 并验证 HTTP `200`。
 
 ## Next
+- 官网 6C：等 Steve 看过再合并、部署；如同意下载 Departure Mono（OFL），可把正文换掉 Geist Mono（检测器标为常见字体）。`/ivedue-demo.mp4` 将由另一会话替换，弹窗位已保留。
 - 待 Steve 完成与反馈：
   1. 等待 Chrome Web Store `v1.2.0` 审核通过，并结合 Steve 整理在 Obsidian 的问题清单修复打磨后再一并发布 `v1.3.x`。
 - 后续迭代安排：

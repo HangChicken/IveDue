@@ -18,3 +18,4 @@
 - 2026-11-28 · 本地vendored引入 `fflate@0.8.3`（MIT）实现纯前端 Course Files 多课批量打包 `.zip`，对关闭 `/files` 权限的课程自动回退扫描模块 `File` 条目，并保持单个 50MB / 整包 200MB 上限与跳过列表回退。
 - 2026-11-28 · Canvas 页面增强采用 `https://learn.ivey.ca/*` 声明式只读 Content Script（零新增权限、零 `innerHTML`、三模块全部独立开关），包含炭黑深色模式、左侧导航短标签+二次折叠，以及 Breakout Rooms（`external_tools/735`）当日 2 小时空闲推荐与日程写入；明确剔除个人自定义任务、全站 `⌘K`、PDF 宽屏直链与讨论区草稿。
 - 2026-11-28 · 官网与扩展工作区融合 `uwloo.ca` 炭黑/暖纸+Ivey翡翠绿2px底线排印与 `ivey /` 瞬时跨模块搜索，同时使用 HyperFrames + FFmpeg 生成 24 秒 faststart MP4（513KB）通过 Workers `assets` 按需弹窗懒加载托管。
+- 2026-11-29 · 官网改为 6C 等宽 + 像素：标题用服务端自绘 5×7 像素字 SVG（真实文字留在 `.sr-only`），正文用本地已有的 Geist Mono（OFL），框线图用系统等宽 · 不下载新字体也能做出像素标题；Geist 子集缺 box-drawing 字形，混排会错列。Deck 去掉成绩模拟和 Updates 页，换成 Course files ZIP 与 Breakout rooms，以符合「deadlines → session prep → files → rooms」的顺序。

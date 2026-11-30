@@ -3,19 +3,20 @@ import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import worker from "../site/ivedue-worker.js";
 
-test("site worker serves distinctive editorial IveDue site with animated flip-deck, Contribution sim, WCAG contrast, and clean copy", async () => {
+test("site worker serves the mono + pixel IveDue site with flip deck, clean copy and working demo widgets", async () => {
   const homeRes = await worker.fetch(new Request("https://ivedue.hangchicken.com/"));
   assert.equal(homeRes.status, 200);
   assert.match(homeRes.headers.get("content-type"), /text\/html/);
   assert.equal(homeRes.headers.get("cache-control"), "public, max-age=0, must-revalidate");
-  assert.match(homeRes.headers.get("content-security-policy"), /script-src 'self'/);
+  const csp = homeRes.headers.get("content-security-policy");
+  assert.match(csp, /script-src 'self'/);
+  assert.match(csp, /media-src 'self'/);
+  assert.match(csp, /font-src 'self'/);
   const html = await homeRes.text();
-  assert.match(html, /\/demo\.js\?v=1\.3\.0/);
-  assert.match(
-    html,
-    /<title>IveDue — Free Ivey Canvas Due Tracker, Grade Tracker &amp; Session Hub<\/title>/
-  );
-  assert.match(html, /Built for how Ivey courses <em>actually<\/em> run\./);
+  assert.match(html, /\/demo\.js\?v=1\.4\.0/);
+  assert.match(html, /<title>IveDue — Ivey deadlines, session prep and course files in one list<\/title>/);
+  assert.match(html, /<h1><span class="sr-only">Every Ivey deadline in one list<\/span>/);
+  assert.match(html, /class="pxw"/);
   assert.match(html, /Common questions/);
   assert.match(html, /Class Contribution/);
   assert.match(html, /FAQPage/);
@@ -24,9 +25,11 @@ test("site worker serves distinctive editorial IveDue site with animated flip-de
   assert.match(html, /fflate/);
   assert.match(html, /Watch 24s demo/);
   assert.match(html, /Copy store link/);
-  assert.match(homeRes.headers.get("content-security-policy"), /media-src 'self'/);
+  assert.match(html, /closedby="any"/);
   assert.doesNotMatch(html, /wattodue/i);
-  assert.doesNotMatch(html, /Never miss an Ivey deadline again/i);
+  assert.doesNotMatch(html, /learn\.ivey\.ca/i);
+  assert.doesNotMatch(html, /London|rollover|Winter|term switching/i);
+  assert.doesNotMatch(html, /seamless|effortless|amazing|supercharge/i);
   assert.doesNotMatch(
     html,
     /mXSS|RFC 5988|canvas-string-ids|Actively improving|work in progress|honest limits|chrome\.storage\.local|read-only GET|#context_module|Smart Ungraded|\bDDL\b/i
@@ -36,14 +39,13 @@ test("site worker serves distinctive editorial IveDue site with animated flip-de
   assert.equal(iconRes.status, 200);
   assert.match(iconRes.headers.get("content-type"), /image\/svg\+xml/);
 
-  const demoRes = await worker.fetch(new Request("https://ivedue.hangchicken.com/demo.js?v=1.3.0"));
+  const demoRes = await worker.fetch(new Request("https://ivedue.hangchicken.com/demo.js?v=1.4.0"));
   assert.equal(demoRes.status, 200);
   assert.equal(demoRes.headers.get("cache-control"), "public, max-age=0, must-revalidate");
   const demoJs = await demoRes.text();
   assert.doesNotMatch(demoJs, /wattodue/i);
   assert.doesNotMatch(demoJs, /Class · not in badge|\bDDL\b/);
 
-  // Execute DEMO_JS inside jsdom and test the 4-page animated flip stage + live widgets
   const dom = new JSDOM(html, { url: "https://ivedue.hangchicken.com/", runScripts: "outside-only" });
   dom.window.matchMedia = () => ({ matches: false });
   let copiedUrl = null;
@@ -55,8 +57,13 @@ test("site worker serves distinctive editorial IveDue site with animated flip-de
   dom.window.eval(demoJs);
   const doc = dom.window.document;
 
-  // V-02: hidden slides start with inert
+  // Visible copy: no exclamation marks, no raw host name
+  const visible = doc.body.textContent;
+  assert.doesNotMatch(visible, /!/);
+
+  // Hidden slides start inert
   const slideEls = Array.from(doc.querySelectorAll(".deck-slide"));
+  assert.equal(slideEls.length, 4);
   assert.equal(slideEls[0].hasAttribute("inert"), false);
   assert.equal(slideEls[1].hasAttribute("inert"), true);
 
@@ -78,22 +85,20 @@ test("site worker serves distinctive editorial IveDue site with animated flip-de
   assert.equal(doc.getElementById("deck-counter").textContent, "3 / 4");
   assert.match(doc.getElementById("deck-track").style.transform, /translate3d\(-200%/);
 
-  // Slide 3: Contribution % + What-If live calculation
-  assert.equal(doc.getElementById("sim-pct-out").textContent, "87.9%");
-  const examInp = doc.getElementById("sim-exam-s");
-  examInp.value = "31.5";
-  examInp.dispatchEvent(new dom.window.Event("input"));
-  assert.equal(doc.getElementById("sim-pct-out").textContent, "87.9%");
-  examInp.value = "25";
-  examInp.dispatchEvent(new dom.window.Event("input"));
-  assert.equal(doc.getElementById("sim-pct-out").textContent, "81.4%");
+  // View 3: course files ZIP selection updates the summary and tree
+  assert.match(doc.getElementById("zip-summary").textContent, /^3 files · 14\.2 MB$/);
+  assert.match(doc.getElementById("zip-tree").textContent, /9084-2 IEF\//);
+  doc.querySelector("#zip-files input").click();
+  assert.equal(doc.getElementById("zip-summary").textContent, "2 files · 12.1 MB");
+  assert.doesNotMatch(doc.getElementById("zip-tree").textContent, /Teletech/);
 
-  // Slide 4: Updates filter
+  // View 4: breakout room gaps (2h+ by default, 1h+ on toggle)
   doc.getElementById("deck-next").click();
   assert.equal(doc.getElementById("deck-counter").textContent, "4 / 4");
-  assert.equal(doc.querySelectorAll(".d-upd-card").length, 3);
-  doc.querySelector('[data-upd-filter="due"]').click();
-  assert.equal(doc.querySelectorAll(".d-upd-card").length, 1);
+  assert.equal(doc.querySelectorAll(".gap-row").length, 2);
+  assert.equal(doc.querySelectorAll("#gap-bar .g-cell").length, 25);
+  doc.querySelector('[data-gap-min="60"]').click();
+  assert.equal(doc.querySelectorAll(".gap-row").length, 3);
 
   // U-06: Mobile store link copy button works
   doc.getElementById("copy-store-btn").click();
@@ -102,6 +107,7 @@ test("site worker serves distinctive editorial IveDue site with animated flip-de
 
   // Editorial Q&A rows & Video Modal exist
   assert.ok(doc.querySelectorAll("#faq details.qa-row").length >= 5);
+  assert.match(doc.querySelector("#faq").textContent, /new term starts/);
   const videoModal = doc.getElementById("demo-video-modal");
   assert.ok(videoModal);
   doc.getElementById("watch-demo-btn").click();
@@ -116,10 +122,17 @@ test("site worker serves distinctive editorial IveDue site with animated flip-de
   );
   assert.equal(assetRes.status, 200);
   assert.equal(await assetRes.text(), "asset:/ivedue-demo.mp4");
+  const fontRes = await worker.fetch(
+    new Request("https://ivedue.hangchicken.com/fonts/geist-mono-latin.woff2"),
+    { ASSETS: { fetch: async (req) => new Response(`asset:${new URL(req.url).pathname}`, { status: 200 }) } }
+  );
+  assert.equal(await fontRes.text(), "asset:/fonts/geist-mono-latin.woff2");
 
   const privRes = await worker.fetch(new Request("https://ivedue.hangchicken.com/privacy"));
   assert.equal(privRes.status, 200);
-  assert.match(await privRes.text(), /Privacy Policy/);
+  const privHtml = await privRes.text();
+  assert.match(privHtml, /Privacy Policy/);
+  assert.equal((privHtml.match(/learn\.ivey\.ca/g) || []).length, 1);
 
   const termsRes = await worker.fetch(new Request("https://ivedue.hangchicken.com/terms"));
   assert.equal(termsRes.status, 200);
