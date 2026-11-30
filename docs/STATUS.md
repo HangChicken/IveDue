@@ -14,6 +14,7 @@
   2. 文案全面瘦身：精简官网 `site/ivedue-worker.js`（标题改 `Why I built it.` 并清理冗长/不实表述）、扩展 `settings-view.js` 与 `grades-view.js`。
   3. 交互与极简排版：工作区侧栏收窄至 `212px`、扁平化激活态并增加留白（`layout.css` + `timeline.css`）；任务勾选新增克制绿色环扩庆祝微动效（尊重 `prefers-reduced-motion`）；`Report a problem` 改为跳转 `https://hangchicken.com/#guestbook`。
   4. Breakout 助手稳健性：`breakout-helper.css` 与 `canvas-enhance.js` 修复右上角文字溢出截断、补齐剪贴板回退与全部按钮状态反馈、新增 `Hide`/`Show` 折叠开关。全套 `npm test` 通过。
+- 2026-11-29（官网 6C，原分支 `claude/focused-turing-0c35c9`，已合并进本分支；Breakout 文案与隐私页可选权限披露已对齐 v1.4.0）：官网按 Steve 选定的方向 6C（等宽 + 像素）重做并重写文案（决定 8A）。`site/ivedue-worker.js`：自绘 5×7 像素标题字、Geist Mono 正文（`site/public/fonts/`）、常驻 Ivey 绿 LCD Deck 窗口；Deck 四页改为 Agenda → Session prep → Course files（勾选文件实时重建 ZIP 目录树）→ Breakout rooms（当日时间轴 + 1h/2h 空档切换）；文案统一叫 Learn、去掉 London 标签与换季宣传（只留一条 FAQ）、Missing / 时区 / 成绩各一行；隐私页与条款页同一套字体配色，`learn.ivey.ca` 只在隐私页出现一次。`npm test` 141/141；桌面 1440 与手机 375/390 已截图自检。
 - 2026-11-28（`v1.3.0` Milestone A+B+C 全量落地：**已推送 `origin/main` 并部署官网 `https://ivedue.hangchicken.com`，待 Steve 手动上传 `ivedue-v1.3.0.zip` 至 Chrome Web Store**）：
   1. **Milestone A — 插件本体能力全面补齐（零新增权限）**：
      - **Course Files 全局搜索 + 一键批量 ZIP 打包**（`files-view.js` / `zip-packager.js` + 本地 vendored `fflate@0.8.3`）：支持按课程与扩展名（PDF/Slides/Excel/Docs）筛选，兼容关闭 Files 页的课程回退扫描模块 `File` 项，按 `<课程>/<Session或目录>/<文件名>` 打包 `.zip` 并单独列出被跳过文件直链。
@@ -32,12 +33,12 @@
 - 官网缓存已更新：`site/ivedue-worker.js` 将 `/`, `/demo.js`, `/privacy`, `/terms` 设为 `public, max-age=0, must-revalidate` 并启用 `/demo.js?v=1.3.0`，确保每次部署官网秒生效；测试 `141/141` 通过；`ivedue-v1.3.0.zip`（185 KB）本地就绪；官网与 `/ivedue-demo.mp4` 已部署至 `https://ivedue.hangchicken.com` 并验证 HTTP `200`。
 
 ## Next
-- 待 Steve：
-  1. 在真实 Chrome 里加载本分支 `extension/`（Load unpacked）实测 Breakout Connect 流程、日历暗黑、新/旧 Dashboard、侧栏收起。
-  2. 商店后台勾选 Personal communications（见 `docs/STORE-LISTING.md`）。
-- 已拍板、尚未做（按顺序）：
-  1. 5B 插件 Today 优先信息架构（先出图再做）。
+- 已打包待上线（Steve 手动）：`ivedue-v1.4.0.zip` 上传 Chrome Web Store；官网（含 6C 重设计）由 Steve 部署。**v1.4.0 尚未在真实 Learn 上实测**，上线后优先看 Breakout Connect、日历暗黑、新/旧 Dashboard、侧栏收起。
+- 待 Steve：商店后台勾选 Personal communications，并按 `docs/STORE-LISTING.md` 填 `scripting` 与可选 `apps2.ivey.ca` 的权限说明。
+- 已拍板、额度刷新后再做（按顺序）：
+  1. 5B 插件 Today 优先信息架构（先出图再做；插件界面这轮未改）。
   2. 9B 课程大纲 PDF 自动解析权重（不行则 9A 链接）。
-  3. 7A+C 视频：模拟器真实录屏 + 官网内嵌短循环。
+  3. 7A+C 视频：模拟器真实录屏 + 官网内嵌短循环（`/ivedue-demo.mp4` 弹窗位已保留）。
   4. 10A 商店素材全套（等宽+像素风，与官网 6C 一致）。
-  5. 6C 官网重设计 + 官网文案：已提为独立会话卡片（site-6c）。
+  5. 官网正文字体可换 Departure Mono（OFL，需下载，Steve 同意后做）。
+  6. 待定：Settings 内 Connect 按钮；下节课教室、预订冲突提醒（Steve：Breakout 稳定后再议）。

@@ -23,3 +23,4 @@
 - 2026-11-29 · 暗黑模式改为"已知选择器 + 近白底扫描标记（`data-ivedue-surface/ink/line`）"，偏好镜像到页面 localStorage 首帧即暗，不再每页读 `term.dues` · 新版 Dashboard / 日历是 InstUI 生成类名，选择器清单追不上；消除白闪与无谓读取。
 - 2026-11-29 · Canvas 悬停预取只对列表/索引页（`/courses/:id/modules` 等）使用 speculation rules `prefetch`，不预取具体页面/文件，不用 prerender · Learn 的 CSP 只有 `frame-ancestors`，可行；但打开具体页面可能被 Canvas 记为"已查看"，必须避开。
 - 2026-11-29 · Content script 发来的消息只放行 `roomsAccess / requestRoomsAccess / syncRoomBookings / updatePrefs(favoriteRooms)` · 最小权限，页面侧异常也碰不到 clearCache / signOut。
+- 2026-11-29 · 官网改为 6C 等宽 + 像素：标题用服务端自绘 5×7 像素字 SVG（真实文字留在 `.sr-only`），正文用本地已有的 Geist Mono（OFL），框线图用系统等宽 · 不下载新字体也能做出像素标题；Geist 子集缺 box-drawing 字形，混排会错列。Deck 去掉成绩模拟和 Updates 页，换成 Course files ZIP 与 Breakout rooms，以符合「deadlines → session prep → files → rooms」的顺序。

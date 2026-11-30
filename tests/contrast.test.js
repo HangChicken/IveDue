@@ -62,25 +62,32 @@ test("extension/styles/variables.css meets WCAG AA (>= 4.5:1) for all text/badge
   }
 });
 
-test("site/ivedue-worker.js meets WCAG AA (>= 4.5:1) for light and dark palettes including buttons and tags", () => {
+test("site/ivedue-worker.js meets WCAG AA (>= 4.5:1) for page and green LCD palettes in light and dark", () => {
   const src = fs.readFileSync(path.join(repoRoot, "site/ivedue-worker.js"), "utf8");
-  const lightMatch = src.match(/:root\s*\{\s*color-scheme:\s*light dark;([\s\S]*?)\n\s*\}/);
+  const lightMatch = src.match(/:root\s*\{\s*color-scheme:\s*light;([\s\S]*?)\n\s*\}/);
   const darkMatch = src.match(/:root\[data-theme="dark"\]\s*\{([\s\S]*?)\n\s*\}/);
   assert.ok(lightMatch && darkMatch);
 
   const light = extractVars(lightMatch[1]);
-  const dark = extractVars(darkMatch[1]);
+  // The LCD deck tokens are theme-independent; dark only overrides page tokens.
+  const dark = { ...light, ...extractVars(darkMatch[1]) };
 
   for (const [name, vars] of [["site light", light], ["site dark", dark]]) {
     const pairs = [
-      ["ink on paper", vars["--ink"], vars["--paper"]],
-      ["ink-2 on paper", vars["--ink-2"], vars["--paper"]],
-      ["ink-3 on paper", vars["--ink-3"], vars["--paper"]],
-      ["ink-3 on card-muted", vars["--ink-3"], vars["--card-muted"]],
-      ["ivey-ink on paper", vars["--ivey-ink"], vars["--paper"]],
-      ["white on ivey", "#ffffff", vars["--ivey"]],
-      ["danger on card", vars["--danger"], vars["--card"]],
-      ["amber on card", vars["--amber"], vars["--card"]]
+      ["fg on bg", vars["--fg"], vars["--bg"]],
+      ["fg-2 on bg", vars["--fg-2"], vars["--bg"]],
+      ["fg-3 on bg", vars["--fg-3"], vars["--bg"]],
+      ["fg-3 on bg-2", vars["--fg-3"], vars["--bg-2"]],
+      ["accent-ink on bg", vars["--accent-ink"], vars["--bg"]],
+      ["on-accent on accent", vars["--on-accent"], vars["--accent"]],
+      ["white on lcd-1", "#ffffff", vars["--lcd-1"]],
+      ["lcd-3 on lcd-1", vars["--lcd-3"], vars["--lcd-1"]],
+      ["lcd-ink-2 on lcd-1", vars["--lcd-ink-2"], vars["--lcd-1"]],
+      ["lcd-ink-2 on lcd-0", vars["--lcd-ink-2"], vars["--lcd-0"]],
+      ["lcd-0 on lcd-3", vars["--lcd-0"], vars["--lcd-3"]],
+      ["warn on lcd-0", vars["--warn"], vars["--lcd-0"]],
+      ["exam on lcd-0", vars["--exam"], vars["--lcd-0"]],
+      ["violet on lcd-0", vars["--violet"], vars["--lcd-0"]]
     ];
     for (const [label, fg, bg] of pairs) {
       assert.ok(fg && bg, `Missing token for ${name} ${label}`);

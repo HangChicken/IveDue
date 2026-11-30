@@ -2,7 +2,7 @@
 
 ## 两个界面的模式分工
 1. **Extension UI（Popup + Full view）— `Operate` 模式**：工具界面。融合 `uwloo.ca` 极简瑞士编辑排印（炭黑 `#121413` / 暖纸 `#fafaf8` + 2px Ivey 翡翠绿底线锚点 + 统一 `ivey /` 搜索框），追求高扫描效率、零装饰干扰、键鼠无障碍、深浅色 WCAG AA 对比度 `>= 4.5:1`。
-2. **Product Site（`ivedue.hangchicken.com`）— `Persuade` 模式**：Editorial Case-Brief + `uwloo.ca` 克制排印融合，保留衬线主标题、4 页交互 Flip Deck 与按需懒加载 24 秒演示视频弹窗。
+2. **Product Site（`ivedue.hangchicken.com`）— `Persuade` 模式**：方向 6C「等宽 + 像素」：全站等宽字体、自绘 5×7 像素标题字、方角与虚线框线、像素图标与像素光标；一块常驻 Ivey 绿 LCD 窗口承载 4 页交互 Flip Deck；按需懒加载 24 秒演示视频弹窗。
 3. **`learn.ivey.ca` Better Canvas 增强层**：完全独立开关，覆盖炭黑深色模式（避开 Quiz/iframe 冲突）、左侧导航短标签与二次折叠，以及 Breakout Rooms 2 小时自由空档助手。
 
 ---
@@ -31,16 +31,37 @@
 
 ---
 
-## Website Tokens（`site/ivedue-worker.js`）
+## Website（`site/ivedue-worker.js`）— 方向 6C 等宽 + 像素
 
-| Token | Light | Dark | 对比度基线 |
+参考：charm.sh、ghostty.org、departuremono.com。拒绝：居中衬线大标题、斜体强调词、脉冲点胶囊、三个并列 CTA。
+
+### 字体
+- **标题**：自绘 5×7 像素字（`PX_FONT`，仅大写 A–Z），服务端渲染为每个单词一个 `<svg class="pxw">`，按 `--cell`（桌面 10px / 平板 8px / 手机 5px；小节标题 5px / 4px）整数像素缩放；真实文字放在同级 `.sr-only` 给读屏和搜索。新增标题只用 A–Z 和空格。
+- **正文**：Geist Mono（OFL，`site/public/fonts/geist-mono-latin.woff2`，可变字重 100–900，`font-display: swap` + `preload`）。
+- **框线图**：`--grid-mono`（系统等宽）。Geist 子集没有 box-drawing 字形，混排会错列，所以 `<pre>` 流程图和 ZIP 目录树统一用系统等宽。
+
+### Tokens
+
+| Token | Light | Dark | 用途 / 对比度（`tests/contrast.test.js` 校验） |
 |---|---|---|---|
-| `--paper` | `#fafaf8` | `#121413` | 主背景 |
-| `--card` / `--card-muted` | `#ffffff` / `#f4f4f1` | `#181a19` / `#1f2220` | 卡片与浅表层 |
-| `--ink` / `--ink-2` / `--ink-3` | `#161817` / `#464a47` / `#5d635e` | `#eceee9` / `#b6bab4` / `#939892` | `--ink-3` >= 5.5:1 |
-| `--ivey` / `--ivey-ink` | `#0d5245` / `#0d5245` | `#197461` / `#6ee7cb` | 白字 on `--ivey` >= 5.6:1 |
-| `--slot-1-ink` | `#4338ca` | `#a5b4fc` | 课程标签对比度 >= 7.9:1 |
+| `--bg` / `--bg-2` | `#eef0ea` / `#e3e7df` | `#0b0e0d` / `#131816` | 页面底色 / 框线图底 |
+| `--fg` / `--fg-2` / `--fg-3` | `#101412` / `#3c4540` / `#59625c` | `#e3e8e3` / `#b3bbb5` / `#8f9993` | `--fg-3` on `--bg-2` >= 4.5:1 |
+| `--line` / `--line-2` | `#b4bcb3` / `#8e978f` | `#2c3430` / `#46514b` | 实线 / 虚线分隔 |
+| `--accent` / `--accent-ink` / `--on-accent` | `#0d5245` / `#0d5245` / `#fff` | `#2f8f78` / `#6fcdb4` / `#04140f` | 主按钮、像素光标块、小方块项目符号 |
+| `--lcd-0` / `--lcd-1` / `--lcd-2` / `--lcd-3` | `#082b23` / `#0d5245` / `#3f8a72` / `#bfe3cf` | 同左（LCD 窗口不随主题变） | Deck 窗口：深底 / 主场 / 框线 / 薄荷字 |
+| `--lcd-ink-2` | `#9dd0b8` | 同左 | LCD 次要文字（on `--lcd-1` >= 4.5:1） |
+| `--warn` / `--exam` / `--violet` | `#ffb4a2` / `#f5d27a` / `#c9cffd` | 同左 | Missing / Exam 与空档 / 第二课程标签（on `--lcd-0`） |
 
-- 隐藏 slide 必须同步设置 `inert` + `aria-hidden="true"`。
-- 键盘 `ArrowLeft` / `ArrowRight` 仅监听 `#deck` 内部事件，不劫持整页滚动。
-- 窄屏（`<= 640px`）显示桌面端安装提示与 `Copy store link` 按钮。
+### 组件语言
+- 全部方角；分隔用 1px 虚线，表头用 2px 实线。不要圆角、阴影卡片、胶囊。
+- 按钮：2px 实线方框；主按钮 Ivey 绿实底，hover 变 `--lcd-0` 底 + 薄荷字；次要动作用下划线文字按钮。
+- Deck：`--lcd-0` 标签栏，当前标签薄荷底反色（TUI 选中态）；4 段像素进度条；窗口外 4px 棋盘格「抖动阴影」。
+- 图标：`pxIcon()` 0/1 网格画成 SVG，`currentColor`，`shape-rendering: crispEdges`。不用 emoji 或 Unicode 字形当图标。
+- 光标：两色像素箭头（data URI），链接与按钮保留系统手型回退。
+- 动效：只用 `steps()`（Deck 切换 `steps(7)`、标题后方块光标闪烁）；`prefers-reduced-motion: reduce` 全部关闭。
+
+### 行为约束
+- 隐藏 slide 同步 `inert` + `aria-hidden="true"`；`ArrowLeft` / `ArrowRight` 只在 `#deck` 内响应。
+- 视频弹窗 `<dialog closedby="any">` + `showModal()`；Safari 无 `closedby` 时用点击框外关闭的回退。
+- 窄屏（`<= 640px`）显示「Chrome extensions install on a computer.」+ `Copy store link`；Deck 标签只留像素图标。
+- 首页可见文案不出现 `learn.ivey.ca`（隐私页技术说明保留一次）；无感叹号（测试校验）。
