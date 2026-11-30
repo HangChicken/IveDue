@@ -1,6 +1,12 @@
 主写手：Claude Code（2026-11-29 起，Antigravity 无额度，Steve 授权）
 
 ## Status
+- 2026-11-30（续，`v1.4.1`，未推送/未打包/未部署）：
+  1. Steve 授权，用 Claude in Chrome 只读巡检真实 Learn：新版 Dashboard、课程主页、Modules、Assignments、Grades、Inbox、Calendar、Announcements、Syllabus、Discussions 暗黑均正常；未暗化的是 Ivey 自家工具页（Course Outline、Session Summary，均在 `apps2.ivey.ca`）→ 已用 `ivey-tools.js/css` 覆盖（连接后生效）。
+  2. 9B：读 Course Outline 的 "% of Grade" 表格自动填 Class Contribution（见 decisions）；Grades 链接改为课程大纲；模拟器 + e2e（`tests/sim/e2e/outline.mjs`）验证写入 35%。
+  3. 5B：弹窗 Today 优先，按 `docs/mocks/popup-today.html` 实现，浅/深色截图核对。
+  4. 字体：Departure Mono 作为官网 11px 像素点缀层（含 OFL 许可证）。
+  5. `npm test` 158/158。
 - 2026-11-30（分支 `claude/ivedue-comprehensive-review-03744a`，`v1.4.1`，未推送/未部署）：第 0 步完成——Breakout：所有候选房间同时段虚线描边、首选黄框、可点房号切换、"Book · 2 hours" + Confirm 一键订（走工具自己的点击，见 decisions）；去掉表头多余 ★、斜纹只叠在可约格、推荐空档改为按"合理时段/贴近课程/收藏"挑 6 个并标 Best、无可约格的日子显示 "not open"/"none left" 而非 "full"、顶部状态改为列出你接下来的预订。暗黑：Off / Follow system / Scheduled / Always + Dark / Dim，约房工具同步。文案同步（隐私/商店/README/官网）。`npm test` 153/153；模拟器 e2e（`tests/sim/e2e/run-rooms.mjs`、`settings-dark.mjs`）通过并截图核对。
 - 2026-11-29（Claude Code 接手，分支 `claude/ivedue-comprehensive-review-03744a`，**未推送/未打包/未部署**；`v1.4.0`）：
   1. 主仓库 11-29 未提交热修已原样移入本分支并提交（`1da99b5`），主写手改为 Claude Code。
@@ -44,9 +50,8 @@
   3. 暗黑模式可调：除 Off / Auto / Dark 外，增加"按时间自动开启"（如 19:00–07:00，可设），并考虑亮度/对比度档位（例如 Dim / Dark）。
 - 防幻觉做法：开工先读本文件与 `docs/decisions.md`，跑 `npm test`；所有 Learn / 约房工具行为以 `tests/sim/`（按真实 DOM 建）和 `tests/sim/e2e/` 的真机脚本截图为准；不确定的真实页面行为先让 Steve 截图或保存 HTML，不凭记忆写选择器。
 - 已拍板、额度刷新后再做（按顺序）：
-  1. 5B 插件 Today 优先信息架构（先出图再做；插件界面这轮未改）。
-  2. 9B 课程大纲 PDF 自动解析权重（不行则 9A 链接）。
+  1. （已完成）5B Today 弹窗；9B 改为读 Course Outline HTML 表格。
   3. 7A+C 视频：模拟器真实录屏 + 官网内嵌短循环（`/ivedue-demo.mp4` 弹窗位已保留）。
   4. 10A 商店素材全套（等宽+像素风，与官网 6C 一致）。
-  5. 官网正文字体可换 Departure Mono（OFL，需下载，Steve 同意后做）。
+  5. （已完成）Departure Mono 像素点缀层。
   6. 待定：Settings 内 Connect 按钮；下节课教室、预订冲突提醒（Steve：Breakout 稳定后再议）。

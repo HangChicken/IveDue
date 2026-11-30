@@ -14,6 +14,8 @@
 const CWS_URL = "https://chromewebstore.google.com/detail/ivedue/pjfgkhmjfdfnjiclomdpcolddppcjeio";
 const GITHUB_URL = "https://github.com/HangChicken/IveDue";
 const FONT_URL = "/fonts/geist-mono-latin.woff2";
+// Departure Mono (Helena Zhang, SIL OFL 1.1): pixel accent face for labels, drawn on an 11px grid.
+const PIXEL_FONT_URL = "/fonts/departure-mono.woff2";
 
 // ---------------------------------------------------------------------------
 // Pixel drawing: a 5x7 bitmap face for headings, plus pixel icons.
@@ -472,6 +474,13 @@ const BASE_CSS = `
       font-style: normal;
       font-display: swap;
     }
+    @font-face {
+      font-family: "Departure Mono";
+      src: url("${PIXEL_FONT_URL}") format("woff2");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
     :root {
       color-scheme: light;
       --bg: #eef0ea;
@@ -493,6 +502,7 @@ const BASE_CSS = `
       --exam: #f5d27a;
       --violet: #c9cffd;
       --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      --pixel: "Departure Mono", var(--mono);
       /* box-drawing glyphs are not in the Geist subset; keep diagrams in one system face so columns line up */
       --grid-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
       --cursor: ${CURSOR};
@@ -548,6 +558,15 @@ const BASE_CSS = `
     }
     .mark { width: 22px; height: 22px; display: block; }
     code { font-family: var(--mono); font-size: 0.93em; }
+
+    /* Pixel accent layer: Departure Mono at its native 11px, regular weight only (no faux bold). */
+    :root :is(.nav a, .facts, .deck-tab, .deck-count, .w-pill, .bdg, .c-tag, .seg button, .g-axis, .g-legend,
+      .frow .where, .f-where, .f-size, .s-kind, footer, .muted, .hint) {
+      font-family: var(--pixel);
+      font-size: 11px;
+      font-weight: 400;
+      letter-spacing: 0;
+    }
 `;
 
 // ---------------------------------------------------------------------------
@@ -563,6 +582,7 @@ const HOME_HTML = `<!DOCTYPE html>
   <link rel="canonical" href="https://ivedue.hangchicken.com/" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <link rel="preload" href="${FONT_URL}" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="${PIXEL_FONT_URL}" as="font" type="font/woff2" crossorigin />
   <meta name="theme-color" content="#eef0ea" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#0b0e0d" media="(prefers-color-scheme: dark)" />
   <meta property="og:type" content="website" />

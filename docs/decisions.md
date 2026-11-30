@@ -26,3 +26,6 @@
 - 2026-11-29 · 官网改为 6C 等宽 + 像素：标题用服务端自绘 5×7 像素字 SVG（真实文字留在 `.sr-only`），正文用本地已有的 Geist Mono（OFL），框线图用系统等宽 · 不下载新字体也能做出像素标题；Geist 子集缺 box-drawing 字形，混排会错列。Deck 去掉成绩模拟和 Updates 页，换成 Course files ZIP 与 Breakout rooms，以符合「deadlines → session prep → files → rooms」的顺序。
 - 2026-11-30 · Steve 选择在 Breakout 加"一键订 2 小时 + 确认"：只在用户点 Book 再点 Confirm 后，按顺序点击工具自己的两个格子（走工具原生 `triggerAddRoomBooking`，工具的 2 小时/天上限和可用性校验照常生效）；不定时、不重试、不后台、不删除 · 把"点两下"变"确认一次"，同时守住"绝不自动抢房"；隐私页、商店页、README 同步改为"仅在你按 Book 并确认时预订"。
 - 2026-11-30 · 暗黑新增 `Scheduled`（本机时间，可跨午夜，默认 19:00–07:00）与 `Dim` 色调；判定逻辑抽到 `src/content/dark-pref.js` 供 Learn 页和约房工具共用；定时检查只在 Scheduled 模式下开启 · 一处规则两边一致，不在其他模式下常驻计时器。
+- 2026-11-30 · Course Outline 权重自动读取：Ivey 的 Course Outline 是 `apps2.ivey.ca/lti/CourseOutline` 的 HTML 页面（与 Breakout 同一可选权限），读其 "% of Grade" 表格，按课号（先精确到 section）匹配课程，把 Contribution/Participation 之和写入成绩分配；用户手填过的不覆盖 · PDF 是 HTML 转印且字形编码，前端解析需要整个 pdf.js 且不稳；HTML 表格稳定、零新权限。
+- 2026-11-30 · Departure Mono 只做 11px 像素点缀层，正文保留 Geist Mono · 像素字体只有常规字重、只在 11px 倍数清晰；整段正文换掉会损失粗体与可读性。
+- 2026-11-30 · 弹窗改为 Today 优先（5B）：今天课程时间轴 + 空档 + 订房，然后紧凑的 7 天截止列表；保留 Today/Updates 两个标签（与设计稿的唯一差异），删除只被弹窗使用的 `popup-due-list.js`。

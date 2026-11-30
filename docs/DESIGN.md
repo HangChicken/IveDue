@@ -65,3 +65,8 @@
 - 视频弹窗 `<dialog closedby="any">` + `showModal()`；Safari 无 `closedby` 时用点击框外关闭的回退。
 - 窄屏（`<= 640px`）显示「Chrome extensions install on a computer.」+ `Copy store link`；Deck 标签只留像素图标。
 - 首页可见文案不出现 `learn.ivey.ca`（隐私页技术说明保留一次）；无感叹号（测试校验）。
+
+## 字体（2026-11-30）
+- 官网正文：Geist Mono（需要粗细与长文可读性）。
+- 像素点缀：Departure Mono（Helena Zhang，SIL OFL 1.1，`site/public/fonts/departure-mono.woff2` + 许可证同目录），只在 11px、常规字重下使用：导航链接、事实条、Deck 标签、徽章/标签、页脚、说明小字。不要放大到非 11 倍数字号、不要加粗（像素字体会糊或伪粗）。
+- 标题：自绘 5×7 像素字。
