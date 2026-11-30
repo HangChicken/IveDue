@@ -18,7 +18,8 @@
     enabled: "prefs.enabledCourseIds",
     overrides: "prefs.courseOverrides",
     dues: "term.dues",
-    bookings: "term.roomBookings"
+    bookings: "term.roomBookings",
+    pendingCancel: "rooms.pendingCancel"
   };
 
   // ---------- pure helpers (exposed for tests) ----------
@@ -483,6 +484,48 @@
     else host.parentNode.insertBefore(panel, host);
   }
 
+  // ---- Cancel a booking the user confirmed in IveDue: run the tool's own Delete, one id per page load ----
+  const CANCEL_MS = 5 * 60 * 1000;
+  function freshCancel() {
+    const p = store[KEYS.pendingCancel];
+    return p && Array.isArray(p.ids) && Date.now() - Number(p.at) < CANCEL_MS ? p : null;
+  }
+  function note(text) {
+    const host = document.querySelector(".lti-wrapper") || document.body;
+    let n = document.getElementById("ivedue-note");
+    if (!n) {
+      n = el("p", { id: "ivedue-note", class: "ivedue-note-bar", role: "status" });
+      host.insertBefore(n, host.firstChild);
+    }
+    n.textContent = text;
+  }
+  async function runCancelOnMyBookings() {
+    const p = freshCancel();
+    if (!p) {
+      if (store[KEYS.pendingCancel]) await chrome.storage.local.remove(KEYS.pendingCancel);
+      return false;
+    }
+    const btnFor = (id) => document.querySelector('button.deleteRoomBooking[data-rb="' + CSS.escape(id) + '"]');
+    const next = p.ids.find((id) => btnFor(id));
+    if (!next) {
+      await chrome.storage.local.remove(KEYS.pendingCancel);
+      note("IveDue cancelled " + (p.label || "your booking") + ".");
+      return false;
+    }
+    await chrome.storage.local.set({ [KEYS.pendingCancel]: Object.assign({}, p, { ids: p.ids.filter((id) => id !== next) }) });
+    btnFor(next).click(); // opens the tool's confirm dialog
+    await new Promise((r) => setTimeout(r, 400));
+    const del = Array.from(document.querySelectorAll(".ui-dialog button, .ui-dialog-buttonpane button")).find((b) => /^\s*delete\s*$/i.test(b.textContent || ""));
+    if (!del) {
+      await chrome.storage.local.remove(KEYS.pendingCancel);
+      note("Couldn’t reach the tool’s Delete step. Use the Delete button below.");
+      return false;
+    }
+    note("Cancelling " + (p.label || "your booking") + "…");
+    del.click(); // the tool deletes and reloads this page; the next id (if any) runs after the reload
+    return true;
+  }
+
   function bookingsLine() {
     const today = todayKey();
     const list = (store[KEYS.bookings] || []).filter((b) => b && b.dateKey >= today);
@@ -598,7 +641,12 @@
     Object.assign(store, raw || {});
     applyTheme();
     if (document.getElementById("mlid")) {
-      syncBookings(document); // My Bookings page
+      // My Bookings page: finish a confirmed cancellation first, then sync what is left.
+      runCancelOnMyBookings().then((busy) => { if (!busy) syncBookings(document); });
+      return;
+    }
+    if (freshCancel() && val("token") && val("hdnSessionValues")) {
+      location.href = new URL("../MyBookings/MyBookings", location.href).href + "?token=" + val("token") + "&sessionValues=" + val("hdnSessionValues");
       return;
     }
     if (!document.getElementById("selectRoom")) return;

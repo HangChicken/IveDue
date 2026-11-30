@@ -1,6 +1,7 @@
 import { h, icon, extLink } from "../utils/dom.js";
 import { filterEntries } from "../utils/format.js";
 import { getDateKeyInTimeZone } from "../services/date-utils.js";
+import { completeWithFlourish } from "./timeline-card.js";
 
 const SOON = ["overdue", "today", "tomorrow", "this_week"];
 const MIN_GAP_MIN = 45;
@@ -48,7 +49,7 @@ export function buildTodaySchedule(model, now = new Date(), timeZone) {
   return rows;
 }
 
-function scheduleRow(row, timeZone) {
+function scheduleRow(row, timeZone, cancel) {
   const time = `${clock(new Date(row.start).toISOString(), timeZone)}–${clock(new Date(row.end).toISOString(), timeZone)}`;
   if (row.kind === "gap") {
     return h("li", { class: ["td-today-row", "is-gap", `is-${row.state}`] },
@@ -62,10 +63,24 @@ function scheduleRow(row, timeZone) {
     ? "Breakout room"
     : `${String(item.courseCode || "").split(/\s+/).slice(0, 2).join(" ")}${session ? ` · Session ${session[1]}` : ""}`;
   const url = item.courseContentUrl || item.assignmentUrl;
+  const room = String(item.locationName || "").replace(/^Room\s+/i, "");
+  // Bookings synced from the tool ("rb-…") can be cancelled; past ones cannot.
+  if (row.kind === "room" && cancel && /^rb-/.test(item.id) && row.state !== "past" && cancel.confirmId === item.id) {
+    return h("li", { class: ["td-today-row", "is-confirm"] },
+      h("span", { class: "td-today-t", text: time }),
+      h("span", { class: "td-today-c" },
+        h("span", { text: `Cancel room ${room}? ` }),
+        h("button", { class: "td-link-btn is-danger", attrs: { type: "button" }, text: "Yes, cancel", on: { click: () => cancel.confirm({ id: item.id, room }) } }),
+        h("button", { class: "td-link-btn", attrs: { type: "button" }, text: "Keep", on: { click: () => cancel.ask(null) } })),
+      h("span", { class: "td-today-room", text: room }));
+  }
   return h("li", { class: ["td-today-row", `is-${row.state}`] },
     h("span", { class: "td-today-t", text: time }),
     h("span", { class: "td-today-c" }, url ? extLink(url, { class: "td-today-link", attrs: { title: item.title } }, label) : label),
-    h("span", { class: "td-today-room", text: item.isRoomBooking ? String(item.locationName || "").replace(/^Room\s+/i, "") : item.locationName || "" }));
+    row.kind === "room" && cancel && /^rb-/.test(item.id) && row.state !== "past"
+      ? h("span", { class: "td-today-room" }, room, " ",
+          h("button", { class: "td-link-btn", attrs: { type: "button", "aria-label": `Cancel room ${room}` }, text: "Cancel", on: { click: () => cancel.ask(item.id) } }))
+      : h("span", { class: "td-today-room", text: item.isRoomBooking ? room : item.locationName || "" }));
 }
 
 function dueWhen(entry, now, timeZone) {
@@ -94,7 +109,7 @@ function dueRow(entry, ctx) {
       class: "td-due-ck",
       attrs: { type: "button", "aria-label": `Mark ${item.title} done` },
       dataset: { focusKey: `due:${item.id}` },
-      on: { click: () => ctx.onToggle(item.id, true) }
+      on: { click: (ev) => completeWithFlourish(ev.currentTarget.closest(".td-due-row"), () => ctx.onToggle(item.id, true)) }
     }),
     h("span", { class: "td-due-tt" },
       h("b", {}, tag ? h("span", { class: ["td-due-tag", tag === "Missing" && "is-danger"], text: tag }) : null,
@@ -103,8 +118,69 @@ function dueRow(entry, ctx) {
     h("span", { class: ["td-due-when", when.danger && "is-danger"], text: when.text }));
 }
 
+/** Next 7 days from today: classes, deadlines and room bookings per day. */
+export function buildWeek(model, now = new Date(), timeZone) {
+  const days = [];
+  const index = new Map();
+  for (let i = 0; i < 7; i += 1) {
+    const d = new Date(now.getTime() + i * 86400000);
+    const key = getDateKeyInTimeZone(d, timeZone);
+    const day = { key, date: d, classes: 0, due: 0, rooms: 0, exam: false };
+    index.set(key, day);
+    days.push(day);
+  }
+  for (const e of model.sections.flatMap((x) => x.entries)) {
+    const day = e.item.dueAt && index.get(getDateKeyInTimeZone(e.item.dueAt, timeZone));
+    if (!day) continue;
+    if (e.item.isRoomBooking) day.rooms += 1;
+    else if (e.isClassSession) day.classes += 1;
+    else day.due += 1;
+    if (e.eventKind === "exam") day.exam = true;
+  }
+  return days;
+}
+
+/** Exams in the next 14 days, soonest first. */
+export function upcomingExams(model, now = new Date()) {
+  const limit = now.getTime() + 14 * 86400000;
+  return model.sections
+    .flatMap((x) => x.entries)
+    .filter((e) => e.eventKind === "exam" && !e.completed && Date.parse(e.item.dueAt) >= now.getTime() && Date.parse(e.item.dueAt) <= limit)
+    .sort((a, b) => Date.parse(a.item.dueAt) - Date.parse(b.item.dueAt));
+}
+
+function examStrip(exams, ctx) {
+  if (!exams.length) return null;
+  return h("section", { class: "td-exam-strip", attrs: { "aria-label": "Upcoming exams" } },
+    exams.slice(0, 2).map((e) => {
+      const at = Date.parse(e.item.dueAt);
+      const days = Math.round((at - ctx.now.getTime()) / 86400000);
+      const when = new Intl.DateTimeFormat("en-US", { timeZone: ctx.timeZone, weekday: "short", hour: "numeric", minute: "2-digit" }).format(new Date(at));
+      const code = String(e.item.courseCode || "").split(/\s+/).slice(0, 2).join(" ");
+      return h("p", { class: "td-exam-row" },
+        h("span", { class: "td-exam-tag", text: "Exam" }),
+        h("b", { text: code }),
+        h("span", { text: `${when}${e.item.locationName ? ` · ${e.item.locationName}` : ""}` }),
+        h("span", { class: "td-exam-in", text: days <= 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days` }));
+    }));
+}
+
+function weekStrip(week, ctx, onOpenFull) {
+  return h("section", { class: "td-week", attrs: { "aria-label": "Next 7 days" } },
+    week.map((d, i) =>
+      h("button", {
+        class: ["td-week-day", i === 0 && "is-today", d.exam && "is-exam"],
+        attrs: { type: "button", title: `${d.classes} classes · ${d.due} due${d.rooms ? ` · ${d.rooms} room` : ""}` },
+        on: { click: () => onOpenFull("#dues/calendar") }
+      },
+        h("span", { class: "td-week-w", text: new Intl.DateTimeFormat("en-US", { timeZone: ctx.timeZone, weekday: "narrow" }).format(d.date) }),
+        h("span", { class: "td-week-d", text: new Intl.DateTimeFormat("en-US", { timeZone: ctx.timeZone, day: "numeric" }).format(d.date) }),
+        h("span", { class: "td-week-dots", text: "•".repeat(Math.min(d.classes, 4)) || " " }),
+        h("span", { class: ["td-week-due", d.due && "has-due"], text: d.due ? String(d.due) : d.rooms ? "R" : "–" }))));
+}
+
 /** Popup "Today" tab: today's schedule first, then what's due in the next 7 days. */
-export function createPopupToday(model, ctx, { onOpenFull, roomBooking = null } = {}) {
+export function createPopupToday(model, ctx, { onOpenFull, roomBooking = null, cancel = null } = {}) {
   const schedule = buildTodaySchedule(model, ctx.now, ctx.timeZone);
   const classes = schedule.filter((r) => r.kind === "class").length;
   const due = SOON.flatMap((k) => filterEntries((model.sections.find((s) => s.key === k) || { entries: [] }).entries, "tasks"));
@@ -113,7 +189,7 @@ export function createPopupToday(model, ctx, { onOpenFull, roomBooking = null } 
   const todaySec = h("section", { class: "td-today", attrs: { "aria-label": "Today" } },
     h("p", { class: "td-today-h" }, h("b", { text: "Today" }), ` ${classes ? `${classes} class${classes === 1 ? "" : "es"}` : "no classes"}`,
       roomBooking ? h("span", { class: "td-today-r", text: roomBooking }) : null),
-    schedule.length ? h("ol", { class: "td-today-tl" }, schedule.map((r) => scheduleRow(r, ctx.timeZone))) : null);
+    schedule.length ? h("ol", { class: "td-today-tl" }, schedule.map((r) => scheduleRow(r, ctx.timeZone, cancel))) : null);
 
   const dueSec = h("section", { class: "td-today", attrs: { "aria-label": "Due" } },
     h("p", { class: "td-today-h" }, h("b", { text: "Due" }), " next 7 days", h("span", { class: "td-today-r", text: String(due.length) })),
@@ -126,5 +202,5 @@ export function createPopupToday(model, ctx, { onOpenFull, roomBooking = null } 
           icon("chevronRight", { size: 14 }))
       : null);
 
-  return h("div", { class: "td-pop-today" }, todaySec, dueSec);
+  return h("div", { class: "td-pop-today" }, examStrip(upcomingExams(model, ctx.now), ctx), todaySec, weekStrip(buildWeek(model, ctx.now, ctx.timeZone), ctx, onOpenFull), dueSec);
 }

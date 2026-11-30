@@ -205,6 +205,27 @@ a { color: var(--td-accent-text); }
 }
 .td-toast--warn { background: var(--td-warn-soft); color: var(--td-warn); border: 1px solid color-mix(in srgb, var(--td-warn) 35%, transparent); }
 @keyframes td-toast-in { from { opacity: 0; transform: translate(-50%, 6px); } }
+.td-toast:has(.td-toast-action) { display: inline-flex; align-items: center; gap: 12px; padding-right: 6px; }
+.td-toast-action {
+  padding: 3px 10px; border: 0; border-radius: 999px; background: color-mix(in srgb, currentColor 18%, transparent);
+  color: inherit; font: inherit; font-weight: 700; cursor: pointer;
+}
+.td-toast-action:hover { background: color-mix(in srgb, currentColor 28%, transparent); }
+.td-toast-action:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+/* Completing an item: tick fills, a thick line strikes the title, then it leaves the list */
+.is-completing .td-title,
+.is-completing .td-due-tt b {
+  text-decoration: line-through 3px;
+  text-decoration-color: var(--td-accent);
+  color: var(--td-text-3);
+  animation: td-strike 380ms var(--td-ease) both;
+}
+@keyframes td-strike { from { text-decoration-color: transparent; } }
+.td-due-row.is-completing .td-due-ck { background: var(--td-accent); border-color: var(--td-accent); }
+@media (prefers-reduced-motion: reduce) {
+  .is-completing .td-title, .is-completing .td-due-tt b { animation: none; }
+}
 
 /* Empty states */
 .td-empty { display: grid; justify-items: center; gap: 8px; padding: 28px 12px; color: var(--td-text-3); text-align: center; }

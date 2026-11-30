@@ -1,3 +1,4 @@
+import { createToast } from "./src/components/toast.js";
 import { h, icon, brandMark, clear } from "./src/utils/dom.js";
 import { createController } from "./src/utils/controller.js";
 import { openFullView, STORAGE_KEYS } from "./src/utils/store.js";
@@ -137,7 +138,8 @@ function render(v, ctl) {
       : [
           createPopupToday(model, ctl.cardCtx(v, { compact: true }), {
             onOpenFull: (hash) => openFull(hash),
-            roomBooking: nextBookingLabel(state[STORAGE_KEYS.TERM_ROOM_BOOKINGS], v.now)
+            roomBooking: nextBookingLabel(state[STORAGE_KEYS.TERM_ROOM_BOOKINGS], v.now),
+            cancel: { confirmId: ctl.ui.confirmCancelId, ask: ctl.askCancelRoom, confirm: ctl.cancelRoom }
           })
         ];
 
@@ -155,7 +157,7 @@ function render(v, ctl) {
     h("span", { class: "td-muted", text: v.timeZoneLabel })
   );
 
-  const toast = ctl.ui.toast ? h("div", { class: `td-toast td-toast--${ctl.ui.toast.tone}`, attrs: { role: "status" }, text: ctl.ui.toast.text }) : null;
+  const toast = createToast(ctl.ui.toast);
 
   clear(root).append(
     header,

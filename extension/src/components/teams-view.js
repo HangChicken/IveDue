@@ -24,7 +24,8 @@ export function createTeamsView({
   timeZone = "America/Toronto",
   onCopyText = () => {},
   onDownloadBookingIcs = () => {},
-  onDeleteBooking = () => {}
+  onDeleteBooking = () => {},
+  cancel = null
 } = {}) {
   const wrap = h("div", { class: "td-teams-wrap" });
   const q = String(searchQuery || "").trim().toLowerCase();
@@ -215,15 +216,27 @@ export function createTeamsView({
                   icon("calendar", { size: 13 }),
                   ".ics"
                 ),
-                h(
-                  "button",
-                  {
-                    class: "td-btn td-btn--ghost td-btn--sm td-text-danger",
-                    attrs: { type: "button", "aria-label": `Remove Room ${b.room}` },
-                    on: { click: () => onDeleteBooking(b.id) }
-                  },
-                  icon("x", { size: 13 })
-                )
+                // Tool bookings ("rb-…") are cancelled in the tool itself; older local notes are just removed.
+                /^rb-/.test(String(b.id)) && cancel
+                  ? cancel.confirmId === b.id
+                    ? h("span", { class: "td-booking-confirm" },
+                        h("button", { class: "td-btn td-btn--sm td-btn--danger", attrs: { type: "button" }, text: "Yes, cancel", on: { click: () => cancel.confirm(b) } }),
+                        h("button", { class: "td-btn td-btn--ghost td-btn--sm", attrs: { type: "button" }, text: "Keep", on: { click: () => cancel.ask(null) } }))
+                    : h("button", {
+                        class: "td-btn td-btn--ghost td-btn--sm td-text-danger",
+                        attrs: { type: "button", "aria-label": `Cancel room ${b.room}` },
+                        text: "Cancel",
+                        on: { click: () => cancel.ask(b.id) }
+                      })
+                  : h(
+                      "button",
+                      {
+                        class: "td-btn td-btn--ghost td-btn--sm td-text-danger",
+                        attrs: { type: "button", "aria-label": `Remove Room ${b.room}` },
+                        on: { click: () => onDeleteBooking(b.id) }
+                      },
+                      icon("x", { size: 13 })
+                    )
               )
             );
           })

@@ -10,6 +10,7 @@ import { STORAGE_KEYS, onStateChange, readState, requestSync, send } from "./sto
 import { applyTheme } from "./theme.js";
 import { buildDueModel, getEnabledCourseIdSet, resolveDisplayTimeZone, timeZoneShortName } from "./format.js";
 import { captureFocus, captureScroll, restoreFocus, restoreScroll } from "./dom.js";
+import { BREAKOUT_ROOMS_URL } from "./breakout-utils.js";
 
 const STALE_SYNCING_MS = 3 * 60 * 1000;
 
@@ -38,7 +39,8 @@ export function createController({ render }) {
     whatIfDrafts: {}, // itemId -> raw string
     localSyncing: false,
     bgUnavailable: false, // SW didn't answer the last sync request
-    toast: null
+    toast: null,
+    confirmCancelId: null // room booking awaiting "Yes, cancel"
   };
   const toggleSeq = new Map(); // id -> latest click sequence number (P2-4)
   let seqCounter = 0;
@@ -122,13 +124,14 @@ export function createController({ render }) {
     rerender();
   }
 
-  function showToast(text, tone = "neutral") {
-    ui.toast = { text, tone };
+  /** action: optional { label, run } shown as a button in the toast (e.g. Undo); such toasts stay 6 s. */
+  function showToast(text, tone = "neutral", action = null) {
+    ui.toast = { text, tone, action };
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
       ui.toast = null;
       rerender();
-    }, 3500);
+    }, action ? 6000 : 3500);
     rerender();
   }
 
@@ -182,7 +185,7 @@ export function createController({ render }) {
       await reload();
     },
 
-    async toggle(id, next) {
+    async toggle(id, next, undo = false) {
       const seq = ++seqCounter;
       toggleSeq.set(id, seq);
       ui.pending.set(id, next);
@@ -197,7 +200,22 @@ export function createController({ render }) {
         return;
       }
       await reload();
-      if (next) showToast("Checked off", "accent");
+      if (next) showToast("Done", "accent", { label: "Undo", run: () => api.toggle(id, false, true) });
+      else if (undo) showToast("Back on your list", "neutral");
+    },
+
+    askCancelRoom(id) {
+      ui.confirmCancelId = id;
+      rerender();
+    },
+
+    /** Hand a confirmed cancellation to the Breakout tool script, then open Breakout Rooms. */
+    async cancelRoom(booking) {
+      ui.confirmCancelId = null;
+      const ids = String(booking?.id || "").replace(/^rb-/, "").split("+").filter(Boolean);
+      const res = await send({ type: "queueRoomCancel", ids, label: `room ${booking?.room || ""}`.trim() });
+      if (!res?.ok) return showToast("Couldn’t start the cancellation.", "warn");
+      if (typeof chrome !== "undefined" && chrome.tabs?.create) chrome.tabs.create({ url: BREAKOUT_ROOMS_URL });
     },
 
     async resetOverride(id) {

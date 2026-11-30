@@ -108,3 +108,32 @@ body.td-popup .td-toast { bottom: 44px; }
   background: var(--td-surface-2); color: var(--td-text-2); font-family: var(--td-mono); font-size: 12px; font-weight: 500;
 }
 .td-due-tag.is-danger { background: var(--td-danger-soft); color: var(--td-danger); }
+.td-link-btn {
+  padding: 0 2px; border: 0; background: none; color: var(--td-accent-text);
+  font: inherit; font-size: 12px; font-weight: 600; text-decoration: underline; cursor: pointer;
+}
+.td-link-btn.is-danger { color: var(--td-danger); }
+.td-link-btn:focus-visible { outline: 2px solid var(--td-accent); outline-offset: 1px; }
+.td-today-row.is-confirm .td-today-c { white-space: normal; }
+
+/* Exam countdown (shown only when an exam is within 14 days) */
+.td-exam-strip { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--td-exam) 40%, transparent); border-radius: 8px; background: var(--td-exam-soft); color: var(--td-exam); }
+.td-exam-row { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 12px; }
+.td-exam-row b { color: var(--td-text); }
+.td-exam-tag { font-family: var(--td-mono); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.td-exam-in { margin-left: auto; font-family: var(--td-mono); font-weight: 700; }
+
+/* Next 7 days */
+.td-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.td-week-day {
+  display: grid; justify-items: center; gap: 1px; padding: 5px 0 4px; border: 1px solid var(--td-border); border-radius: 6px;
+  background: var(--td-surface); color: var(--td-text-2); font: inherit; cursor: pointer;
+}
+.td-week-day:hover { border-color: var(--td-accent); }
+.td-week-day.is-today { border-color: var(--td-accent); color: var(--td-text); }
+.td-week-day.is-exam { box-shadow: inset 0 -2px 0 var(--td-exam); }
+.td-week-w { font-family: var(--td-mono); font-size: 12px; color: var(--td-text-3); }
+.td-week-d { font-weight: 650; font-size: 13px; color: var(--td-text); }
+.td-week-dots { height: 12px; font-size: 12px; line-height: 12px; letter-spacing: 1px; color: var(--td-accent); }
+.td-week-due { font-family: var(--td-mono); font-size: 12px; color: var(--td-text-3); }
+.td-week-due.has-due { color: var(--td-danger); font-weight: 700; }

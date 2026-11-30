@@ -56,6 +56,14 @@ export function courseChip(item) {
   );
 }
 
+/** Strike the row through for a beat before it leaves the list (instant under reduced motion). */
+export function completeWithFlourish(row, done) {
+  const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!row || still) return done();
+  row.classList.add("is-completing");
+  setTimeout(done, 420);
+}
+
 export function checkButton(entry, ctx) {
   const { item, completed } = entry;
   const label = completed ? `Mark “${item.title}” as not done` : `Mark “${item.title}” as done`;
@@ -68,7 +76,8 @@ export function checkButton(entry, ctx) {
       on: {
         click: (ev) => {
           ev.stopPropagation();
-          ctx.onToggle(item.id, !completed);
+          if (completed) return ctx.onToggle(item.id, false);
+          completeWithFlourish(ev.currentTarget.closest(".td-card"), () => ctx.onToggle(item.id, true));
         }
       }
     },

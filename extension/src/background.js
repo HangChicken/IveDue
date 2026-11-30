@@ -324,6 +324,17 @@ export async function handleRuntimeMessage(
       return { ok: true, courseId: String(course.id), contribution };
     }
 
+    case "queueRoomCancel": {
+      // Extension pages only (not in CONTENT_SCRIPT_MESSAGES). The Breakout tool script picks this up and
+      // runs the tool's own Delete for exactly these booking ids, within 5 minutes.
+      const ids = Array.isArray(message.ids) ? message.ids.map(String).filter((id) => /^[0-9a-f-]{8,40}$/i.test(id)).slice(0, 2) : [];
+      if (!ids.length) return { ok: false, error: "No booking to cancel" };
+      await chrome.storage.local.set({
+        "rooms.pendingCancel": { ids, label: String(message.label || "").slice(0, 60), at: Date.now() }
+      });
+      return { ok: true };
+    }
+
     case "saveRoomBooking": {
       if (!message.booking?.room || !message.booking?.startAt || !message.booking?.endAt) {
         return { ok: false, error: "Missing required booking fields: room, startAt, endAt" };

@@ -1,6 +1,7 @@
 主写手：Claude Code（2026-11-29 起，Antigravity 无额度，Steve 授权）
 
 ## Status
+- 2026-11-30（续）：修复一键订房只订 1 小时（工具返回 JSON，改看页面结果）；Breakout 加载提速（4 并发 + 15 分钟缓存，真实环境 Steve 已确认）；新增一键取消订房、勾选完成划线动效 + Undo、弹窗 7 天预览与考试倒计时。`npm test` 160/160；模拟器 e2e：订 2h→从 Teams & Rooms 取消→两条都删除。
 - 2026-11-30：`v1.4.1` 已打包（`ivedue-v1.4.1.zip`，项目根目录，待 Steve 上传商店）、`main` 已推送、官网已部署。随后新增 40 秒产品片：`tests/sim/e2e/record-demo.mjs` 在模拟器里录真实扩展界面（CDP screencast + 字幕叠层 + ffmpeg），覆盖 Today 弹窗、勾选、Session 准备、Course Files ZIP、Breakout 14 天→选房→一键确认、Grades（大纲权重）、Updates、Learn 暗黑与侧栏；官网改为首屏下方内嵌自动播放（静音、循环、进入视口才播；减少动态偏好时改为带控件），去掉弹窗与 "Watch" 按钮；"Read-only" 事实条改为 "Stays in Chrome"。**产品片这次改动尚未推送/部署（等 Steve 确认）。**
 - 2026-11-30（续，`v1.4.1`，未推送/未打包/未部署）：
   1. Steve 授权，用 Claude in Chrome 只读巡检真实 Learn：新版 Dashboard、课程主页、Modules、Assignments、Grades、Inbox、Calendar、Announcements、Syllabus、Discussions 暗黑均正常；未暗化的是 Ivey 自家工具页（Course Outline、Session Summary，均在 `apps2.ivey.ca`）→ 已用 `ivey-tools.js/css` 覆盖（连接后生效）。

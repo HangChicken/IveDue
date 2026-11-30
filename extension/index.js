@@ -1,3 +1,4 @@
+import { createToast } from "./src/components/toast.js";
 import { h, icon, brandMark, clear } from "./src/utils/dom.js";
 import { createController } from "./src/utils/controller.js";
 import { STORAGE_KEYS, send, requestSync } from "./src/utils/store.js";
@@ -787,6 +788,7 @@ function teamsView(v, ctl) {
         setTimeout(() => URL.revokeObjectURL(url), 2000);
         ctl.showToast(`Exported Room ${booking.room} to .ics`, "accent");
       },
+      cancel: { confirmId: ctl.ui.confirmCancelId, ask: ctl.askCancelRoom, confirm: ctl.cancelRoom },
       onDeleteBooking: async (id) => {
         const res = await send({ type: "deleteRoomBooking", id });
         if (res?.ok) {
@@ -897,7 +899,7 @@ function render(v, controller) {
             : route.view === "updates"
               ? updatesView(v, controller, notifModel)
               : duesView(v, controller, notifModel);
-  const toast = controller.ui.toast ? h("div", { class: `td-toast td-toast--${controller.ui.toast.tone}`, attrs: { role: "status" }, text: controller.ui.toast.text }) : null;
+  const toast = createToast(controller.ui.toast);
 
   document.title = v.model.counts.urgent ? `(${v.model.counts.urgent}) IveDue` : "IveDue";
   clear(root).append(

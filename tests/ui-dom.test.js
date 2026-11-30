@@ -146,6 +146,21 @@ describe("controller", () => {
     assert.equal(ctl.ui.toast, null);
   });
 
+  test("check-off shows Done with an Undo that puts the item back", async () => {
+    onSend = async (m) => {
+      await chrome.storage.local.set({ "term.manualOverrides": { ...store["term.manualOverrides"], [m.id]: m.completed } });
+      return { ok: true };
+    };
+    const ctl = createController({ render: () => {} });
+    ctl.ui.state = { ...store, "sync.status": { state: "ok" } };
+    await ctl.toggle("assignment-1", true);
+    assert.equal(ctl.ui.toast.text, "Done");
+    assert.equal(ctl.ui.toast.action.label, "Undo");
+    await ctl.ui.toast.action.run();
+    assert.equal(store["term.manualOverrides"]["assignment-1"], false);
+    assert.equal(ctl.ui.toast.text, "Back on your list");
+  });
+
   test("P1-B: an unreachable Service Worker is surfaced, not spun forever", async () => {
     onSend = async () => { throw new Error("Could not establish connection. Receiving end does not exist."); };
     let last = null;
@@ -266,7 +281,7 @@ describe("smart calendar_event cards & inline announcements", () => {
     assert.equal(toggledId, "ann-5001");
   });
 
-  test("popup Today tab lists deadlines with check-off, the day schedule, and calendar highlights Exam chips", () => {
+  test("popup Today tab lists deadlines with check-off, the day schedule, and calendar highlights Exam chips", async () => {
     const model = buildDueModel({
       dues: [
         {
@@ -322,6 +337,9 @@ describe("smart calendar_event cards & inline announcements", () => {
     assert.match(rows[0].textContent, /35 pts/);
     assert.ok([...pop.querySelectorAll(".td-due-tag")].some((t) => t.textContent === "Exam"));
     rows[0].querySelector(".td-due-ck").click();
+    assert.ok(rows[0].classList.contains("is-completing"), "row is struck through first");
+    assert.equal(toggled, null, "check-off waits for the strike-through");
+    await new Promise((r) => setTimeout(r, 450));
     assert.deepEqual(toggled, ["assignment-1", true]);
 
     // Next morning the session shows up in today's schedule.

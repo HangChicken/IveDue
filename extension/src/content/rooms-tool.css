@@ -210,3 +210,14 @@ html[data-ivedue-dark="on"] #selectRoom td.selectRoomCell.ivedue-busy {
   outline: 2px dashed rgba(242, 183, 5, 0.75);
   outline-offset: -4px;
 }
+
+.ivedue-note-bar {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid #b9d6cd;
+  border-radius: 8px;
+  background: #e8f2ef;
+  color: #0d5244;
+  font: 600 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+html[data-ivedue-dark="on"] .ivedue-note-bar { background: #17322b; border-color: #2d4a42; color: #bfe3cf; }

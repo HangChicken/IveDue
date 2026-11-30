@@ -349,7 +349,12 @@ function myBookingsPage() {
     return `<div class="item-group"><div class="ig-header"><h2 class="ig-header-title element_toggler"><i class="icon-mini-arrow-down"></i> ${title}</h2></div><ul class="ig-list">${list.map((b) =>
       `<li><div class="ig-row"><div class="ig-row__layout"><div class="ig-info"><div class="ig-title">${b.room}</div><div class="ig-details"><div class="ig-details__item">${fmt(b.hour)} - ${fmt(b.hour + 1)}</div></div></div><div class="ig-admin"><button type="button" class="btn btn-default deleteRoomBooking" data-rb="${b.id}">Delete</button></div></div></div></li>`).join("")}</ul></div>`;
   }).join("");
-  return toolShell(`<div class="grid-row row-spacer"><div class="col-md-12"><input type="hidden" id="mlid" value="m-1">${groups || "<span>Currently you do not have any room bookings.</span>"}</div></div>`, "My Bookings");
+  // Mirrors deleteroombooking.js: Delete opens a jQuery UI confirm; its Delete posts, then the page reloads.
+  const del = `<div id="dialogConfirmDeleteRoomBooking" class="ui-dialog" style="display:none;position:fixed;top:30%;left:35%;padding:16px;background:#fff;border:1px solid #888"><p>Are you sure you want to delete this room booking?</p><div class="ui-dialog-buttonpane"><button type="button" class="Button" id="dlgCancel">Cancel</button> <button type="button" class="Button Button--primary" id="dlgDelete">Delete</button></div></div>
+<script>var rb=null;document.querySelectorAll('button.deleteRoomBooking').forEach(function(b){b.addEventListener('click',function(){rb=b.getAttribute('data-rb');document.getElementById('dialogConfirmDeleteRoomBooking').style.display='block';});});
+document.getElementById('dlgCancel').onclick=function(){document.getElementById('dialogConfirmDeleteRoomBooking').style.display='none';};
+document.getElementById('dlgDelete').onclick=function(){document.getElementById('dialogConfirmDeleteRoomBooking').style.display='none';var x=new XMLHttpRequest();x.open('POST','../MyBookings/DeleteRoomBooking?resourceBookingId='+rb+'&studentDetailId='+document.getElementById('mlid').value);x.setRequestHeader('token',document.getElementById('token').value);x.onload=function(){location.reload();};x.send();};</script>`;
+  return toolShell(`<div class="grid-row row-spacer"><div class="col-md-12"><input type="hidden" id="mlid" value="m-1">${groups || "<span>Currently you do not have any room bookings.</span>"}</div></div>${del}`, "My Bookings");
 }
 function roomsTool(url, req, res) {
   const p = url.pathname.toLowerCase();
@@ -373,11 +378,16 @@ function roomsTool(url, req, res) {
       const day = f.get("day");
       // Likely real behaviour (ASP.NET): a JSON-encoded string, which jQuery parses before the tool compares it.
       if (BOOKINGS.filter((b) => b.day === day).length >= 2) return json(res, "You have already booked the maximum amount of time for this day.");
-      BOOKINGS.push({ id: `b${BOOKINGS.length + 1}`, room: f.get("roomName"), day, hour: Number(f.get("hour")) });
+      BOOKINGS.push({ id: crypto.randomUUID(), room: f.get("roomName"), day, hour: Number(f.get("hour")) });
       json(res, "Timeslot Booked Successfully");
     });
   }
   if (p === "/lti/roombooking/mybookings/mybookings") return html(res, myBookingsPage());
+  if (p === "/lti/roombooking/mybookings/deleteroombooking" && req.method === "POST") {
+    const i = BOOKINGS.findIndex((b) => b.id === url.searchParams.get("resourceBookingId"));
+    if (i >= 0) BOOKINGS.splice(i, 1);
+    return html(res, "");
+  }
   if (p === "/lti/courseoutline/provider/tool") {
     // Ivey Course Outline tool (shape from the 9084 IEF outline, Nov 2026)
     return html(res, `<!doctype html><html><head><meta charset="utf-8"><style>body{font-family:Lato,Arial;margin:0;padding:24px 40px;color:#333;background:#fff}h2{font-weight:400;border-bottom:1px solid #ccc}.card{background:#f7f7f7;border:1px solid #ddd;border-radius:6px;padding:12px;margin:8px 0}table{border-collapse:collapse;width:100%}th{background:#00473a;color:#fff;text-align:left;padding:8px}td{border:1px solid #ddd;padding:8px}</style></head><body><div class="lti-wrapper">
