@@ -43,6 +43,7 @@
 ## Next
 - 2026-11-29 已发布：`main` 已推送（`88d0aea`）；官网 6C 已部署到 `https://ivedue.hangchicken.com`（Worker 版本 `f365f1fb`，首页/隐私页/字体/`demo.js?v=1.4.0` 均 200）。`ivedue-v1.4.0.zip` 在项目根目录，由 Steve 上传商店（权限说明见 `docs/STORE-LISTING.md`）。主文件夹旧的未提交热修已备份在 stash `ivedue-hotfix-backup-20261129-pre-v140`（内容与 `1da99b5` 相同，确认无误后可删）。
 - 官网控制台有一条 Cloudflare Web Analytics 信标被本站 CSP 拦截的报错：无害，且符合"无分析"承诺；想消掉就在 Cloudflare 面板关闭该域名的 Web Analytics。**v1.4.0 尚未在真实 Learn 上实测**，上线后优先看 Breakout Connect、日历暗黑、新/旧 Dashboard、侧栏收起。
+- 2026-11-30 Steve：商店里 `v1.4.0` 仍在审核；审核通过后再一起提交 `v1.4.1`（`ivedue-v1.4.1.zip` 已在项目根目录）。新问题记在 Obsidian Inbox，Steve 说"triage / 收 Inbox"时再读。
 - 待 Steve：商店后台勾选 Personal communications，并按 `docs/STORE-LISTING.md` 填 `scripting` 与可选 `apps2.ivey.ca` 的权限说明。
 - 2026-11-29 Steve 真实 Learn 实测截图：Breakout 面板、14 天一览、6 AM 起全天表格、课表斜纹、黄框高亮均已生效（v1.4.0 在真实环境可用）。
 - **（已在 v1.4.1 完成，保留原描述备查）下一轮第 0 步（Steve 提出，先修）**：
