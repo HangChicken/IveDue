@@ -1,0 +1,484 @@
+// IveDue — Breakout Rooms panel inside the Ivey room-booking tool (apps2.ivey.ca/lti/RoomBooking/*).
+// Registered only after the user grants access. Reads availability with the same GET the tool uses,
+// never books: the user still clicks the tool's own cells. No innerHTML.
+(function () {
+  "use strict";
+  if (window.__IVEDUE_ROOMS_TOOL__) return;
+  window.__IVEDUE_ROOMS_TOOL__ = true;
+
+  const TZ = "America/Toronto"; // the tool's grid is Toronto local time
+  const KEYS = {
+    dark: "prefs.canvasDarkMode",
+    helper: "prefs.canvasBreakoutHelper",
+    favorites: "prefs.favoriteRooms",
+    courses: "catalog.courses",
+    enabled: "prefs.enabledCourseIds",
+    overrides: "prefs.courseOverrides",
+    dues: "term.dues"
+  };
+
+  // ---------- pure helpers (exposed for tests) ----------
+  const pad = (n) => String(n).padStart(2, "0");
+  const keyFromDate = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  const toolDay = (dateKey) => {
+    const [y, m, d] = dateKey.split("-");
+    return m + "/" + d + "/" + y;
+  };
+  const hourLabel = (h) => (h % 12 || 12) + (h < 12 ? " AM" : " PM");
+  const rangeLabel = (h, len) => {
+    const end = h + len;
+    return (h < 12) === (end < 12) ? (h % 12 || 12) + "–" + hourLabel(end) : hourLabel(h) + "–" + hourLabel(end);
+  };
+  const dayLabel = (dateKey, opts) => {
+    const [y, m, d] = dateKey.split("-").map(Number);
+    return new Intl.DateTimeFormat("en-US", Object.assign({ timeZone: "UTC" }, opts)).format(new Date(Date.UTC(y, m - 1, d)));
+  };
+
+  function partsInTz(iso) {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return null;
+    const p = {};
+    for (const x of new Intl.DateTimeFormat("en-CA", {
+      timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+    }).formatToParts(d)) p[x.type] = x.value;
+    return { dateKey: p.year + "-" + p.month + "-" + p.day, min: (Number(p.hour) % 24) * 60 + Number(p.minute) };
+  }
+
+  /** Parse a SelectRoom response (or the live #selectRoom) into rooms with their bookable hours. */
+  function parseAvailability(root) {
+    const rooms = [];
+    for (const row of root.querySelectorAll("tr")) {
+      const head = row.querySelector("td.headerRoomCell, th.headerRoomCell");
+      if (!head) continue;
+      const free = [];
+      let roomName = (head.textContent || "").trim();
+      for (const cell of row.querySelectorAll("td.selectRoomCell")) {
+        if (cell.dataset.n) roomName = cell.dataset.n;
+        if (cell.classList.contains("bookableRoom") && cell.dataset.h != null) free.push(Number(cell.dataset.h));
+      }
+      if (roomName) rooms.push({ room: roomName, free });
+    }
+    const st = root.querySelector("#st");
+    return { rooms, bookedMinutes: st ? Number(st.value) || 0 : 0 };
+  }
+
+  /** Busy hours (Toronto) for one day from synced class events of enabled courses. */
+  function busyHours(dues, dateKey, enabledSet) {
+    const busy = new Set();
+    for (const it of dues || []) {
+      if (!it || it.source !== "calendar_event" || !it.dueAt) continue;
+      if (enabledSet && it.courseId && !enabledSet.has(String(it.courseId))) continue;
+      const s = partsInTz(it.dueAt);
+      if (!s || s.dateKey !== dateKey) continue;
+      const e = it.endAt ? partsInTz(it.endAt) : null;
+      const endMin = e && e.dateKey === dateKey && e.min > s.min ? e.min : s.min + 60;
+      for (let h = Math.floor(s.min / 60); h * 60 < endMin; h += 1) busy.add(h);
+    }
+    return busy;
+  }
+
+  /** Two-hour windows where a room is bookable and you have no class, best first. */
+  function bestWindows(avail, busy, favorites, minHour) {
+    const fav = new Set(favorites || []);
+    const byStart = new Map();
+    for (const r of avail.rooms) {
+      const free = new Set(r.free);
+      for (const h of r.free) {
+        if (h < minHour || !free.has(h + 1) || busy.has(h) || busy.has(h + 1)) continue;
+        if (!byStart.has(h)) byStart.set(h, []);
+        byStart.get(h).push(r.room);
+      }
+    }
+    return Array.from(byStart.entries())
+      .sort((a, b) => a[0] - b[0])
+      .map(([start, rooms]) => {
+        rooms.sort((a, b) => Number(fav.has(b)) - Number(fav.has(a)) || a.localeCompare(b));
+        return { start, rooms, favorite: fav.has(rooms[0]) };
+      });
+  }
+
+  /** Parse the tool's My Bookings page into merged bookings (consecutive hours, same room). */
+  function parseMyBookings(root) {
+    const out = [];
+    for (const group of root.querySelectorAll(".item-group")) {
+      const title = group.querySelector(".ig-header-title");
+      const date = new Date((title ? title.textContent : "").replace(/\s+/g, " ").trim());
+      if (Number.isNaN(date.getTime())) continue;
+      const dateKey = keyFromDate(date);
+      const slots = [];
+      for (const li of group.querySelectorAll("li")) {
+        const room = (li.querySelector(".ig-title") || {}).textContent;
+        const time = ((li.querySelector(".ig-details__item") || {}).textContent || "").match(/(\d{1,2}):(\d{2})\s*([AP]M)/i);
+        const btn = li.querySelector("[data-rb]");
+        if (!room || !time) continue;
+        const hour = (Number(time[1]) % 12) + (/p/i.test(time[3]) ? 12 : 0);
+        slots.push({ room: room.trim(), hour, id: btn ? btn.getAttribute("data-rb") : room.trim() + "-" + hour });
+      }
+      slots.sort((a, b) => a.room.localeCompare(b.room) || a.hour - b.hour);
+      for (const s of slots) {
+        const prev = out[out.length - 1];
+        if (prev && prev.dateKey === dateKey && prev.room === s.room && prev.startHour + prev.durationHours === s.hour) {
+          prev.durationHours += 1;
+          prev.id += "+" + s.id;
+        } else {
+          out.push({ id: "rb-" + s.id, room: s.room, dateKey, startHour: s.hour, durationHours: 1 });
+        }
+      }
+    }
+    return out;
+  }
+
+  window.__IVEDUE_ROOMS_TEST__ = { parseAvailability, busyHours, bestWindows, parseMyBookings, rangeLabel };
+
+  // ---------- runtime ----------
+  const hasChrome = typeof chrome !== "undefined" && chrome.storage && chrome.storage.local;
+  if (!hasChrome) return;
+
+  const store = {};
+  const ui = { dateKey: null, days: [], avail: {}, pending: null, status: "", loading: false };
+  const val = (id) => {
+    const node = document.getElementById(id);
+    return node ? node.value : "";
+  };
+  const send = (msg) =>
+    new Promise((resolve) => {
+      try {
+        chrome.runtime.sendMessage(msg, (res) => resolve(chrome.runtime.lastError ? null : res));
+      } catch (_e) {
+        resolve(null);
+      }
+    });
+
+  function el(tag, attrs, kids) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === "text") node.textContent = v;
+      else if (k === "on") for (const [ev, fn] of Object.entries(v)) node.addEventListener(ev, fn);
+      else node.setAttribute(k, v === true ? "" : v);
+    }
+    for (const kid of kids || []) if (kid) node.append(kid);
+    return node;
+  }
+
+  function enabledSet() {
+    if (Array.isArray(store[KEYS.enabled])) return new Set(store[KEYS.enabled].map(String));
+    const courses = store[KEYS.courses];
+    if (!Array.isArray(courses) || !courses.length) return null;
+    const ov = store[KEYS.overrides] || {};
+    return new Set(
+      courses
+        .filter((c) => c && !c.accessRestricted && (String(c.id) in ov ? ov[String(c.id)] : c.defaultEnabled))
+        .map((c) => String(c.id))
+    );
+  }
+
+  function todayKey() {
+    return partsInTz(new Date().toISOString()).dateKey;
+  }
+
+  function dateKeyFromToolValue(v) {
+    const d = new Date(v);
+    return Number.isNaN(d.getTime()) ? null : keyFromDate(d);
+  }
+
+  function startFor(dateKey) {
+    if (dateKey !== todayKey()) return { startHour: 6, startMinute: 0 };
+    const nowMin = partsInTz(new Date().toISOString()).min;
+    return { startHour: Math.floor(nowMin / 60), startMinute: nowMin % 60 };
+  }
+
+  async function fetchDay(dateKey) {
+    const url = new URL("../Provider/SelectRoom", location.href);
+    const s = startFor(dateKey);
+    url.search = new URLSearchParams({
+      studentDetailId: val("hml"), day: toolDay(dateKey), startHour: s.startHour, startMinute: s.startMinute, dayChange: "true"
+    });
+    const res = await fetch(url, {
+      credentials: "same-origin",
+      headers: { token: val("token"), SessionValues: val("hdnSessionValues"), "X-Requested-With": "XMLHttpRequest" }
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return parseAvailability(new DOMParser().parseFromString(await res.text(), "text/html"));
+  }
+
+  async function prefetchDays() {
+    const queue = ui.days.filter((k) => !ui.avail[k]);
+    const worker = async () => {
+      while (queue.length) {
+        const k = queue.shift();
+        try {
+          ui.avail[k] = await fetchDay(k);
+        } catch (_e) {
+          ui.avail[k] = { rooms: [], bookedMinutes: 0, failed: true };
+        }
+        render();
+      }
+    };
+    await Promise.all([worker(), worker()]);
+  }
+
+  async function syncBookings(root) {
+    let doc = root;
+    if (!doc) {
+      const token = val("token");
+      const sv = val("hdnSessionValues");
+      if (!token || !sv) return;
+      const url = new URL("../MyBookings/MyBookings", location.href);
+      url.search = "token=" + token + "&sessionValues=" + sv; // values arrive URL-encoded already
+      try {
+        const res = await fetch(url, { credentials: "same-origin" });
+        if (!res.ok) return;
+        doc = new DOMParser().parseFromString(await res.text(), "text/html");
+      } catch (_e) {
+        return;
+      }
+    }
+    if (!doc.querySelector("#mlid")) return; // not a My Bookings page (signed out or changed layout)
+    const res = await send({ type: "syncRoomBookings", bookings: parseMyBookings(doc) });
+    if (res && res.ok) {
+      ui.status = res.count ? "Synced " + res.count + " booking" + (res.count === 1 ? "" : "s") + " to IveDue" : "No bookings yet";
+      render();
+    }
+  }
+
+  function loadDayInTool(dateKey) {
+    ui.loading = true;
+    ui.dateKey = dateKey;
+    render();
+    document.dispatchEvent(new CustomEvent("ivedue-rooms:load", { detail: Object.assign({ day: toolDay(dateKey) }, startFor(dateKey)) }));
+  }
+
+  function decorateGrid() {
+    const grid = document.getElementById("selectRoom");
+    if (!grid) return;
+    const shown = dateKeyFromToolValue(val("fst"));
+    if (shown) ui.dateKey = shown;
+    const busy = busyHours(store[KEYS.dues], ui.dateKey, enabledSet());
+    const fav = new Set(store[KEYS.favorites] || []);
+    const want = ui.pending && ui.pending.dateKey === ui.dateKey ? ui.pending : null;
+    let firstHit = null;
+    for (const cell of grid.querySelectorAll("td.selectRoomCell[data-h]")) {
+      const h = Number(cell.dataset.h);
+      cell.classList.toggle("ivedue-busy", busy.has(h));
+      const hit = Boolean(want && cell.dataset.n === want.room && (h === want.start || h === want.start + 1) && cell.classList.contains("bookableRoom"));
+      cell.classList.toggle("ivedue-pick", hit);
+      if (hit && !firstHit) firstHit = cell;
+    }
+    for (const head of grid.querySelectorAll("td.headerRoomCell")) {
+      const room = (head.textContent || "").replace("★", "").trim();
+      head.classList.toggle("ivedue-fav", fav.has(room));
+      if (!head.querySelector(".ivedue-star")) {
+        head.append(
+          el("button", {
+            type: "button",
+            class: "ivedue-star",
+            "aria-label": "Pin room " + room,
+            text: "★",
+            on: { click: (ev) => { ev.stopPropagation(); toggleFavorite(room); } }
+          })
+        );
+      }
+    }
+    if (firstHit) firstHit.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+  }
+
+  function toggleFavorite(room) {
+    const list = (store[KEYS.favorites] || []).slice();
+    const i = list.indexOf(room);
+    if (i >= 0) list.splice(i, 1);
+    else list.unshift(room);
+    store[KEYS.favorites] = list;
+    send({ type: "updatePrefs", prefs: { favoriteRooms: list }, resync: false });
+    decorateGrid();
+    render();
+  }
+
+  function render() {
+    const host = document.getElementById("selectRoom");
+    if (!host || store[KEYS.helper] === false) {
+      const old = document.getElementById("ivedue-rooms");
+      if (old) old.remove();
+      return;
+    }
+    const today = todayKey();
+    const enabled = enabledSet();
+    const fav = store[KEYS.favorites] || [];
+    const nowHour = Math.floor(partsInTz(new Date().toISOString()).min / 60);
+
+    const dayButtons = ui.days.map((k) => {
+      const a = ui.avail[k];
+      const wins = a && !a.failed ? bestWindows(a, busyHours(store[KEYS.dues], k, enabled), fav, k === today ? nowHour : 0) : null;
+      const used = a ? Math.round((a.bookedMinutes || 0) / 60) : 0;
+      const meta = !a ? "…" : a.failed ? "—" : used >= 2 ? "booked" : wins.length ? wins.length + (wins.length === 1 ? " slot" : " slots") : "full";
+      return el("button", {
+        type: "button",
+        class: "ivedue-day" + (k === ui.dateKey ? " is-on" : "") + (wins && wins.length ? " has-slots" : ""),
+        "aria-pressed": k === ui.dateKey ? "true" : "false",
+        on: { click: () => { ui.pending = null; loadDayInTool(k); } }
+      }, [
+        el("span", { class: "ivedue-day-name", text: k === today ? "Today" : dayLabel(k, { weekday: "short" }) }),
+        el("span", { class: "ivedue-day-date", text: dayLabel(k, { month: "short", day: "numeric" }) }),
+        el("span", { class: "ivedue-day-meta", text: meta })
+      ]);
+    });
+
+    const a = ui.avail[ui.dateKey];
+    const busy = busyHours(store[KEYS.dues], ui.dateKey, enabled);
+    const wins = a && !a.failed ? bestWindows(a, busy, fav, ui.dateKey === today ? nowHour : 0) : [];
+    const used = a ? (a.bookedMinutes || 0) / 60 : 0;
+
+    let slotsRow;
+    if (!a) slotsRow = el("p", { class: "ivedue-note", text: "Checking rooms…" });
+    else if (a.failed) slotsRow = el("p", { class: "ivedue-note", text: "Couldn’t load this day. Reload the page to try again." });
+    else if (used >= 2) slotsRow = el("p", { class: "ivedue-note", text: "You’ve booked your 2 hours for this day." });
+    else if (!wins.length) slotsRow = el("p", { class: "ivedue-note", text: "No 2-hour slot fits around your classes. Single free hours are still in the grid." });
+    else {
+      slotsRow = el("div", { class: "ivedue-slots" }, wins.slice(0, 8).map((w) => {
+        const on = ui.pending && ui.pending.dateKey === ui.dateKey && ui.pending.start === w.start;
+        return el("button", {
+          type: "button",
+          class: "ivedue-slot" + (on ? " is-on" : ""),
+          on: { click: () => pickWindow(w) }
+        }, [
+          el("span", { class: "ivedue-slot-time", text: rangeLabel(w.start, 2) }),
+          el("span", { class: "ivedue-slot-room", text: (w.favorite ? "★ " : "") + w.rooms[0] + (w.rooms.length > 1 ? " · " + w.rooms.length + " rooms" : "") })
+        ]);
+      }));
+    }
+
+    const classLine = busy.size
+      ? "Your classes: " + collapse(busy).map(([s, e]) => rangeLabel(s, e - s)).join(", ")
+      : "No classes on this day";
+
+    const pickHint = ui.pending && ui.pending.dateKey === ui.dateKey
+      ? el("p", { class: "ivedue-hint", role: "status" }, [
+          "Room " + ui.pending.room + ": click both highlighted hours below to book " + rangeLabel(ui.pending.start, 2) + ". " +
+            (ui.pending.rooms.length > 1 ? "Also free: " + ui.pending.rooms.filter((r) => r !== ui.pending.room).slice(0, 6).join(", ") + ". " : ""),
+          el("button", { type: "button", class: "ivedue-link", text: "Copy for team", on: { click: copyForTeam } })
+        ])
+      : null;
+
+    const panel = el("section", { id: "ivedue-rooms", class: "ivedue-rooms", "aria-label": "IveDue room finder" }, [
+      el("header", { class: "ivedue-rooms-head" }, [
+        el("strong", { text: "IveDue" }),
+        el("span", { class: "ivedue-muted", text: ui.status || "Free rooms around your classes, next 2 weeks" })
+      ]),
+      el("div", { class: "ivedue-days", role: "group", "aria-label": "Day" }, dayButtons),
+      el("div", { class: "ivedue-dayline" }, [
+        el("span", { text: dayLabel(ui.dateKey, { weekday: "long", month: "long", day: "numeric" }) }),
+        el("span", { class: "ivedue-muted", text: classLine + (used ? " · " + used + " of 2 hours booked" : "") }),
+        ui.loading ? el("span", { class: "ivedue-muted", text: "Loading grid…" }) : null
+      ]),
+      slotsRow,
+      pickHint
+    ]);
+
+    const old = document.getElementById("ivedue-rooms");
+    if (old) old.replaceWith(panel);
+    else host.parentNode.insertBefore(panel, host);
+  }
+
+  function collapse(set) {
+    const hrs = Array.from(set).sort((x, y) => x - y);
+    const out = [];
+    for (const h of hrs) {
+      const last = out[out.length - 1];
+      if (last && last[1] === h) last[1] = h + 1;
+      else out.push([h, h + 1]);
+    }
+    return out;
+  }
+
+  function pickWindow(w) {
+    ui.pending = { dateKey: ui.dateKey, start: w.start, rooms: w.rooms, room: w.rooms[0] };
+    if (dateKeyFromToolValue(val("fst")) !== ui.dateKey || !document.querySelector("#selectRoom td[data-h='" + w.start + "']")) {
+      loadDayInTool(ui.dateKey);
+    } else {
+      decorateGrid();
+      render();
+    }
+  }
+
+  async function copyForTeam() {
+    const p = ui.pending;
+    if (!p) return;
+    const text = "Breakout room " + p.room + " · " + dayLabel(p.dateKey, { weekday: "short", month: "short", day: "numeric" }) + " · " + rangeLabel(p.start, 2);
+    try {
+      await navigator.clipboard.writeText(text);
+      ui.status = "Copied: " + text;
+    } catch (_e) {
+      ui.status = text;
+    }
+    render();
+  }
+
+  function applyTheme() {
+    const mode = store[KEYS.dark] || "auto";
+    const dark = mode === "on" || (mode === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.setAttribute("data-ivedue-dark", dark ? "on" : "off");
+  }
+
+  function initDays() {
+    const min = dateKeyFromToolValue(val("hdnMinDate")) || todayKey();
+    const max = dateKeyFromToolValue(val("hdnMaxDate"));
+    const [y, m, d] = min.split("-").map(Number);
+    const days = [];
+    for (let i = 0; i < 15; i += 1) {
+      const k = keyFromDate(new Date(y, m - 1, d + i));
+      if (max && k > max) break;
+      days.push(k);
+    }
+    ui.days = days;
+    ui.dateKey = dateKeyFromToolValue(val("fst")) || min;
+  }
+
+  chrome.storage.local.get(Object.values(KEYS), (raw) => {
+    Object.assign(store, raw || {});
+    applyTheme();
+    if (document.getElementById("mlid")) {
+      syncBookings(document); // My Bookings page
+      return;
+    }
+    if (!document.getElementById("selectRoom")) return;
+    initDays();
+    const current = parseAvailability(document.getElementById("selectRoom"));
+    if (current.rooms.length && ui.dateKey === todayKey()) ui.avail[ui.dateKey] = current;
+    decorateGrid();
+    render();
+    prefetchDays();
+    syncBookings();
+  });
+
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local") return;
+    const relevant = Object.values(KEYS).filter((k) => k in changes);
+    if (!relevant.length) return;
+    for (const k of relevant) store[k] = changes[k].newValue;
+    applyTheme();
+    decorateGrid();
+    render();
+  });
+
+  document.addEventListener("ivedue-rooms:loaded", () => {
+    ui.loading = false;
+    const k = dateKeyFromToolValue(val("fst")) || ui.dateKey;
+    const grid = document.getElementById("selectRoom");
+    if (grid) ui.avail[k] = parseAvailability(grid);
+    decorateGrid();
+    render();
+  });
+  document.addEventListener("ivedue-rooms:error", () => {
+    ui.loading = false;
+    ui.status = "The room grid didn’t load. Reload the page to try again.";
+    render();
+  });
+  document.addEventListener("ivedue-rooms:booked", () => {
+    const grid = document.getElementById("selectRoom");
+    const before = (ui.avail[ui.dateKey] || {}).bookedMinutes || 0;
+    if (grid) ui.avail[ui.dateKey] = Object.assign(parseAvailability(grid), { bookedMinutes: before + 60 }); // #st is not refreshed by the tool
+    syncBookings();
+    decorateGrid();
+    render();
+  });
+})();

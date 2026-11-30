@@ -1,248 +1,58 @@
-/* IveDue — Breakout Rooms Smart Assistant Bar (matches uwloo.ca Swiss-editorial clarity) */
+/* IveDue — one-time "Connect Breakout Rooms" prompt above the Breakout Rooms tool on Learn. */
 
 .ivedue-bo-bar {
-  box-sizing: border-box;
-  max-width: 100%;
-  overflow: hidden;
-  margin: 0 0 14px;
-  padding: 14px 16px;
-  border: 1px solid #d5d8d3;
-  border-bottom: 2px solid #0f5c4d;
-  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid #d9dcd7;
+  border-left: 0;
+  box-shadow: inset 3px 0 0 #0f5c4d;
+  border-radius: 8px;
   background: #fafaf8;
   color: #161817;
-  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-size: 13px;
-  line-height: 1.45;
-  display: grid;
-  gap: 10px;
+  font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
+
+.ivedue-bo-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 320px; }
+.ivedue-bo-sub { color: #5f635e; font-size: 13px; }
+.ivedue-bo-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.ivedue-bo-btn {
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid #c9cdc7;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #161817;
+  font: 600 14px/1.2 inherit;
+  cursor: pointer;
+}
+.ivedue-bo-btn:hover { border-color: #0f5c4d; }
+.ivedue-bo-btn--primary { background: #0f5c4d; border-color: #0f5c4d; color: #ffffff; }
+.ivedue-bo-btn--primary:hover { background: #0b4a3e; }
+.ivedue-bo-btn:focus-visible { outline: 2px solid #0f5c4d; outline-offset: 2px; }
 
 html[data-ivedue-dark="on"] .ivedue-bo-bar {
   background: #181a19;
-  color: #eceee9;
-  border-color: #2c312e;
-  border-bottom-color: #4fb8a1;
-}
-
-.ivedue-bo-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-width: 0;
-}
-
-.ivedue-bo-head-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-
-.ivedue-bo-sub {
-  font-size: 12px;
-  color: #5f635e;
-}
-
-html[data-ivedue-dark="on"] .ivedue-bo-sub {
-  color: #9da39d;
-}
-
-.ivedue-bo-brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 700;
-  font-size: 14px;
-  letter-spacing: -0.01em;
-}
-
-.ivedue-bo-pill {
-  font-size: 11px;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #e8f2ef;
-  color: #0d5244;
-}
-
-html[data-ivedue-dark="on"] .ivedue-bo-pill {
-  background: #15302a;
-  color: #7fd3bf;
-}
-
-.ivedue-bo-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.ivedue-bo-lbl {
-  font-size: 11.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #5f635e;
-  min-width: 78px;
-}
-
-html[data-ivedue-dark="on"] .ivedue-bo-lbl {
-  color: #939892;
-}
-
-.ivedue-bo-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.ivedue-bo-chip {
-  padding: 4px 9px;
-  border: 1px solid #d0d2cc;
-  border-radius: 6px;
-  background: #ffffff;
-  color: #161817;
-  font-size: 12px;
-  font-weight: 550;
-  cursor: pointer;
-}
-
-.ivedue-bo-chip:hover {
-  border-color: #0f5c4d;
-}
-
-.ivedue-bo-chip.is-active,
-.ivedue-bo-chip.is-good {
-  background: #e8f2ef;
-  border-color: #0f5c4d;
-  color: #0d5244;
-  font-weight: 650;
-}
-
-html[data-ivedue-dark="on"] .ivedue-bo-chip {
-  background: #222523;
-  border-color: #3b403d;
+  border-color: #2f3431;
+  box-shadow: inset 3px 0 0 #4fb8a1;
   color: #eceee9;
 }
+html[data-ivedue-dark="on"] .ivedue-bo-sub { color: #a3a8a1; }
+html[data-ivedue-dark="on"] .ivedue-bo-btn { background: #1f2220; border-color: #3a403d; color: #eceee9; }
+html[data-ivedue-dark="on"] .ivedue-bo-btn--primary { background: #4fb8a1; border-color: #4fb8a1; color: #0b1f1a; }
 
-html[data-ivedue-dark="on"] .ivedue-bo-chip.is-active,
-html[data-ivedue-dark="on"] .ivedue-bo-chip.is-good {
-  background: #15302a;
-  border-color: #4fb8a1;
-  color: #7fd3bf;
+/* Not connected yet: the tool frame is cross-origin, so dim it with a filter instead of styling it */
+html[data-ivedue-dark="on"][data-ivedue-rooms="off"] iframe[name^="tool_content"] {
+  filter: invert(0.9) hue-rotate(180deg);
 }
 
-.ivedue-bo-busy {
-  font-size: 12px;
-  color: #5f635e;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  max-width: 100%;
-}
-
-html[data-ivedue-dark="on"] .ivedue-bo-busy {
-  color: #b6bab4;
-}
-
-.ivedue-bo-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding-top: 6px;
-  border-top: 1px dashed #d5d8d3;
-}
-
-html[data-ivedue-dark="on"] .ivedue-bo-form {
-  border-top-color: #2c312e;
-}
-
-.ivedue-bo-input,
-.ivedue-bo-select {
-  height: 29px;
-  padding: 0 8px;
-  border: 1px solid #c9ccc6;
-  border-radius: 6px;
-  background: #ffffff;
-  color: #161817;
-  font-size: 12.5px;
-}
-
-.ivedue-bo-input--sm {
-  width: 82px;
-}
-
-.ivedue-bo-input--note {
-  width: 140px;
-}
-
-html[data-ivedue-dark="on"] .ivedue-bo-input,
-html[data-ivedue-dark="on"] .ivedue-bo-select {
-  background: #1c1f1d;
-  border-color: #3a403d;
-  color: #eceee9;
-}
-
-.ivedue-bo-btn {
-  height: 29px;
-  padding: 0 11px;
-  border: 1px solid #c9ccc6;
-  border-radius: 6px;
-  background: #ffffff;
-  color: #161817;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.ivedue-bo-btn--primary {
-  background: #0f5c4d;
-  border-color: #0f5c4d;
-  color: #ffffff;
-}
-
-html[data-ivedue-dark="on"] .ivedue-bo-btn {
-  background: #222523;
-  border-color: #3b403d;
-  color: #eceee9;
-}
-
-html[data-ivedue-dark="on"] .ivedue-bo-btn--primary {
-  background: #0f5c4d;
-  border-color: #177865;
-  color: #ffffff;
-}
-
-.ivedue-bo-saved {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.ivedue-bo-status {
-  font-size: 12px;
-  font-weight: 600;
-  color: #0d5244;
-}
-
-html[data-ivedue-dark="on"] .ivedue-bo-status {
-  color: #7fd3bf;
-}
-
-/* Same-origin grid helper highlights (non-destructive) */
-.ivedue-grid-dim {
-  opacity: 0.28 !important;
-}
-
-.ivedue-grid-2h-hot {
-  outline: 2px solid #f59e0b !important;
-  outline-offset: -2px;
-}
-
-.ivedue-grid-col-busy {
-  background: rgba(180, 35, 24, 0.14) !important;
+/* Breakout page only (attribute set there): give the tool the full window height instead of 606px */
+html[data-ivedue-rooms] iframe[name^="tool_content"] {
+  height: calc(100vh - 72px) !important;
+  min-height: 606px;
 }

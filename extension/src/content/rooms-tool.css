@@ -1,0 +1,188 @@
+/* IveDue — room finder panel + grid hints inside the Breakout Rooms tool (apps2.ivey.ca). */
+
+.ivedue-rooms {
+  --iv-bg: #fafaf8;
+  --iv-surface: #ffffff;
+  --iv-line: #d9dcd7;
+  --iv-text: #161817;
+  --iv-muted: #5f635e;
+  --iv-accent: #0f5c4d;
+  --iv-on-accent: #ffffff;
+  --iv-soft: #e3f1ed;
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--iv-line);
+  border-radius: 8px;
+  background: var(--iv-bg);
+  color: var(--iv-text);
+  font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+html[data-ivedue-dark="on"] .ivedue-rooms {
+  --iv-bg: #181a19;
+  --iv-surface: #1f2220;
+  --iv-line: #2f3431;
+  --iv-text: #eceee9;
+  --iv-muted: #a3a8a1;
+  --iv-accent: #4fb8a1;
+  --iv-on-accent: #0b1f1a;
+  --iv-soft: #17322b;
+}
+
+.ivedue-rooms-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.ivedue-rooms-head strong { font-size: 14px; letter-spacing: 0.02em; }
+.ivedue-muted { color: var(--iv-muted); font-size: 13px; }
+.ivedue-note { margin: 8px 0 0; color: var(--iv-muted); font-size: 13px; }
+
+.ivedue-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 6px;
+}
+
+.ivedue-day {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-height: 56px;
+  padding: 6px 8px;
+  border: 1px solid var(--iv-line);
+  border-radius: 6px;
+  background: var(--iv-surface);
+  color: var(--iv-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ivedue-day:hover { border-color: var(--iv-accent); }
+.ivedue-day-name { font-size: 12px; font-weight: 600; }
+.ivedue-day-date { font-size: 12px; color: var(--iv-muted); }
+.ivedue-day-meta { font: 12px/1.3 ui-monospace, "SF Mono", Menlo, monospace; color: var(--iv-muted); }
+.ivedue-day.has-slots .ivedue-day-meta { color: var(--iv-accent); font-weight: 600; }
+
+.ivedue-day.is-on {
+  border-color: var(--iv-accent);
+  background: var(--iv-accent);
+  color: var(--iv-on-accent);
+}
+.ivedue-day.is-on .ivedue-day-date,
+.ivedue-day.is-on .ivedue-day-meta { color: var(--iv-on-accent); }
+
+.ivedue-dayline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  margin: 12px 0 0;
+  font-weight: 600;
+}
+
+.ivedue-slots { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+.ivedue-slot {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--iv-line);
+  border-radius: 6px;
+  background: var(--iv-surface);
+  color: var(--iv-text);
+  font: inherit;
+  cursor: pointer;
+}
+.ivedue-slot:hover { border-color: var(--iv-accent); }
+.ivedue-slot.is-on { border-color: var(--iv-accent); background: var(--iv-soft); }
+.ivedue-slot-time { font-weight: 600; }
+.ivedue-slot-room { font: 12px ui-monospace, "SF Mono", Menlo, monospace; color: var(--iv-muted); }
+
+.ivedue-hint { margin: 10px 0 0; font-size: 13px; }
+.ivedue-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--iv-accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.ivedue-rooms button:focus-visible,
+.ivedue-star:focus-visible { outline: 2px solid var(--iv-accent, #0f5c4d); outline-offset: 2px; }
+
+/* Grid hints on the tool's own cells */
+#selectRoom td.selectRoomCell.ivedue-busy {
+  background-image: repeating-linear-gradient(135deg, rgba(0, 0, 0, 0.28) 0 3px, transparent 3px 7px) !important;
+}
+#selectRoom td.selectRoomCell.ivedue-pick {
+  outline: 3px solid #f2b705;
+  outline-offset: -3px;
+  animation: ivedue-pulse 1.2s ease-in-out 3;
+}
+@keyframes ivedue-pulse { 50% { outline-color: transparent; } }
+
+#selectRoom td.headerRoomCell { white-space: nowrap; }
+.ivedue-star {
+  margin-left: 6px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: #9aa09a;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+#selectRoom td.headerRoomCell.ivedue-fav { font-weight: 700; }
+#selectRoom td.headerRoomCell.ivedue-fav .ivedue-star { color: #c99700; }
+
+@media (prefers-reduced-motion: reduce) {
+  #selectRoom td.selectRoomCell.ivedue-pick { animation: none; }
+}
+
+/* Dark mode for the tool page itself (follows IveDue's Canvas dark setting) */
+html[data-ivedue-dark="on"] { color-scheme: dark; }
+html[data-ivedue-dark="on"] body,
+html[data-ivedue-dark="on"] .lti-wrapper { background: #121413 !important; color: #eceee9 !important; }
+html[data-ivedue-dark="on"] h1,
+html[data-ivedue-dark="on"] h2,
+html[data-ivedue-dark="on"] p,
+html[data-ivedue-dark="on"] span,
+html[data-ivedue-dark="on"] td,
+html[data-ivedue-dark="on"] th { color: #eceee9; }
+html[data-ivedue-dark="on"] .header-bar,
+html[data-ivedue-dark="on"] .navBarBottom { border-color: #2a2e2c !important; background: transparent !important; }
+html[data-ivedue-dark="on"] .btn,
+html[data-ivedue-dark="on"] .btn-default {
+  background: #1f2220 !important;
+  color: #eceee9 !important;
+  border-color: #3a403d !important;
+  background-image: none !important;
+}
+html[data-ivedue-dark="on"] .ic-Table,
+html[data-ivedue-dark="on"] .ic-Table td,
+html[data-ivedue-dark="on"] .ic-Table th { background-color: #121413 !important; border-color: #2a2e2c !important; }
+html[data-ivedue-dark="on"] #selectRoom td.selectRoomCell { background-color: #3a3f3c !important; }
+html[data-ivedue-dark="on"] #selectRoom td.selectRoomCell.bookableRoom { background-color: #0f6b58 !important; }
+html[data-ivedue-dark="on"] #selectRoom td.selectRoomCell.ivedue-busy {
+  background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.22) 0 3px, transparent 3px 7px) !important;
+}
+html[data-ivedue-dark="on"] .ui-datepicker,
+html[data-ivedue-dark="on"] .ui-widget-content,
+html[data-ivedue-dark="on"] .ui-datepicker-header,
+html[data-ivedue-dark="on"] .ig-header,
+html[data-ivedue-dark="on"] .ig-row { background: #181a19 !important; color: #eceee9 !important; border-color: #2a2e2c !important; }
+html[data-ivedue-dark="on"] .ui-datepicker td a,
+html[data-ivedue-dark="on"] .ui-datepicker td span { background: #1f2220 !important; color: #eceee9 !important; border-color: #2a2e2c !important; }
+html[data-ivedue-dark="on"] .ui-datepicker td.ui-datepicker-unselectable span { color: #5f655f !important; }
+html[data-ivedue-dark="on"] .ui-datepicker td a.ui-state-active { background: #0f5c4d !important; color: #fff !important; }

@@ -3,6 +3,7 @@
 
 html[data-ivedue-dark="on"] {
   color-scheme: dark;
+  background-color: #121413 !important;
   --ic-brand-font-color-dark: #eceee9;
   --ic-brand-primary: #4fb8a1;
   --ic-link-color: #6cc7b2;
@@ -221,4 +222,60 @@ html[data-ivedue-dark="on"] [class*="Tray-styles__content"] {
   background-color: #181c1a !important;
   color: #eceee9 !important;
   border-color: #2e3633 !important;
+}
+
+/* Generic fallback marked by canvas-enhance.js (InstUI widgets, calendar, new dashboard) */
+html[data-ivedue-dark="on"] [data-ivedue-surface] {
+  background-color: #181a19 !important;
+}
+html[data-ivedue-dark="on"] [data-ivedue-ink] {
+  color: #e2e5df !important;
+}
+html[data-ivedue-dark="on"] [data-ivedue-line] {
+  border-color: #2f3431 !important;
+}
+html[data-ivedue-dark="on"] body[data-ivedue-surface],
+html[data-ivedue-dark="on"] #application[data-ivedue-surface],
+html[data-ivedue-dark="on"] #main[data-ivedue-surface],
+html[data-ivedue-dark="on"] #content[data-ivedue-surface] {
+  background-color: #121413 !important;
+}
+
+/* Calendar: mini month, calendar list, grid */
+html[data-ivedue-dark="on"] #minical,
+html[data-ivedue-dark="on"] #calendar-list-holder,
+html[data-ivedue-dark="on"] #undated-events,
+html[data-ivedue-dark="on"] .fc-view-container,
+html[data-ivedue-dark="on"] .fc-widget-content,
+html[data-ivedue-dark="on"] .fc-widget-header,
+html[data-ivedue-dark="on"] .fc-day,
+html[data-ivedue-dark="on"] .fc td,
+html[data-ivedue-dark="on"] .fc th {
+  background-color: #181a19 !important;
+  border-color: #2a2e2c !important;
+  color: #eceee9 !important;
+}
+html[data-ivedue-dark="on"] .fc-today,
+html[data-ivedue-dark="on"] .fc-day.fc-today {
+  background-color: #17322b !important;
+}
+html[data-ivedue-dark="on"] .fc-other-month,
+html[data-ivedue-dark="on"] .fc-day-number.fc-other-month {
+  color: #6f746e !important;
+}
+html[data-ivedue-dark="on"] .fc-event {
+  background-color: #1f2220 !important;
+}
+
+/* Active Global Navigation item */
+html[data-ivedue-dark="on"] #menu .ic-app-header__menu-list-item--active .ic-app-header__menu-list-link {
+  background-color: #162922 !important;
+  box-shadow: inset 3px 0 0 #4fb8a1 !important;
+  color: #ffffff !important;
+}
+html[data-ivedue-dark="on"] #menu .ic-app-header__menu-list-item--active .menu-item__text {
+  color: #ffffff !important;
+}
+html[data-ivedue-dark="on"] #menu .ic-app-header__menu-list-item--active .menu-item-icon-container {
+  color: #6cc7b2 !important;
 }

@@ -10,6 +10,7 @@
  */
 
 import { DEFAULT_TIME_ZONE } from "./date-utils.js";
+import { localDateHourToIso } from "../utils/breakout-utils.js";
 
 export const SCHEMA_VERSION = 1;
 
@@ -890,6 +891,40 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
   }
 
   /**
+   * Replace bookings with the list read from the Breakout Rooms tool's My Bookings page
+   * (the tool is the source of truth; past days are dropped by the tool itself).
+   */
+  function replaceRoomBookings(list) {
+    return enqueueWrite(async () => {
+      const next = [];
+      for (const b of Array.isArray(list) ? list : []) {
+        const room = String(b?.room || "").trim().slice(0, 12);
+        const dateKey = String(b?.dateKey || "");
+        const startHour = Number(b?.startHour);
+        const durationHours = Math.max(1, Math.min(2, Number(b?.durationHours) || 1));
+        if (!room || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || !Number.isInteger(startHour) || startHour < 0 || startHour > 23) continue;
+        next.push({
+          id: String(b.id || `rb-${dateKey}-${startHour}-${room}`).slice(0, 200),
+          room,
+          dateKey,
+          startHour,
+          durationHours,
+          startAt: localDateHourToIso(dateKey, startHour),
+          endAt: localDateHourToIso(dateKey, startHour + durationHours),
+          note: "",
+          source: "tool"
+        });
+      }
+      next.sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt));
+      await storageArea.set({
+        [STORAGE_KEYS.SCHEMA_VERSION]: SCHEMA_VERSION,
+        [STORAGE_KEYS.TERM_ROOM_BOOKINGS]: next.slice(0, 50)
+      });
+      return getFullState();
+    });
+  }
+
+  /**
    * Atomically remove a saved Breakout Room booking by id.
    */
   function deleteRoomBooking(id) {
@@ -925,6 +960,7 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
     clearTermDataForExpiredSession,
     signOut,
     saveRoomBooking,
+    replaceRoomBookings,
     deleteRoomBooking
   };
 }

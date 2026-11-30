@@ -71,95 +71,78 @@ test("computeDayScheduleAndGaps spots 2h+ free windows between Ivey classes and 
   assert.match(buildBookingIcs(booking), /SUMMARY:\[Breakout\] Breakout Room 1231/);
 });
 
-test("canvas-enhance.js applies Dark Mode, sidebar declutter labels, and Breakout Rooms Smart Assistant in jsdom", () => {
+function bootEnhance(html, url, { stored = {}, granted = false, mirror = null, storageNeverAnswers = false } = {}) {
   const scriptSrc = fs.readFileSync(path.join(repoRoot, "extension/src/content/canvas-enhance.js"), "utf8");
-  const html = `<!DOCTYPE html><html><body>
-    <ul id="menu" class="ic-app-header__menu-list">
-      <li><a href="/profile"><span class="menu-item__text">Account</span></a></li>
-      <li><a href="/"><span class="menu-item__text">Dashboard</span></a></li>
-      <li><a href="/courses"><span class="menu-item__text">Courses</span></a></li>
-      <li><a href="/accounts/1/external_tools/735?toolId=breakout-rooms-735"><span class="menu-item__text">Breakout Rooms</span></a></li>
-      <li><a href="/accounts/1/external_tools/901"><span class="menu-item__text">Library Tool</span></a></li>
-      <li><a href="/accounts/1/external_tools/902"><span class="menu-item__text">Extra Survey</span></a></li>
-    </ul>
-    <main id="content">
-      <table>
-        <thead><tr><th>Room</th><th>6am</th><th>1pm</th><th>2pm</th><th>3pm</th></tr></thead>
-        <tbody>
-          <tr><td>0122</td><td></td><td data-available="true"></td><td data-available="true"></td><td></td></tr>
-          <tr><td>1231</td><td></td><td data-available="true"></td><td data-available="true"></td><td data-available="true"></td></tr>
-        </tbody>
-      </table>
-    </main>
-  </body></html>`;
-
-  const dom = new JSDOM(html, {
-    url: "https://learn.ivey.ca/accounts/1/external_tools/735?launch_type=global_navigation&toolId=breakout-rooms-735",
-    runScripts: "outside-only"
-  });
-
-  const savedMessages = [];
-  const todayStr = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-  const storedData = {
-    "prefs.canvasDarkMode": "on",
-    "prefs.canvasSidebarDeclutter": true,
-    "prefs.canvasBreakoutHelper": true,
-    "prefs.favoriteRooms": ["1231"],
-    "prefs.displayTimeZone": "America/Toronto",
-    "term.dues": [
-      {
-        id: "ev1",
-        source: "calendar_event",
-        courseId: "1001",
-        courseCode: "9084",
-        title: "Session 10",
-        dueAt: localDateHourToIso(todayStr, 10, 0, "America/Toronto"),
-        endAt: localDateHourToIso(todayStr, 12, 0, "America/Toronto")
-      }
-    ],
-    "term.roomBookings": []
-  };
-
+  const dom = new JSDOM(html, { url, runScripts: "outside-only" });
+  if (mirror) dom.window.localStorage.setItem("ivedue:prefs", JSON.stringify(mirror));
+  const sent = [];
   dom.window.matchMedia = () => ({ matches: false, addEventListener: () => {} });
   dom.window.chrome = {
     storage: {
-      local: { get: (_keys, cb) => cb(storedData) },
+      local: { get: (_keys, cb) => { if (!storageNeverAnswers) cb(stored); } },
       onChanged: { addListener: () => {} }
     },
     runtime: {
       sendMessage: (msg, cb) => {
-        savedMessages.push(msg);
-        cb({ ok: true, state: { "term.roomBookings": [msg.booking] } });
+        sent.push(msg);
+        cb({ ok: true, granted: msg.type === "requestRoomsAccess" ? true : granted });
       }
     }
   };
-
+  dom.virtualConsole?.removeAllListeners?.("jsdomError"); // jsdom logs "reload not implemented"
   dom.window.eval(scriptSrc);
-  const doc = dom.window.document;
+  return { doc: dom.window.document, sent };
+}
 
+const NAV = `<ul id="menu" class="ic-app-header__menu-list">
+  <li><a href="/profile"><span class="menu-item__text">Account</span></a></li>
+  <li><a href="/"><span class="menu-item__text">Dashboard</span></a></li>
+  <li><a href="/courses"><span class="menu-item__text">Courses</span></a></li>
+  <li><a href="/accounts/1/external_tools/735?toolId=breakout-rooms-735"><span class="menu-item__text">Breakout Rooms</span></a></li>
+  <li><a href="/accounts/1/external_tools/901"><span class="menu-item__text">Library Tool</span></a></li>
+  <li><a href="/accounts/1/external_tools/902"><span class="menu-item__text">Extra Survey</span></a></li>
+</ul>`;
+const BREAKOUT_URL = "https://learn.ivey.ca/accounts/1/external_tools/735?launch_type=global_navigation&toolId=breakout-rooms-735";
+
+test("canvas-enhance.js: dark mode, More fold, and Connect prompt when the room tool is not connected", async () => {
+  const { doc, sent } = bootEnhance(`<!DOCTYPE html><html><body>${NAV}<main id="content"></main></body></html>`, BREAKOUT_URL, {
+    stored: { "prefs.canvasDarkMode": "on", "prefs.canvasSidebarDeclutter": true, "prefs.canvasBreakoutHelper": true }
+  });
   assert.equal(doc.documentElement.getAttribute("data-ivedue-dark"), "on");
-  assert.equal(doc.documentElement.getAttribute("data-ivedue-sidebar"), "on");
   assert.equal(doc.querySelectorAll("#menu li.ivedue-nav-secondary").length, 2, "Library Tool & Extra Survey folded");
+  assert.equal(doc.querySelector("#menu .menu-item__text").textContent, "Account", "labels untouched");
+  assert.ok([...doc.querySelectorAll(".menu-item__text")].some((n) => n.textContent === "Breakout"));
   const moreBtn = doc.querySelector(".ivedue-sidebar-more-btn");
-  assert.ok(moreBtn && moreBtn.textContent.includes("More (2)"));
+  assert.equal(moreBtn.querySelector(".ivedue-more-long").textContent, "More (2)");
   moreBtn.click();
   assert.equal(doc.documentElement.getAttribute("data-ivedue-sidebar-expanded"), "on");
+  assert.equal(moreBtn.getAttribute("aria-expanded"), "true");
 
+  await new Promise((r) => setTimeout(r, 0)); // access check answers asynchronously
+  assert.equal(doc.documentElement.getAttribute("data-ivedue-rooms"), "off");
   const bar = doc.getElementById("ivedue-bo-bar");
-  assert.ok(bar, "Breakout Assistant bar mounted cleanly");
-  assert.match(bar.textContent, /Breakout Assistant/);
-  assert.match(bar.textContent, /12 PM/);
+  assert.ok(bar, "connect prompt shown");
+  [...bar.querySelectorAll("button")].find((b) => b.textContent === "Connect Breakout Rooms").click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(sent.map((m) => m.type), ["roomsAccess", "requestRoomsAccess"]);
+  assert.ok(!sent.some((m) => m.type === "saveRoomBooking"), "never writes bookings itself");
+});
 
-  // Same-origin grid highlights consecutive 2h slots
-  assert.ok(doc.querySelectorAll("td.ivedue-grid-2h-hot").length >= 4);
+test("canvas-enhance.js: no prompt once connected, none off the Breakout page, and dark paints before storage answers", async () => {
+  const connected = bootEnhance(`<html><body>${NAV}<main id="content"></main></body></html>`, BREAKOUT_URL, {
+    stored: { "prefs.canvasBreakoutHelper": true },
+    granted: true
+  });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(connected.doc.getElementById("ivedue-bo-bar"), null);
 
-  // Quick log button sends saveRoomBooking runtime message
-  const saveBtn = Array.from(bar.querySelectorAll("button")).find((b) => b.textContent === "Save to IveDue");
-  assert.ok(saveBtn);
-  saveBtn.click();
-  assert.equal(savedMessages.length, 1);
-  assert.equal(savedMessages[0].type, "saveRoomBooking");
-  assert.equal(savedMessages[0].booking.room, "1231");
+  const dash = bootEnhance(`<html><body>${NAV}<main id="content"></main></body></html>`, "https://learn.ivey.ca/", {
+    mirror: { dark: "on", sidebar: true, breakout: true },
+    storageNeverAnswers: true
+  });
+  assert.equal(dash.doc.documentElement.getAttribute("data-ivedue-dark"), "on", "mirror applies dark with no storage round-trip");
+  assert.equal(dash.doc.getElementById("ivedue-bo-bar"), null);
+  assert.equal(dash.sent.length, 0, "dashboard sends no messages");
 });
 
 test("canvas-enhance.js sidebar declutter stays idempotent across DOM mutations without duplicating More", async () => {
@@ -208,5 +191,5 @@ test("canvas-enhance.js sidebar declutter stays idempotent across DOM mutations 
 
   assert.equal(doc.querySelectorAll(".ivedue-sidebar-more-li").length, 1);
   assert.equal(doc.querySelectorAll(".ivedue-sidebar-more-btn").length, 1);
-  assert.equal(doc.querySelector(".ivedue-sidebar-more-btn").textContent, "More (3)");
+  assert.equal(doc.querySelector(".ivedue-more-long").textContent, "More (3)");
 });

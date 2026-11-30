@@ -29,6 +29,46 @@ const storageManager = createStorageManager();
 const syncService = createSyncService({ canvasClient, storageManager });
 let lastCanvasTabSyncAt = 0;
 
+// Breakout Rooms tool (Ivey-hosted LTI). Optional: requested only when the user clicks Connect.
+export const ROOMS_ORIGINS = ["https://apps2.ivey.ca/*"];
+const ROOMS_MATCHES = ["https://apps2.ivey.ca/lti/RoomBooking/*"];
+const ROOMS_SCRIPTS = [
+  { id: "ivedue-rooms", matches: ROOMS_MATCHES, js: ["src/content/rooms-tool.js"], css: ["src/content/rooms-tool.css"], allFrames: true, runAt: "document_idle" },
+  { id: "ivedue-rooms-main", matches: ROOMS_MATCHES, js: ["src/content/rooms-main.js"], allFrames: true, runAt: "document_idle", world: "MAIN" }
+];
+
+// Messages a learn.ivey.ca / Breakout tool content script may send; everything else is extension-page only.
+export const CONTENT_SCRIPT_MESSAGES = new Set(["roomsAccess", "requestRoomsAccess", "syncRoomBookings", "updatePrefs"]);
+
+export function isAllowedSender(message, sender, extensionId) {
+  if (!sender || sender.id !== extensionId) return false;
+  if (String(sender.url || "").startsWith(`chrome-extension://${extensionId}/`)) return true;
+  if (!CONTENT_SCRIPT_MESSAGES.has(message?.type)) return false;
+  if (message.type === "updatePrefs") {
+    const keys = Object.keys(message.prefs || {});
+    return keys.length > 0 && keys.every((k) => k === "favoriteRooms");
+  }
+  return true;
+}
+
+export async function ensureRoomsScripts() {
+  if (typeof chrome === "undefined" || !chrome?.scripting?.registerContentScripts || !chrome?.permissions) return false;
+  try {
+    const granted = await chrome.permissions.contains({ origins: ROOMS_ORIGINS });
+    const ids = ROOMS_SCRIPTS.map((s) => s.id);
+    const existing = (await chrome.scripting.getRegisteredContentScripts({ ids })).map((s) => s.id);
+    if (!granted) {
+      if (existing.length) await chrome.scripting.unregisterContentScripts({ ids: existing });
+      return false;
+    }
+    const missing = ROOMS_SCRIPTS.filter((s) => !existing.includes(s.id));
+    if (missing.length) await chrome.scripting.registerContentScripts(missing);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function ensureSyncAlarm() {
   if (typeof chrome === "undefined" || !chrome?.alarms) return;
   try {
@@ -224,6 +264,26 @@ export async function handleRuntimeMessage(
       return { ok: true, state };
     }
 
+    case "roomsAccess": {
+      const granted = Boolean(await chrome?.permissions?.contains?.({ origins: ROOMS_ORIGINS }));
+      return { ok: true, granted };
+    }
+
+    case "requestRoomsAccess": {
+      // Must be called before any await so Chrome still sees the click that sent this message.
+      const pending = chrome.permissions.request({ origins: ROOMS_ORIGINS });
+      const granted = Boolean(await pending);
+      if (granted) await ensureRoomsScripts();
+      return { ok: true, granted };
+    }
+
+    case "syncRoomBookings": {
+      if (!Array.isArray(message.bookings)) return { ok: false, error: "Missing bookings" };
+      const state = await storage.replaceRoomBookings(message.bookings);
+      await onStateMutated();
+      return { ok: true, count: state[STORAGE_KEYS.TERM_ROOM_BOOKINGS].length };
+    }
+
     case "saveRoomBooking": {
       if (!message.booking?.room || !message.booking?.startAt || !message.booking?.endAt) {
         return { ok: false, error: "Missing required booking fields: room, startAt, endAt" };
@@ -295,12 +355,17 @@ if (typeof chrome !== "undefined" && chrome?.runtime?.onMessage) {
   chrome.runtime.onInstalled.addListener(() => {
     ensureSyncAlarm();
     refreshBadge();
+    ensureRoomsScripts();
   });
 
   chrome.runtime.onStartup.addListener(() => {
     ensureSyncAlarm();
     refreshBadge();
+    ensureRoomsScripts();
   });
+
+  chrome.permissions?.onAdded?.addListener(() => ensureRoomsScripts());
+  chrome.permissions?.onRemoved?.addListener(() => ensureRoomsScripts());
 
   if (chrome.alarms?.onAlarm) {
     chrome.alarms.onAlarm.addListener((alarm) => {
@@ -316,7 +381,11 @@ if (typeof chrome !== "undefined" && chrome?.runtime?.onMessage) {
     });
   }
 
-  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (!isAllowedSender(message, sender, chrome.runtime.id)) {
+      sendResponse({ ok: false, error: "Not allowed" });
+      return false;
+    }
     handleRuntimeMessage(message)
       .then((res) => sendResponse(res))
       .catch((err) => sendResponse({ ok: false, error: err?.message || String(err) }));

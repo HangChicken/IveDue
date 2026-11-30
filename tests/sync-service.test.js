@@ -83,8 +83,10 @@ test("manifest.json and icons comply strictly with AGENTS.md v1.1 & CWS guardrai
     manifest.description.length > 0 && manifest.description.length <= 132,
     `CWS description hard limit is 132 chars, got ${manifest.description.length}`
   );
-  assert.deepEqual(manifest.permissions, ["storage", "alarms"]);
+  // `scripting` carries no install warning; the Breakout tool host stays optional (asked on click).
+  assert.deepEqual(manifest.permissions, ["storage", "alarms", "scripting"]);
   assert.deepEqual(manifest.host_permissions, ["https://learn.ivey.ca/*"]);
+  assert.deepEqual(manifest.optional_host_permissions, ["https://apps2.ivey.ca/*"]);
   assert.equal(Array.isArray(manifest.content_scripts), true);
   assert.equal(manifest.content_scripts.length, 1);
   assert.deepEqual(manifest.content_scripts[0].matches, ["https://learn.ivey.ca/*"]);

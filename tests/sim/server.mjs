@@ -3,12 +3,12 @@
 //   node tests/sim/server.mjs            # https://127.0.0.1:8443
 //
 // Launch Chrome with:
-//   --host-resolver-rules="MAP learn.ivey.ca 127.0.0.1:8443, MAP rooms.ivey.test 127.0.0.1:8443"
+//   --host-resolver-rules="MAP learn.ivey.ca 127.0.0.1:8443, MAP apps2.ivey.ca 127.0.0.1:8443"
 //   --ignore-certificate-errors --load-extension=<repo>/extension
 //
-// learn.ivey.ca serves Canvas-shaped pages and /api/v1 JSON. rooms.ivey.test serves a
-// stand-in for the cross-origin Breakout Rooms LTI tool (real DOM unknown; layout copied
-// from a screenshot of the real tool).
+// learn.ivey.ca serves Canvas-shaped pages and /api/v1 JSON. apps2.ivey.ca serves the
+// Breakout Rooms LTI tool with the real DOM shape and endpoints (SelectRoom, AddRoomBooking,
+// MyBookings) as captured from the live tool on 2026-11-29.
 
 import https from "node:https";
 import fs from "node:fs";
@@ -132,6 +132,7 @@ a { color: #0374b5; }
 #section-tabs { list-style: none; margin: 0; padding: 0; }
 #section-tabs a { display: block; padding: 6px 12px; color: #0374b5; text-decoration: none; border-left: 2px solid transparent; }
 #section-tabs a.active { color: #2d3b45; border-left-color: #2d3b45; font-weight: 700; }
+#not_right_side { flex: 1; min-width: 0; }
 #content { flex: 1; padding: 24px 32px; min-width: 0; }
 .ic-Dashboard-header__layout { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #c7cdd1; padding: 0 0 12px; margin-bottom: 20px; }
 .ic-Dashboard-header__title { font-size: 2.2rem; margin: 0; font-weight: 700; color: #2d3b45; }
@@ -161,6 +162,10 @@ a { color: #0374b5; }
 .tool_content_wrapper { height: calc(100vh - 64px); }
 #tool_content { width: 100%; height: 100%; border: 0; display: block; }
 body.full-width #content { padding: 0; }
+body:not(.primary-nav-expanded) .ic-app-header { width: 54px; }
+body:not(.primary-nav-expanded) #wrapper { margin-left: 54px; }
+body:not(.primary-nav-expanded) .menu-item__text { display: none; }
+body:not(.primary-nav-expanded) .ic-app-header__logomark-container { height: 54px; }
 `;
 
 const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 40"><rect x="2" y="8" width="18" height="24" rx="3" fill="#4f2683"/><text x="26" y="29" font-family="Georgia" font-size="24" fill="#4f2683">Ivey</text></svg>`;
@@ -169,7 +174,7 @@ const AVATAR_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
 function page({ title, active, crumbs, body, leftSide = "", bodyClass = "" }) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title>
 <meta name="viewport" content="width=device-width, initial-scale=1"><style>${CANVAS_CSS}</style></head>
-<body class="${bodyClass}">
+<body class="primary-nav-expanded ${bodyClass}">
 <div id="application" class="ic-app">
   ${navHtml(active)}
   <div id="wrapper" class="ic-Layout-wrapper">
@@ -181,6 +186,7 @@ function page({ title, active, crumbs, body, leftSide = "", bodyClass = "" }) {
   </div>
 </div>
 <script>
+document.getElementById('primaryNavToggle').onclick=function(){document.body.classList.toggle('primary-nav-expanded');};
 // Simulate a React-style re-render of the global nav a few times after load:
 // any foreign nodes injected into #menu get wiped, the same way Canvas can.
 (function(){var menu=document.getElementById('menu');var tpl=menu.innerHTML;var n=0;var t=setInterval(function(){menu.innerHTML=tpl;if(++n>=4)clearInterval(t);},1200);})();
@@ -245,41 +251,152 @@ function coursePage(cid) {
 }
 
 function breakoutPage() {
-  const body = `<div class="tool_content_wrapper"><iframe id="tool_content" name="tool_content" class="tool_launch" title="Tool Content" src="https://rooms.ivey.test/book" allow="clipboard-write"></iframe></div>`;
+  // Real Canvas launches the tool with a hidden form POST into an about:blank iframe; a GET is enough here.
+  const body = `<div class="tool_content_wrapper"><iframe src="https://apps2.ivey.ca/lti/RoomBooking/provider/tool" name="tool_content_351" id="tool_content_351" class="tool_launch" title="Breakout Rooms" style="height: 606px; width: 100%; border: 0;" allow="clipboard-write *"></iframe></div>`;
   return page({ title: "Breakout Rooms", active: "rooms", crumbs: "Breakout Rooms", body, bodyClass: "full-width" });
 }
 
-// ---------- Fake cross-origin Breakout Rooms tool ----------
-function roomsTool() {
-  const rooms = ["0122", "0123", "1204", "1206", "1212", "1218", "1224", "1226", "1231", "1232", "1237", "1238", "1239", "1244"];
-  const hours = [15, 16, 17, 18, 19, 20, 21, 22];
-  const lbl = (h) => `${h % 12 || 12}${h < 12 ? "am" : "pm"}`;
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-  const rows = rooms.map((r) => `<tr><th scope="row">${r}</th>${hours.map((h) => {
-    const free = rnd() > 0.3;
-    return `<td class="${free ? "slot available" : "slot booked"}" data-room="${r}" data-hour="${h}" title="${free ? "Available" : "Booked"}"></td>`;
+// ---------- Breakout Rooms LTI tool (shape copied from apps2.ivey.ca/lti/RoomBooking) ----------
+const ROOMS = ["0122", "0123", "1204", "1206", "1212", "1218", "1224", "1226", "1231", "1232", "1237", "1238", "1239", "1244"];
+const BOOKINGS = []; // { id, room, day: "MM/DD/YYYY", hour }
+const torontoNow = () => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/Toronto", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return { day: `${p.month}/${p.day}/${p.year}`, hour: Number(p.hour) % 24, minute: Number(p.minute) };
+};
+const addDaysUS = (day, n) => { const [m, d, y] = day.split("/").map(Number); const t = new Date(Date.UTC(y, m - 1, d + n)); return `${String(t.getUTCMonth() + 1).padStart(2, "0")}/${String(t.getUTCDate()).padStart(2, "0")}/${t.getUTCFullYear()}`; };
+const hourLbl = (h) => `${h % 12 || 12}${h < 12 ? "am" : "pm"}`;
+function seededFree(day, room, hour) {
+  let x = 0;
+  for (const ch of `${day}|${room}|${hour}`) x = (x * 31 + ch.charCodeAt(0)) % 1000003;
+  return x % 100 > (hour >= 18 ? 25 : 55); // evenings are freer, like the real grid
+}
+function selectRoomPartial(day, startHour) {
+  const now = torontoNow();
+  const first = Math.max(6, startHour);
+  const hours = [];
+  for (let h = first; h <= 22; h += 1) hours.push(h);
+  const booked = (room, h) => BOOKINGS.some((b) => b.day === day && b.room === room && b.hour === h);
+  const mine = BOOKINGS.filter((b) => b.day === day).length * 60;
+  const rows = ROOMS.map((room) => `<tr><td class="headerRoomCell">${room}</td>${hours.map((h) => {
+    const past = day === now.day && h < now.hour;
+    return !past && !booked(room, h) && seededFree(day, room, h)
+      ? `<td class="selectRoomCell bookableRoom" data-r="r-${room}" data-h="${h}" data-m="00" data-n="${room}" title="Room ${room} @ ${hourLbl(h)}">&nbsp;</td>`
+      : `<td class="selectRoomCell" title="Room ${room} @ ${hourLbl(h)}">&nbsp;</td>`;
   }).join("")}</tr>`).join("");
-  return `<!doctype html><html><head><meta charset="utf-8"><style>
-  body{font-family:Helvetica,Arial,sans-serif;margin:0;padding:20px 24px;color:#333;background:#fff}
-  h2{font-weight:400;font-size:26px;margin:0 0 16px;padding-bottom:12px;border-bottom:1px solid #ddd}
-  .tabs{display:flex;gap:16px;margin-bottom:16px}.tabs button{width:230px;padding:8px;border:1px solid #ccc;background:#f5f5f5;font-size:14px}
-  table.grid{border-collapse:separate;border-spacing:2px;font-size:13px}th{font-weight:400;padding:4px 10px;text-align:left}
-  td.slot{width:56px;height:26px}td.available{background:#004a3a;cursor:pointer}td.booked{background:#aaa}td.mine{background:#d4a017}
-  .legend{font-size:13px;margin-top:8px}.legend i{display:inline-block;width:12px;height:12px;background:#004a3a;margin-right:6px;vertical-align:middle}
-  dialog{border:1px solid #ccc;padding:20px}
-  </style></head><body>
-  <h2>Breakout Rooms - Book a Room</h2>
-  <div class="tabs"><button>Book a Room</button><button id="mine">My Bookings</button><button>Building Maps</button></div>
-  <p>Reservations can be made 14 days in advance for a maximum of 2 hours per day.</p>
-  <table class="grid"><thead><tr><th></th>${hours.map((h) => `<th>${lbl(h)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>
-  <div class="legend"><i></i>Available - To book, click on any available time slot.</div>
-  <dialog id="dlg"><p id="q"></p><button id="ok">Confirm booking</button> <button id="no">Cancel</button></dialog>
-  <script>
-  var pending=null;document.querySelectorAll('td.available').forEach(function(td){td.addEventListener('click',function(){pending=td;document.getElementById('q').textContent='Book room '+td.dataset.room+' at '+td.dataset.hour+':00 for 1 hour?';document.getElementById('dlg').showModal();});});
-  document.getElementById('ok').onclick=function(){pending.className='slot mine';pending.title='Your booking';document.getElementById('dlg').close();};
-  document.getElementById('no').onclick=function(){document.getElementById('dlg').close();};
-  </script></body></html>`;
+  const [m, d, y] = day.split("/").map(Number);
+  const days = [];
+  for (let i = 0; i <= 14; i += 1) days.push(addDaysUS(now.day, i));
+  const cal = days.map((k) => `<a href="#" class="dp-day${k === day ? " ui-state-active" : ""}" data-day="${k}">${Number(k.split("/")[1])}</a>`).join("");
+  return `<div id="dpBookARoom" class="hasDatepicker"><div class="ui-datepicker ui-widget ui-widget-content">${cal}</div></div>
+<p>Reservations can be made 14 days in advance for a maximum of 2 hours per day.</p>
+<div class="bookARoomGridContainer"><div class="bookARoomGrid"><div class="ic-Form-view-container">
+<table class="ic-Table ic-Table--condensed hdr"><tr><td></td>${hours.map((h) => `<td>${hourLbl(h)}</td>`).join("")}</tr></table>
+<div class="roomOptionContainer"><table class="ic-Table ic-Table--condensed"><tbody>${rows}</tbody></table></div>
+<div class="roomFooter"><div class="selectRoomCell bookableRoom roomFooterBlock">&nbsp;</div><span>Available - To book, click on any available time slot.</span></div>
+<input type="hidden" id="st" value="${mine}"><input type="hidden" id="fst" value="${m}/${d}/${y} ${hourLbl(first).replace(/(am|pm)/, ":00:00 $1").toUpperCase()}">
+<input type="hidden" id="fstm" value="${m}/${d}/${y} 6:00:00 AM"><input type="hidden" id="fstmx" value="${m}/${d}/${y} 11:00:00 PM"><input type="hidden" id="cd" value="0d">
+<input type="hidden" id="hdnMinDate" value="${now.day} 8:46:56 PM"><input type="hidden" id="hdnMaxDate" value="${addDaysUS(now.day, 14)} 8:46:56 PM">
+</div></div></div>`;
+}
+const TOOL_CSS = `body{font-family:"Lato","Helvetica Neue",Arial,sans-serif;margin:0;padding:16px 24px;color:#2d3b45;background:#fff}
+h1{font-weight:400;font-size:28px;margin:0 0 12px;padding-bottom:12px;border-bottom:1px solid #c7cdd1}
+.grid-row{display:flex;gap:24px;margin:0 0 16px}.btn{flex:1;max-width:420px;padding:10px;border:1px solid #c7cdd1;background:#f5f5f5;font-size:16px;color:#2d3b45;border-radius:4px}
+.ui-datepicker{display:flex;flex-wrap:wrap;gap:4px;width:300px;padding:8px;border:1px solid #c7cdd1;margin-bottom:12px}.dp-day{width:34px;padding:6px 0;text-align:center;border:1px solid #ddd;color:#2d3b45;text-decoration:none}.dp-day.ui-state-active{background:#00352b;color:#fff}
+.bookARoomGrid{overflow-x:auto}.ic-Table{border-collapse:separate;border-spacing:2px}.hdr td{width:100px;text-align:center;font-size:14px}.hdr td:first-child{width:90px}
+td.headerRoomCell{width:90px;padding:8px}td.selectRoomCell{width:100px;height:34px;background:#a8a99e}td.bookableRoom{background:#00473a;cursor:pointer}
+.roomFooter{display:flex;gap:8px;align-items:center;margin-top:10px}.roomFooterBlock{width:24px;height:16px;background:#00473a}
+#errorContainer{background:#fde8e8;padding:10px;margin:8px 0}#successContainer{background:#e6f4ea;padding:10px;margin:8px 0}`;
+// Just enough jQuery for the tool's own script (and IveDue's page-world hook) to run.
+const JQ_SHIM = `(function(){function W(n){this.n=n}W.prototype.val=function(){return this.n[0]?this.n[0].value:undefined};
+W.prototype.html=function(h){this.n.forEach(function(e){e.innerHTML=h});return this};W.prototype.text=function(t){this.n.forEach(function(e){e.textContent=t});return this};
+W.prototype.show=function(){this.n.forEach(function(e){e.style.display=''});return this};W.prototype.hide=function(){this.n.forEach(function(e){e.style.display='none'});return this};
+W.prototype.off=function(){this.n.forEach(function(e){if(e.__h)e.removeEventListener('click',e.__h);e.__h=null});return this};
+W.prototype.on=function(ev,fn){this.n.forEach(function(e){e.__h=function(x){fn.call(e,x)};e.addEventListener(ev,e.__h)});return this};
+W.prototype.attr=function(k){return this.n[0]?this.n[0].getAttribute(k):undefined};W.prototype.removeClass=function(c){this.n.forEach(function(e){e.classList.remove(c)});return this};
+W.prototype.prop=function(){return this};W.prototype.datepicker=function(){return this};W.prototype.ajaxComplete=function(fn){$.__done.push(fn);return this};
+function $(s){if(typeof s==='function'){document.readyState==='loading'?document.addEventListener('DOMContentLoaded',s):s();return}return new W(typeof s==='string'?Array.from(document.querySelectorAll(s)):[s])}
+$.__done=[];$.ajax=function(o){var x=new XMLHttpRequest();var q=new URLSearchParams(o.data||{}).toString();var u=new URL(o.url,location.href);if(o.type==='GET'&&q)u.search=q;
+x.open(o.type,u);if(o.beforeSend)o.beforeSend(x);if(o.type==='POST')x.setRequestHeader('content-type','application/x-www-form-urlencoded');
+x.onload=function(){if(x.status<400){o.success&&o.success(x.responseText)}else{o.error&&o.error(x)}o.complete&&o.complete();$.__done.forEach(function(f){f({},x,{url:u.toString()})})};x.send(o.type==='POST'?q:null)};
+window.jQuery=window.$=$})();`;
+// Mirrors apps2.ivey.ca/lti/RoomBooking/js/availableroombookings.js, including its start-hour bug.
+const TOOL_JS = `function dayOrTimeChange(day){var now=new Date();$.ajax({type:'GET',url:'../Provider/SelectRoom',data:{studentDetailId:$('#hml').val(),day:day,startHour:now.getHours(),startMinute:now.getMinutes(),dayChange:true},
+beforeSend:function(r){r.setRequestHeader('token',$('#token').val());r.setRequestHeader('SessionValues',$('#hdnSessionValues').val())},success:function(res){$('#selectRoom').html(res);bind()}})}
+function triggerAddRoomBooking(){var td=this;if(Number($('#st').val())>=120){$('#errorMsg').html('You have already booked the maximum amount of time for this day.');$('#errorContainer').show();return}
+$.ajax({type:'POST',url:'../Provider/AddRoomBooking',data:{studentDetailId:$('#hml').val(),roomId:td.getAttribute('data-r'),day:document.querySelector('#dpBookARoom .ui-state-active').dataset.day,hour:td.getAttribute('data-h'),minute:'00',roomName:td.getAttribute('data-n'),duration:60},
+beforeSend:function(r){r.setRequestHeader('token',$('#token').val());r.setRequestHeader('SessionValues',$('#hdnSessionValues').val())},
+success:function(res){if(res&&res!=='Timeslot Booked Successfully'){$('#errorMsg').html(res);$('#errorContainer').show();return}$('#successContainerMessage span').text('You have successfully booked '+td.getAttribute('data-n'));$('#successContainer').show();td.classList.remove('bookableRoom');td.removeEventListener('click',td.__h)}})}
+function bind(){$('td.bookableRoom').off().on('click',triggerAddRoomBooking);document.querySelectorAll('.dp-day').forEach(function(a){a.onclick=function(e){e.preventDefault();dayOrTimeChange(a.dataset.day)}})}
+$(bind);`;
+function toolShell(inner, heading) {
+  return `<!doctype html><html><head><meta charset="utf-8"><style>${TOOL_CSS}</style><script src="/lti/CanvasStyle/jq-shim.js"></script></head><body>
+<div class="lti-wrapper"><div>
+<input type="hidden" value="tok%2Fabc%3D%3D" id="token"><input type="hidden" value="sv%2Fxyz" id="hdnSessionValues">
+<div class="ic-Action-header header-bar"><h1 class="ic-Action-header__Heading">Breakout Rooms - ${heading}</h1></div>
+<div class="grid-row"><button type="button" class="btn btn-default" onclick="location='/lti/RoomBooking/provider/tool'">Book a Room</button><button type="button" class="btn btn-default" onclick="location='/lti/RoomBooking/MyBookings/MyBookings?token='+$('#token').val()+'&sessionValues='+$('#hdnSessionValues').val()">My Bookings</button><button type="button" class="btn btn-default">Building Maps</button></div>
+<div id="errorContainer" class="ic-flash-error" style="display:none"><div id="errorMsg"></div></div>
+<div id="successContainer" class="ic-notification" style="display:none"><div id="successContainerMessage"><span></span></div></div>
+${inner}
+</div></div></body></html>`;
+}
+function myBookingsPage() {
+  const byDay = new Map();
+  for (const b of BOOKINGS) { if (!byDay.has(b.day)) byDay.set(b.day, []); byDay.get(b.day).push(b); }
+  const fmt = (h) => `${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}`;
+  const groups = [...byDay.entries()].map(([day, list]) => {
+    const [m, d, y] = day.split("/").map(Number);
+    const title = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" });
+    return `<div class="item-group"><div class="ig-header"><h2 class="ig-header-title element_toggler"><i class="icon-mini-arrow-down"></i> ${title}</h2></div><ul class="ig-list">${list.map((b) =>
+      `<li><div class="ig-row"><div class="ig-row__layout"><div class="ig-info"><div class="ig-title">${b.room}</div><div class="ig-details"><div class="ig-details__item">${fmt(b.hour)} - ${fmt(b.hour + 1)}</div></div></div><div class="ig-admin"><button type="button" class="btn btn-default deleteRoomBooking" data-rb="${b.id}">Delete</button></div></div></div></li>`).join("")}</ul></div>`;
+  }).join("");
+  return toolShell(`<div class="grid-row row-spacer"><div class="col-md-12"><input type="hidden" id="mlid" value="m-1">${groups || "<span>Currently you do not have any room bookings.</span>"}</div></div>`, "My Bookings");
+}
+function roomsTool(url, req, res) {
+  const p = url.pathname.toLowerCase();
+  if (p === "/lti/canvasstyle/jq-shim.js") { res.writeHead(200, { "content-type": "text/javascript" }); return res.end(JQ_SHIM); }
+  if (p === "/lti/roombooking/js/tool.js") { res.writeHead(200, { "content-type": "text/javascript" }); return res.end(TOOL_JS); }
+  if (p === "/lti/roombooking/provider/tool") {
+    const now = torontoNow();
+    return html(res, toolShell(`<div id="selectRoom">${selectRoomPartial(now.day, now.hour)}</div><input type="hidden" id="hml" value="m-1"><script src="/lti/RoomBooking/js/tool.js"></script>`, "Book a Room"));
+  }
+  if (p === "/lti/roombooking/provider/selectroom") {
+    if (!req.headers.token) { res.writeHead(401); return res.end(); }
+    return html(res, selectRoomPartial(url.searchParams.get("day"), Number(url.searchParams.get("startHour")) || 6));
+  }
+  if (p === "/lti/roombooking/provider/addroombooking" && req.method === "POST") {
+    let body = "";
+    req.on("data", (c) => (body += c));
+    return req.on("end", () => {
+      const f = new URLSearchParams(body);
+      const day = f.get("day");
+      if (BOOKINGS.filter((b) => b.day === day).length >= 2) return html(res, "You have already booked the maximum amount of time for this day.");
+      BOOKINGS.push({ id: `b${BOOKINGS.length + 1}`, room: f.get("roomName"), day, hour: Number(f.get("hour")) });
+      html(res, "Timeslot Booked Successfully");
+    });
+  }
+  if (p === "/lti/roombooking/mybookings/mybookings") return html(res, myBookingsPage());
+  res.writeHead(404); res.end();
+}
+
+function calendarPage() {
+  const days = Array.from({ length: 35 }, (_, i) => i - 6);
+  const cells = days.map((n) => `<td class="fc-day${n === 29 ? " fc-today" : ""}${n < 1 ? " fc-other-month" : ""}"><span class="fc-day-number">${n < 1 ? 31 + n : n > 30 ? n - 30 : n}</span>${n % 7 === 2 && n > 0 ? '<a class="fc-event" style="border-color:#0b6bcb;color:#0b6bcb">9:40a 9084-Ivey…</a>' : ""}</td>`);
+  const rows = [];
+  for (let i = 0; i < 5; i += 1) rows.push(`<tr>${cells.slice(i * 7, i * 7 + 7).join("")}</tr>`);
+  const body = `<div style="display:flex;gap:24px"><div class="fc" style="flex:1"><div class="fc-view-container"><table class="fc-widget-content" style="width:100%;border-collapse:collapse">
+<thead><tr>${["SUN","MON","TUE","WED","THU","FRI","SAT"].map((d) => `<th class="fc-widget-header" style="padding:8px;border:1px solid #c7cdd1">${d}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div></div>
+<aside id="right-side" style="width:300px"><div id="minical" style="background:#fff;border:1px solid #c7cdd1;padding:10px"><div class="css-xyz-minical-head" style="background:#fff;color:#2d3b45;font-weight:700;text-align:center">November 2026</div></div>
+<div id="calendar-list-holder" style="margin-top:16px"><ul class="css-3k9-view" style="list-style:none;padding:8px;background:#ffffff;border:1px solid #c7cdd1">${["Steve Jin","9047-Digital Transformation","9073-Digital Essentials 1","9084-Ivey Essentials Finance"].map((c) => `<li style="padding:6px;color:#2d3b45"><input type="checkbox" checked> ${c}</li>`).join("")}</ul></div></aside></div>
+<style>.fc-day{height:110px;vertical-align:top;border:1px solid #c7cdd1;padding:4px;background:#fff}.fc-today{background:#fcf8e3}.fc-other-month{color:#999}.fc-event{display:block;border:1px solid;border-radius:3px;padding:2px 4px;font-size:13px;margin-top:4px;background:#fff}</style>`;
+  return page({ title: "Calendar", active: "calendar", crumbs: "Calendar", body });
+}
+
+function newDashboard() {
+  // New dashboard view: InstUI widgets with generated class names and white surfaces.
+  const widget = (title, rows) => `<section class="css-8u1e-view" style="background:#fff;border:1px solid #d7dade;border-radius:8px;padding:16px;margin-bottom:16px"><h2 class="css-q1w-heading" style="margin:0 0 8px;font-size:18px;color:#273540">${title}</h2>${rows.map((r) => `<div class="css-zz9-view" style="padding:8px 0;border-top:1px solid #e8eaec;color:#273540">${r}</div>`).join("")}</section>`;
+  const body = `<div id="dashboard"><h1 id="dashboard-heading" style="color:#273540">Dashboard</h1><button class="css-1ttozhp-view--inlineBlock-baseButton" type="button">Switch to old dashboard view</button>
+<div style="display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-top:16px"><div>${widget("Course work", ["DIGITAL LEADERSHIP HANDBOOK · due Sun 11:59 PM", "9084 Session 10 prep"])}</div><div>${widget("Announcements", ["Coursera content now available"])}${widget("Course grades", ["9084 Finance · 87.9%"])}</div></div></div>`;
+  return page({ title: "Dashboard", active: "dashboard", body });
 }
 
 const server = https.createServer(
@@ -287,11 +404,13 @@ const server = https.createServer(
   (req, res) => {
     const host = String(req.headers.host || "").split(":")[0];
     const url = new URL(req.url, `https://${host || "learn.ivey.ca"}`);
-    if (host === "rooms.ivey.test") return html(res, roomsTool());
+    if (host === "apps2.ivey.ca") return roomsTool(url, req, res);
     if (url.pathname.startsWith("/api/v1/")) return api(url, res);
     if (url.pathname === "/ivey-logo.svg") { res.writeHead(200, { "content-type": "image/svg+xml" }); return res.end(LOGO_SVG); }
     if (url.pathname === "/avatar.svg") { res.writeHead(200, { "content-type": "image/svg+xml" }); return res.end(AVATAR_SVG); }
+    if (url.pathname === "/" && url.searchParams.has("new")) return html(res, newDashboard());
     if (url.pathname === "/" || url.pathname === "/dashboard") return html(res, dashboard());
+    if (url.pathname === "/calendar") return html(res, calendarPage());
     let m;
     if ((m = url.pathname.match(/^\/courses\/(\d+)/))) return html(res, coursePage(m[1]));
     if (/^\/accounts\/1\/external_tools\/735/.test(url.pathname)) return html(res, breakoutPage());
