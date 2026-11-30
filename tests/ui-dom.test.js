@@ -236,6 +236,9 @@ describe("smart calendar_event cards & inline announcements", () => {
     assert.match(sessionCard.querySelector(".td-badge--subtle").textContent, /^Class$/);
     assert.match(sessionCard.querySelector(".td-loc").textContent, /1340/);
     assert.match(sessionCard.querySelector(".td-due").textContent, /9:40 AM – 11:00 AM/);
+    // A class just ends; nothing to tick off. Exams keep their checkbox.
+    assert.equal(sessionCard.querySelector(".td-check"), null, "class sessions have no checkbox");
+    assert.ok(sessionCard.querySelector(".td-class-dot"), "a quiet marker keeps titles aligned");
     // Expanded drawer keeps a fallback link to Calendar without duplicating Modules
     const footerHrefs = Array.from(sessionCard.querySelectorAll(".td-drawer-footer a")).map((a) => a.getAttribute("href"));
     assert.deepEqual(footerHrefs, [
@@ -246,6 +249,7 @@ describe("smart calendar_event cards & inline announcements", () => {
     const examEntry = model.entries.find((e) => e.item.id === "calendar_event-6003");
     const examCard = createDueCard(examEntry, baseCtx());
     assert.equal(examCard.classList.contains("is-exam"), true);
+    assert.ok(examCard.querySelector(".td-check"), "exams can still be checked off");
     assert.match(examCard.querySelector(".td-badge--exam").textContent, /^Exam$/);
     assert.equal(examCard.querySelector(".td-jump").getAttribute("href"), "https://learn.ivey.ca/calendar?event_id=6003&include_contexts=course_1001");
   });

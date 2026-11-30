@@ -255,3 +255,12 @@
 }
 .td-pop-more:hover { background: var(--td-hover); color: var(--td-text); }
 
+
+/* Class sessions: no checkbox, a small dot in its place (past classes are greyed by .is-past) */
+.td-class-dot {
+  flex: none; align-self: flex-start;
+  width: 20px; height: 20px; margin: 13px 0 0 12px;
+  background: radial-gradient(circle, var(--td-border-strong) 0 3px, transparent 3.5px);
+}
+.td-card.is-class .td-class-dot { background: radial-gradient(circle, var(--td-accent) 0 3.5px, transparent 4px); }
+.td-card.is-compact .td-class-dot { margin: 10px 0 0 10px; width: 18px; height: 18px; }

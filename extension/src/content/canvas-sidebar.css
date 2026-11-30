@@ -44,3 +44,15 @@ body:not(.primary-nav-expanded) .ivedue-sidebar-more-btn .ivedue-more-long {
 body.primary-nav-expanded .ivedue-sidebar-more-btn .ivedue-more-short {
   display: none;
 }
+
+/* Light switch: last nav item, looks like a Canvas nav entry (icon over label) */
+.ivedue-lights-li { list-style: none; margin: 2px 0 8px; padding: 0 4px; }
+.ivedue-lights-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  width: 100%; min-height: 48px; padding: 6px 2px;
+  border: 0; border-radius: 6px; background: transparent;
+  color: #ffffff; font: 400 12px/1.2 inherit; cursor: pointer;
+}
+.ivedue-lights-btn:hover { background: rgba(255, 255, 255, 0.12); }
+.ivedue-lights-btn:focus-visible { outline: 2px solid #7fd3bf; outline-offset: 2px; }
+.ivedue-lights-icon { font-size: 20px; line-height: 1; }

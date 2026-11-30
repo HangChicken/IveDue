@@ -142,3 +142,26 @@ test("dayMeta says 'not open' for a day with no bookable cells instead of 'full'
   assert.equal(api.dayMeta({ rooms: [], freeCells: 5, bookedMinutes: 120 }, [{}], false), "booked");
   assert.equal(api.dayMeta({ rooms: [], freeCells: 5, bookedMinutes: 0 }, [{}, {}], false), "2 slots");
 });
+
+test("window rooms: marked by number and filterable in bestWindows", () => {
+  const { api } = loadHelpers();
+  assert.equal(api.hasWindow("1231"), true);
+  assert.equal(api.hasWindow("Room 3104"), true);
+  assert.equal(api.hasWindow("0122"), false);
+  const avail = { rooms: [{ room: "0122", free: [10, 11] }, { room: "1231", free: [10, 11] }, { room: "1204", free: [13, 14] }] };
+  const all = api.bestWindows(avail, new Set(), [], 0);
+  assert.deepEqual(all.map((w) => w.start), [10, 13]);
+  const win = api.bestWindows(avail, new Set(), [], 0, true);
+  assert.deepEqual(win.map((w) => [w.start, w.rooms]), [[10, ["1231"]]], "window-only drops rooms without a window");
+});
+
+test("upcomingBookings lists tool bookings from today on, with the tool ids to delete", () => {
+  const { api } = loadHelpers();
+  const list = api.upcomingBookings([
+    { id: "rb-111+112", room: "1231", dateKey: "2026-12-02", startHour: 13, durationHours: 2 },
+    { id: "rb-90", room: "0122", dateKey: "2026-11-29", startHour: 9, durationHours: 1 },
+    { id: "local-1", room: "2101", dateKey: "2026-12-03", startHour: 9, durationHours: 1 },
+    { id: "rb-120", room: "2104", dateKey: "2026-12-01", startHour: 9, durationHours: 1 }
+  ], "2026-11-30");
+  assert.deepEqual(list.map((b) => [b.room, b.ids]), [["2104", ["120"]], ["1231", ["111", "112"]]]);
+});

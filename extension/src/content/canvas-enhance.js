@@ -82,6 +82,8 @@
     document.documentElement.setAttribute("data-ivedue-dark", on ? "on" : "off");
     document.documentElement.setAttribute("data-ivedue-tone", prefs.tone === "dim" ? "dim" : "dark");
     if (on && document.body) queueSweep(document.body);
+    var menu = document.getElementById("menu");
+    if (menu && menu.querySelector("#ivedue-lights-li")) placeLightSwitch(menu); // keep the switch label in step (e.g. Scheduled)
   }
 
   // Near-white sweep lives in dark-pref.js (shared with Ivey tool pages).
@@ -108,10 +110,11 @@
     var menu = document.getElementById("menu");
     if (!menu) return;
 
+    var lights = placeLightSwitch(menu);
     var more = menu.querySelector("#ivedue-sidebar-more-li");
     var count = 0;
     Array.prototype.forEach.call(menu.children, function (li) {
-      if (li === more || li.tagName !== "LI") return;
+      if (li === more || li === lights || li.tagName !== "LI") return;
       var link = li.querySelector("a, button");
       if (!link) return;
       var href = link.getAttribute("href") || "";
@@ -139,7 +142,7 @@
         applySidebar();
       });
     }
-    if (menu.lastElementChild !== more) menu.appendChild(more);
+    if (more.parentNode !== menu || more.nextElementSibling !== lights) menu.insertBefore(more, lights);
     var btn = more.firstChild;
     var long = ui.sidebarExpanded ? "Less" : "More (" + count + ")";
     var short = ui.sidebarExpanded ? "Less" : "+" + count;
@@ -151,6 +154,33 @@
     }
     btn.setAttribute("aria-expanded", ui.sidebarExpanded ? "true" : "false");
     btn.setAttribute("aria-label", ui.sidebarExpanded ? "Show fewer tools" : "Show " + count + " more tools");
+  }
+
+  // ---- Light switch: last item of the nav; flips dark on/off (Settings keeps Auto / Scheduled) ----
+  function placeLightSwitch(menu) {
+    var li = menu.querySelector("#ivedue-lights-li");
+    if (!li) {
+      li = el("li", { id: "ivedue-lights-li", class: "ivedue-lights-li" }, [el("button", { class: "ivedue-lights-btn", type: "button" })]);
+      li.firstChild.addEventListener("click", function () {
+        prefs.dark = darkOn() ? "off" : "on";
+        applyDarkMode();
+        placeLightSwitch(menu);
+        try { window.localStorage.setItem(MIRROR_KEY, JSON.stringify(prefs)); } catch (_e) {}
+        if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) chrome.storage.local.set({ "prefs.canvasDarkMode": prefs.dark });
+      });
+    }
+    if (menu.lastElementChild !== li) menu.appendChild(li);
+    var on = document.documentElement.getAttribute("data-ivedue-dark") === "on";
+    var btn = li.firstChild;
+    if (btn.getAttribute("aria-pressed") !== String(on)) {
+      btn.setAttribute("aria-pressed", String(on));
+      btn.setAttribute("aria-label", on ? "Dark mode on. Switch to light" : "Dark mode off. Switch to dark");
+      btn.setAttribute("title", on ? "Lights on" : "Lights off");
+      btn.textContent = "";
+      btn.appendChild(el("span", { class: "ivedue-lights-icon", "aria-hidden": "true", text: on ? "☀" : "☾" }));
+      btn.appendChild(el("span", { class: "ivedue-lights-text", text: on ? "Light" : "Dark" }));
+    }
+    return li;
   }
 
   // ---- Breakout Rooms: one-time connect prompt (the finder itself runs inside the tool) ----

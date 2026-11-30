@@ -1031,7 +1031,7 @@ const HOME_HTML = `<!DOCTYPE html>
   <footer>
     <div class="wrap foot-in">
       <div>
-        <p>IveDue, built by <a href="https://hangchicken.com" target="_blank" rel="noopener noreferrer">Steve Jin</a>. Sanitizing by <a href="https://github.com/cure53/DOMPurify" target="_blank" rel="noopener noreferrer">DOMPurify</a>, ZIP files by <a href="https://github.com/101arrowz/fflate" target="_blank" rel="noopener noreferrer">fflate</a>, type in <a href="https://github.com/vercel/geist-font" target="_blank" rel="noopener noreferrer">Geist Mono</a> (OFL).</p>
+        <p>IveDue, built by <a href="https://hangchicken.com" target="_blank" rel="noopener noreferrer">Steve Jin</a>. Sanitizing by <a href="https://github.com/cure53/DOMPurify" target="_blank" rel="noopener noreferrer">DOMPurify</a>, ZIP files by <a href="https://github.com/101arrowz/fflate" target="_blank" rel="noopener noreferrer">fflate</a>, type in <a href="https://github.com/vercel/geist-font" target="_blank" rel="noopener noreferrer">Geist Mono</a> (OFL). Thanks to <a href="https://github.com/Nicholas-Chong/ivey-learn-plus" target="_blank" rel="noopener noreferrer">Ivey Learn Plus</a> for showing the way on Breakout rooms.</p>
         <p>An independent student project. Not affiliated with Ivey Business School, Western University or Instructure.</p>
       </div>
       <div class="foot-links">

@@ -19,8 +19,13 @@
     overrides: "prefs.courseOverrides",
     dues: "term.dues",
     bookings: "term.roomBookings",
-    pendingCancel: "rooms.pendingCancel"
+    pendingCancel: "rooms.pendingCancel",
+    windowOnly: "rooms.windowOnly"
   };
+
+  // Rooms with a window (list from Ivey Learn Plus, github.com/Nicholas-Chong/ivey-learn-plus; checked by Steve 2026-11-30).
+  const WINDOW_ROOMS = new Set(["1231", "1237", "1239", "1321", "1323", "1325", "1381", "1383", "1387", "2101", "2104", "3101", "3104"]);
+  const hasWindow = (room) => WINDOW_ROOMS.has((String(room).match(/\d{4}/) || [""])[0]);
 
   // ---------- pure helpers (exposed for tests) ----------
   const pad = (n) => String(n).padStart(2, "0");
@@ -84,10 +89,11 @@
   }
 
   /** Two-hour windows where a room is bookable and you have no class, best first. */
-  function bestWindows(avail, busy, favorites, minHour) {
+  function bestWindows(avail, busy, favorites, minHour, windowOnly) {
     const fav = new Set(favorites || []);
     const byStart = new Map();
     for (const r of avail.rooms) {
+      if (windowOnly && !hasWindow(r.room)) continue;
       const free = new Set(r.free);
       for (const h of r.free) {
         if (h < minHour || !free.has(h + 1) || busy.has(h) || busy.has(h + 1)) continue;
@@ -173,14 +179,22 @@
     return out;
   }
 
-  window.__IVEDUE_ROOMS_TEST__ = { parseAvailability, busyHours, bestWindows, rankWindows, dayMeta, parseMyBookings, rangeLabel };
+  /** Tool bookings ("rb-…") from today on, soonest first, with the tool's booking ids for Delete. */
+  function upcomingBookings(list, today) {
+    return (list || [])
+      .filter((b) => b && /^rb-/.test(String(b.id)) && b.dateKey >= today)
+      .map((b) => Object.assign({}, b, { ids: String(b.id).slice(3).split("+").filter(Boolean) }))
+      .sort((a, b) => a.dateKey.localeCompare(b.dateKey) || a.startHour - b.startHour);
+  }
+
+  window.__IVEDUE_ROOMS_TEST__ = { parseAvailability, busyHours, bestWindows, rankWindows, dayMeta, parseMyBookings, rangeLabel, hasWindow, upcomingBookings };
 
   // ---------- runtime ----------
   const hasChrome = typeof chrome !== "undefined" && chrome.storage && chrome.storage.local;
   if (!hasChrome) return;
 
   const store = {};
-  const ui = { dateKey: null, days: [], avail: {}, pending: null, status: "", loading: false, confirm: false, booking: false };
+  const ui = { dateKey: null, days: [], avail: {}, pending: null, status: "", loading: false, confirm: false, booking: false, cancelAsk: null, cancelling: null };
   const val = (id) => {
     const node = document.getElementById(id);
     return node ? node.value : "";
@@ -340,9 +354,10 @@
       if (hit && !firstHit) firstHit = cell;
     }
     for (const head of grid.querySelectorAll("td.headerRoomCell")) {
-      const room = (head.textContent || "").replace("★", "").trim();
+      const room = (head.textContent || "").replace(/[★🪟]/gu, "").trim();
       if (!room || !head.closest(".roomOptionContainer")) continue; // header row of the hour table
       head.classList.toggle("ivedue-fav", fav.has(room));
+      if (hasWindow(room) && !head.querySelector(".ivedue-win")) head.append(el("span", { class: "ivedue-win", title: "Has a window", "aria-label": "has a window", text: "🪟" }));
       if (!head.querySelector(".ivedue-star")) {
         head.append(
           el("button", {
@@ -380,10 +395,11 @@
     const enabled = enabledSet();
     const fav = store[KEYS.favorites] || [];
     const nowHour = Math.floor(partsInTz(new Date().toISOString()).min / 60);
+    const windowOnly = store[KEYS.windowOnly] === true;
 
     const dayButtons = ui.days.map((k) => {
       const a = ui.avail[k];
-      const wins = a && !a.failed ? bestWindows(a, busyHours(store[KEYS.dues], k, enabled), fav, k === today ? nowHour : 0) : [];
+      const wins = a && !a.failed ? bestWindows(a, busyHours(store[KEYS.dues], k, enabled), fav, k === today ? nowHour : 0, windowOnly) : [];
       const meta = dayMeta(a, wins, k === today);
       return el("button", {
         type: "button",
@@ -399,7 +415,7 @@
 
     const a = ui.avail[ui.dateKey];
     const busy = busyHours(store[KEYS.dues], ui.dateKey, enabled);
-    const wins = a && !a.failed ? bestWindows(a, busy, fav, ui.dateKey === today ? nowHour : 0) : [];
+    const wins = a && !a.failed ? bestWindows(a, busy, fav, ui.dateKey === today ? nowHour : 0, windowOnly) : [];
     const used = a ? (a.bookedMinutes || 0) / 60 : 0;
 
     let slotsRow;
@@ -411,7 +427,9 @@
         class: "ivedue-note",
         text: !a.freeCells
           ? ui.dateKey === today ? "No rooms left today." : "Rooms for this day aren’t open for booking yet."
-          : "No 2-hour slot fits around your classes. Single free hours are still in the grid."
+          : windowOnly
+            ? "No window room is free for 2 hours around your classes. Turn off Window rooms only to see every room."
+            : "No 2-hour slot fits around your classes. Single free hours are still in the grid."
       });
     } else {
       slotsRow = el("div", { class: "ivedue-slots" }, rankWindows(wins, busy, 6).map((w) => {
@@ -423,7 +441,7 @@
         }, [
           w.best ? el("span", { class: "ivedue-slot-best", text: "Best" }) : null,
           el("span", { class: "ivedue-slot-time", text: rangeLabel(w.start, 2) }),
-          el("span", { class: "ivedue-slot-room", text: (w.favorite ? "★ " : "") + w.rooms[0] + (w.rooms.length > 1 ? " · " + w.rooms.length + " rooms" : "") })
+          el("span", { class: "ivedue-slot-room", text: (w.favorite ? "★ " : "") + w.rooms[0] + (hasWindow(w.rooms[0]) ? " 🪟" : "") + (w.rooms.length > 1 ? " · " + w.rooms.length + " rooms" : "") })
         ]);
       }));
     }
@@ -454,7 +472,7 @@
               type: "button",
               class: "ivedue-room" + (r === p.room ? " is-on" : ""),
               "aria-pressed": r === p.room ? "true" : "false",
-              text: r,
+              text: r + (hasWindow(r) ? " 🪟" : ""),
               on: { click: () => { p.room = r; ui.confirm = false; decorateGrid(); render(); } }
             })
           )
@@ -467,13 +485,21 @@
     const panel = el("section", { id: "ivedue-rooms", class: "ivedue-rooms", "aria-label": "IveDue room finder" }, [
       el("header", { class: "ivedue-rooms-head" }, [
         el("strong", { text: "IveDue" }),
-        el("span", { class: "ivedue-muted", text: ui.status || bookingsLine() })
+        el("span", { class: "ivedue-muted", text: ui.status })
       ]),
+      bookingsBlock(today),
       el("div", { class: "ivedue-days", role: "group", "aria-label": "Day" }, dayButtons),
       el("div", { class: "ivedue-dayline" }, [
         el("span", { text: dayLabel(ui.dateKey, { weekday: "long", month: "long", day: "numeric" }) }),
         el("span", { class: "ivedue-muted", text: classLine + (used ? " · " + used + " of 2 hours booked" : "") }),
-        ui.loading ? el("span", { class: "ivedue-muted", text: "Loading grid…" }) : null
+        ui.loading ? el("span", { class: "ivedue-muted", text: "Loading grid…" }) : null,
+        el("button", {
+          type: "button",
+          class: "ivedue-toggle",
+          "aria-pressed": windowOnly ? "true" : "false",
+          text: "🪟 Window rooms only",
+          on: { click: () => { ui.pending = null; chrome.storage.local.set({ [KEYS.windowOnly]: !windowOnly }); } }
+        })
       ]),
       slotsRow,
       pickHint
@@ -526,13 +552,69 @@
     return true;
   }
 
-  function bookingsLine() {
-    const today = todayKey();
-    const list = (store[KEYS.bookings] || []).filter((b) => b && b.dateKey >= today);
-    if (!list.length) return "You have no upcoming bookings";
-    return "Your bookings: " + list.slice(0, 3).map((b) =>
-      dayLabel(b.dateKey, { weekday: "short", month: "short", day: "numeric" }) + " · " + b.room + " · " + rangeLabel(b.startHour, b.durationHours)
-    ).join("; ") + (list.length > 3 ? " +" + (list.length - 3) : "");
+  const whenLabel = (b) => dayLabel(b.dateKey, { weekday: "short", month: "short", day: "numeric" }) + " · " + rangeLabel(b.startHour, b.durationHours);
+
+  /** "Your bookings" list with Cancel → confirm, right inside the finder. */
+  function bookingsBlock(today) {
+    const list = upcomingBookings(store[KEYS.bookings], today);
+    if (!list.length) return el("p", { class: "ivedue-note ivedue-mine-empty", text: "You have no upcoming bookings." });
+    return el("ul", { class: "ivedue-mine", "aria-label": "Your bookings" }, list.map((b) => {
+      const busy = ui.cancelling === b.id;
+      const asking = ui.cancelAsk === b.id && !busy;
+      const actions = busy
+        ? [el("span", { class: "ivedue-muted", text: "Cancelling…" })]
+        : asking
+          ? [
+              el("span", { class: "ivedue-confirm-q", text: "Cancel this booking?" }),
+              el("button", { type: "button", class: "ivedue-btn ivedue-btn--danger", text: "Yes, cancel", on: { click: () => cancelInline(b) } }),
+              el("button", { type: "button", class: "ivedue-btn", text: "Keep", on: { click: () => { ui.cancelAsk = null; render(); } } })
+            ]
+          : [el("button", { type: "button", class: "ivedue-btn", text: "Cancel", disabled: Boolean(ui.cancelling), on: { click: () => { ui.cancelAsk = b.id; render(); } } })];
+      return el("li", { class: "ivedue-mine-row" + (busy ? " is-busy" : "") }, [
+        el("span", { class: "ivedue-mine-when", text: whenLabel(b) }),
+        el("span", { class: "ivedue-mine-room", text: b.room + (hasWindow(b.room) ? " 🪟" : "") }),
+        el("span", { class: "ivedue-mine-act" }, actions)
+      ]);
+    }));
+  }
+
+  // Cancel without leaving the finder: load My Bookings in a hidden frame, where this same script runs the
+  // tool's own Delete (runCancelOnMyBookings). If the frame can't be used, fall back to opening My Bookings.
+  function myBookingsUrl() {
+    return new URL("../MyBookings/MyBookings", location.href).href + "?token=" + val("token") + "&sessionValues=" + val("hdnSessionValues");
+  }
+  async function cancelInline(b) {
+    if (!val("token") || !val("hdnSessionValues")) return;
+    ui.cancelAsk = null;
+    ui.cancelling = b.id;
+    ui.status = "";
+    render();
+    await chrome.storage.local.set({ [KEYS.pendingCancel]: { ids: b.ids.slice(0, 2), label: "room " + b.room + ", " + whenLabel(b), at: Date.now() } });
+    const frame = el("iframe", { id: "ivedue-cancel-frame", src: myBookingsUrl(), "aria-hidden": "true", tabindex: "-1", style: "position:absolute;width:1px;height:1px;border:0;opacity:0;pointer-events:none" });
+    const fallback = () => {
+      if (!document.getElementById("ivedue-cancel-frame")) return;
+      if (!freshCancel()) return finishInlineCancel(); // done, but no bookings change arrived
+      frame.remove();
+      location.href = myBookingsUrl(); // the old flow: My Bookings page finishes the Delete itself
+    };
+    frame.addEventListener("load", () => {
+      let ok = false;
+      try { ok = Boolean(frame.contentDocument && frame.contentDocument.getElementById("mlid")); } catch (_e) {}
+      if (!ok) fallback();
+    });
+    setTimeout(fallback, 25000);
+    document.body.append(frame);
+  }
+
+  /** Called once the frame has run Delete and synced what is left. */
+  function finishInlineCancel() {
+    const frame = document.getElementById("ivedue-cancel-frame");
+    if (!frame || freshCancel()) return;
+    const left = (store[KEYS.bookings] || []).find((x) => x.id === ui.cancelling);
+    frame.remove();
+    ui.status = left ? "Couldn’t cancel room " + left.room + ". Use the tool’s My Bookings." : "Booking cancelled.";
+    ui.cancelling = null;
+    loadDayInTool(ui.dateKey); // freed hours show up in the grid
   }
 
   // One click books the two highlighted hours through the tool's own click handler, after a confirm.
@@ -664,6 +746,7 @@
     const relevant = Object.values(KEYS).filter((k) => k in changes);
     if (!relevant.length) return;
     for (const k of relevant) store[k] = changes[k].newValue;
+    if (KEYS.bookings in changes) finishInlineCancel();
     applyTheme();
     decorateGrid();
     render();

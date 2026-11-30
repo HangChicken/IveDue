@@ -58,3 +58,4 @@ MIT License. Built by [Steve Jin](https://hangchicken.com).
 
 - HTML sanitization for untrusted Canvas rich text is powered locally by [**DOMPurify**](https://github.com/cure53/DOMPurify) (`@cure53`, Apache-2.0 / MPL-2.0).
 - Client-side ZIP bundling for Course Files is powered locally by [**fflate**](https://github.com/101arrowz/fflate) (`@101arrowz`, MIT).
+- Thanks to [**Ivey Learn Plus**](https://github.com/Nicholas-Chong/ivey-learn-plus) (`@Nicholas-Chong`), the earlier Ivey student extension that inspired the in-tool My Bookings list and the window-room list.

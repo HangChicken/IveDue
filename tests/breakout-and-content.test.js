@@ -76,10 +76,11 @@ function bootEnhance(html, url, { stored = {}, granted = false, mirror = null, s
   const dom = new JSDOM(html, { url, runScripts: "outside-only" });
   if (mirror) dom.window.localStorage.setItem("ivedue:prefs", JSON.stringify(mirror));
   const sent = [];
+  const saved = [];
   dom.window.matchMedia = () => ({ matches: false, addEventListener: () => {} });
   dom.window.chrome = {
     storage: {
-      local: { get: (_keys, cb) => { if (!storageNeverAnswers) cb(stored); } },
+      local: { get: (_keys, cb) => { if (!storageNeverAnswers) cb(stored); }, set: (patch) => { saved.push(patch); } },
       onChanged: { addListener: () => {} }
     },
     runtime: {
@@ -91,8 +92,27 @@ function bootEnhance(html, url, { stored = {}, granted = false, mirror = null, s
   };
   dom.virtualConsole?.removeAllListeners?.("jsdomError"); // jsdom logs "reload not implemented"
   dom.window.eval(scriptSrc);
-  return { doc: dom.window.document, sent };
+  return { doc: dom.window.document, sent, saved };
 }
+
+test("canvas-enhance.js: a light switch at the bottom of the nav flips dark mode on and off", () => {
+  const dark = bootEnhance(`<html><body>${NAV}<main></main></body></html>`, "https://learn.ivey.ca/", { stored: { "prefs.canvasDarkMode": "on", "prefs.canvasSidebarDeclutter": true } });
+  const menu = dark.doc.getElementById("menu");
+  const btn = dark.doc.querySelector("#ivedue-lights-li button");
+  assert.ok(btn, "switch present");
+  assert.equal(menu.lastElementChild.id, "ivedue-lights-li", "last in the nav");
+  assert.equal(menu.lastElementChild.previousElementSibling.id, "ivedue-sidebar-more-li", "More sits just above it");
+  assert.equal(btn.getAttribute("aria-pressed"), "true");
+  btn.click();
+  assert.deepEqual(JSON.parse(JSON.stringify(dark.saved)), [{ "prefs.canvasDarkMode": "off" }]);
+  assert.equal(dark.doc.documentElement.getAttribute("data-ivedue-dark"), "off", "flips at once, before storage echoes");
+
+  const light = bootEnhance(`<html><body>${NAV}<main></main></body></html>`, "https://learn.ivey.ca/", { stored: { "prefs.canvasDarkMode": "auto", "prefs.canvasSidebarDeclutter": false } });
+  const lbtn = light.doc.querySelector("#ivedue-lights-li button");
+  assert.equal(lbtn.getAttribute("aria-pressed"), "false");
+  lbtn.click();
+  assert.deepEqual(JSON.parse(JSON.stringify(light.saved)), [{ "prefs.canvasDarkMode": "on" }]);
+});
 
 const NAV = `<ul id="menu" class="ic-app-header__menu-list">
   <li><a href="/profile"><span class="menu-item__text">Account</span></a></li>
@@ -192,4 +212,6 @@ test("canvas-enhance.js sidebar declutter stays idempotent across DOM mutations 
   assert.equal(doc.querySelectorAll(".ivedue-sidebar-more-li").length, 1);
   assert.equal(doc.querySelectorAll(".ivedue-sidebar-more-btn").length, 1);
   assert.equal(doc.querySelector(".ivedue-more-long").textContent, "More (3)");
+  assert.equal(doc.querySelectorAll("#ivedue-lights-li").length, 1, "one light switch");
+  assert.equal(menu.lastElementChild.id, "ivedue-lights-li");
 });

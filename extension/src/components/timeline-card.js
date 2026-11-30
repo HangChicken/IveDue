@@ -392,7 +392,14 @@ export function createDueCard(entry, ctx) {
       ],
       dataset: { id: item.id }
     },
-    h("div", { class: "td-card-row" }, checkButton(entry, ctx), titleBtn, jumpButton(item, primary, ctx.compact))
+    h(
+      "div",
+      { class: "td-card-row" },
+      // Classes simply end; only work you hand in or sit gets a checkbox.
+      entry.isClassSession && !completed ? h("span", { class: "td-class-dot", attrs: { "aria-hidden": "true" } }) : checkButton(entry, ctx),
+      titleBtn,
+      jumpButton(item, primary, ctx.compact)
+    )
   );
   if (expanded) card.append(buildDrawer(entry, ctx, primary));
   return card;

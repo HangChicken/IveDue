@@ -404,6 +404,8 @@ export function createSettingsView(ctx = {}) {
       extLink("https://github.com/cure53/DOMPurify", {}, "DOMPurify (@cure53)"),
       " and ",
       extLink("https://github.com/101arrowz/fflate", {}, "fflate (@101arrowz)"),
+      ". Breakout ideas from ",
+      extLink("https://github.com/Nicholas-Chong/ivey-learn-plus", {}, "Ivey Learn Plus"),
       "."
     )
   );
