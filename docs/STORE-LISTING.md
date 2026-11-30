@@ -1,4 +1,4 @@
-# Chrome Web Store Listing — IveDue v1.4.0
+# Chrome Web Store Listing — IveDue v1.4.1
 
 ## Short description (`manifest.json`, 116 / 132 chars)
 ```
@@ -20,7 +20,7 @@ COURSE FILES
 
 BREAKOUT ROOMS
 • See two weeks of free rooms at once, next to your own class times, inside the Breakout Rooms page.
-• Pick a 2-hour slot and IveDue highlights the cells to click. You still book with the tool's own buttons; IveDue never books for you.
+• Pick a 2-hour slot, choose a room, and book both hours with one confirm. IveDue books only when you press Book and Confirm, never in the background.
 • Your bookings show up in IveDue and in your calendar export.
 • Connecting is optional and asked once, on the Breakout Rooms page.
 
@@ -33,7 +33,7 @@ ALSO INCLUDED
 
 PRIVACY
 • Everything stays in Chrome on your computer. No account, no servers, no analytics.
-• IveDue only reads from Learn using your existing sign-in. It never sees your password and never submits anything.
+• IveDue only reads from Learn using your existing sign-in. It never sees your password and never submits anything on Learn.
 
 Independent student project. Not affiliated with, endorsed by, or sponsored by Ivey Business School, Western University, or Instructure (Canvas).
 ```
@@ -43,9 +43,9 @@ Independent student project. Not affiliated with, endorsed by, or sponsored by I
 |---|---|
 | `storage` | Saves the user's deadlines, check-offs and settings on their computer. |
 | `alarms` | Refreshes deadlines in the background every 20 minutes. |
-| `scripting` | After the user connects Breakout Rooms, registers the room finder script for the Ivey room booking tool only. |
+| `scripting` | After the user connects Breakout Rooms, registers the room finder script for the Ivey room booking tool only (apps2.ivey.ca/lti/RoomBooking/*). |
 | Host `https://learn.ivey.ca/*` | Reads the user's courses, deadlines, files and grades from Ivey's Canvas with their existing sign-in, and applies the optional page options (dark mode, sidebar). |
-| Optional host `https://apps2.ivey.ca/*` | Requested only when the user clicks Connect on the Breakout Rooms page. Reads room availability and the user's own bookings from Ivey's room booking tool so it can show free rooms around their classes. It never creates or deletes bookings. |
+| Optional host `https://apps2.ivey.ca/*` | Requested only when the user clicks Connect on the Breakout Rooms page. Reads room availability and the user's own bookings from Ivey's room booking tool so it can show free rooms around their classes. It makes a booking only when the user presses Book and then Confirm for a room and time they chose, through the tool's own booking step; it never books, retries, or deletes in the background. |
 
 ## Store metadata
 - **Website**: `https://ivedue.hangchicken.com`

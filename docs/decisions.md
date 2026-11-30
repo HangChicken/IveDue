@@ -24,3 +24,5 @@
 - 2026-11-29 · Canvas 悬停预取只对列表/索引页（`/courses/:id/modules` 等）使用 speculation rules `prefetch`，不预取具体页面/文件，不用 prerender · Learn 的 CSP 只有 `frame-ancestors`，可行；但打开具体页面可能被 Canvas 记为"已查看"，必须避开。
 - 2026-11-29 · Content script 发来的消息只放行 `roomsAccess / requestRoomsAccess / syncRoomBookings / updatePrefs(favoriteRooms)` · 最小权限，页面侧异常也碰不到 clearCache / signOut。
 - 2026-11-29 · 官网改为 6C 等宽 + 像素：标题用服务端自绘 5×7 像素字 SVG（真实文字留在 `.sr-only`），正文用本地已有的 Geist Mono（OFL），框线图用系统等宽 · 不下载新字体也能做出像素标题；Geist 子集缺 box-drawing 字形，混排会错列。Deck 去掉成绩模拟和 Updates 页，换成 Course files ZIP 与 Breakout rooms，以符合「deadlines → session prep → files → rooms」的顺序。
+- 2026-11-30 · Steve 选择在 Breakout 加"一键订 2 小时 + 确认"：只在用户点 Book 再点 Confirm 后，按顺序点击工具自己的两个格子（走工具原生 `triggerAddRoomBooking`，工具的 2 小时/天上限和可用性校验照常生效）；不定时、不重试、不后台、不删除 · 把"点两下"变"确认一次"，同时守住"绝不自动抢房"；隐私页、商店页、README 同步改为"仅在你按 Book 并确认时预订"。
+- 2026-11-30 · 暗黑新增 `Scheduled`（本机时间，可跨午夜，默认 19:00–07:00）与 `Dim` 色调；判定逻辑抽到 `src/content/dark-pref.js` 供 Learn 页和约房工具共用；定时检查只在 Scheduled 模式下开启 · 一处规则两边一致，不在其他模式下常驻计时器。

@@ -33,6 +33,9 @@ export const STORAGE_KEYS = Object.freeze({
   GRADE_ALLOCATIONS: "prefs.gradeAllocations",
   FAVORITE_ROOMS: "prefs.favoriteRooms",
   CANVAS_DARK_MODE: "prefs.canvasDarkMode",
+  CANVAS_DARK_FROM: "prefs.canvasDarkFrom",
+  CANVAS_DARK_TO: "prefs.canvasDarkTo",
+  CANVAS_DARK_TONE: "prefs.canvasDarkTone",
   CANVAS_BREAKOUT_HELPER: "prefs.canvasBreakoutHelper",
   CANVAS_SIDEBAR_DECLUTTER: "prefs.canvasSidebarDeclutter",
   TERM_DUES: "term.dues",
@@ -50,6 +53,9 @@ export const STORAGE_KEYS = Object.freeze({
   TERM_LAST_SYNC: "term.lastSync",
   SYNC_STATUS: "sync.status"
 });
+
+const DARK_MODES = ["off", "auto", "schedule", "on"];
+const HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export const ALL_STORAGE_KEYS = Object.freeze(Object.values(STORAGE_KEYS));
 
@@ -84,6 +90,9 @@ export function createDefaultState() {
     [STORAGE_KEYS.GRADE_ALLOCATIONS]: {},
     [STORAGE_KEYS.FAVORITE_ROOMS]: [],
     [STORAGE_KEYS.CANVAS_DARK_MODE]: "auto",
+    [STORAGE_KEYS.CANVAS_DARK_FROM]: "19:00",
+    [STORAGE_KEYS.CANVAS_DARK_TO]: "07:00",
+    [STORAGE_KEYS.CANVAS_DARK_TONE]: "dark",
     [STORAGE_KEYS.CANVAS_BREAKOUT_HELPER]: true,
     [STORAGE_KEYS.CANVAS_SIDEBAR_DECLUTTER]: true,
     [STORAGE_KEYS.TERM_DUES]: [],
@@ -235,9 +244,12 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
       [STORAGE_KEYS.FAVORITE_ROOMS]: Array.isArray(raw[STORAGE_KEYS.FAVORITE_ROOMS])
         ? raw[STORAGE_KEYS.FAVORITE_ROOMS].map(String).filter(Boolean)
         : [],
-      [STORAGE_KEYS.CANVAS_DARK_MODE]: ["off", "auto", "on"].includes(raw[STORAGE_KEYS.CANVAS_DARK_MODE])
+      [STORAGE_KEYS.CANVAS_DARK_MODE]: DARK_MODES.includes(raw[STORAGE_KEYS.CANVAS_DARK_MODE])
         ? raw[STORAGE_KEYS.CANVAS_DARK_MODE]
         : "auto",
+      [STORAGE_KEYS.CANVAS_DARK_FROM]: HHMM_RE.test(raw[STORAGE_KEYS.CANVAS_DARK_FROM] || "") ? raw[STORAGE_KEYS.CANVAS_DARK_FROM] : "19:00",
+      [STORAGE_KEYS.CANVAS_DARK_TO]: HHMM_RE.test(raw[STORAGE_KEYS.CANVAS_DARK_TO] || "") ? raw[STORAGE_KEYS.CANVAS_DARK_TO] : "07:00",
+      [STORAGE_KEYS.CANVAS_DARK_TONE]: raw[STORAGE_KEYS.CANVAS_DARK_TONE] === "dim" ? "dim" : "dark",
       [STORAGE_KEYS.CANVAS_BREAKOUT_HELPER]:
         typeof raw[STORAGE_KEYS.CANVAS_BREAKOUT_HELPER] === "boolean"
           ? raw[STORAGE_KEYS.CANVAS_BREAKOUT_HELPER]
@@ -541,6 +553,9 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
     gradeAllocationPatch,
     favoriteRooms,
     canvasDarkMode,
+    canvasDarkFrom,
+    canvasDarkTo,
+    canvasDarkTone,
     canvasBreakoutHelper,
     canvasSidebarDeclutter
   } = {}) {
@@ -597,9 +612,12 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
           new Set(favoriteRooms.map((r) => String(r || "").trim()).filter(Boolean))
         ).slice(0, 20);
       }
-      if (canvasDarkMode !== undefined && ["off", "auto", "on"].includes(canvasDarkMode)) {
+      if (canvasDarkMode !== undefined && DARK_MODES.includes(canvasDarkMode)) {
         patch[STORAGE_KEYS.CANVAS_DARK_MODE] = canvasDarkMode;
       }
+      if (HHMM_RE.test(canvasDarkFrom || "")) patch[STORAGE_KEYS.CANVAS_DARK_FROM] = canvasDarkFrom;
+      if (HHMM_RE.test(canvasDarkTo || "")) patch[STORAGE_KEYS.CANVAS_DARK_TO] = canvasDarkTo;
+      if (canvasDarkTone === "dim" || canvasDarkTone === "dark") patch[STORAGE_KEYS.CANVAS_DARK_TONE] = canvasDarkTone;
       if (typeof canvasBreakoutHelper === "boolean") {
         patch[STORAGE_KEYS.CANVAS_BREAKOUT_HELPER] = canvasBreakoutHelper;
       }
@@ -765,6 +783,9 @@ export function createStorageManager(storageArea = getDefaultStorageArea()) {
         patch[STORAGE_KEYS.GRADE_ALLOCATIONS] = {};
         patch[STORAGE_KEYS.FAVORITE_ROOMS] = [];
         patch[STORAGE_KEYS.CANVAS_DARK_MODE] = "auto";
+        patch[STORAGE_KEYS.CANVAS_DARK_FROM] = "19:00";
+        patch[STORAGE_KEYS.CANVAS_DARK_TO] = "07:00";
+        patch[STORAGE_KEYS.CANVAS_DARK_TONE] = "dark";
         patch[STORAGE_KEYS.CANVAS_BREAKOUT_HELPER] = true;
         patch[STORAGE_KEYS.CANVAS_SIDEBAR_DECLUTTER] = true;
       }

@@ -12,13 +12,16 @@
   var KEYS = {
     dark: "prefs.canvasDarkMode",
     sidebar: "prefs.canvasSidebarDeclutter",
-    breakout: "prefs.canvasBreakoutHelper"
+    breakout: "prefs.canvasBreakoutHelper",
+    darkFrom: "prefs.canvasDarkFrom",
+    darkTo: "prefs.canvasDarkTo",
+    tone: "prefs.canvasDarkTone"
   };
   var MIRROR_KEY = "ivedue:prefs"; // page-origin copy so the first paint is already dark (no white flash)
   var CORE_NAV_RE = /^(account|dashboard|courses|groups|calendar|inbox|breakout(\s*rooms?)?)$/i;
   var BREAKOUT_HREF_RE = /external_tools\/735\b|breakout-rooms-735/i;
 
-  var prefs = { dark: "auto", sidebar: true, breakout: true };
+  var prefs = { dark: "auto", darkFrom: "19:00", darkTo: "07:00", tone: "dark", sidebar: true, breakout: true };
   var ui = { sidebarExpanded: false, roomsGranted: null, roomsAsked: false, status: "" };
 
   try {
@@ -60,12 +63,24 @@
 
   function darkOn() {
     if (document.querySelector('meta[name="darkreader"]')) return false; // Dark Reader already handles this site
+    if (typeof window.__ivedueDarkOn === "function") {
+      return window.__ivedueDarkOn(prefs.dark, prefs.darkFrom, prefs.darkTo, new Date(), systemDark && systemDark.matches);
+    }
     return prefs.dark === "on" || (prefs.dark === "auto" && Boolean(systemDark && systemDark.matches));
   }
 
+  var scheduleTimer = null;
+
   function applyDarkMode() {
+    // Scheduled mode re-checks once a minute so it flips at the set time without a reload.
+    if (prefs.dark === "schedule" && !scheduleTimer) scheduleTimer = setInterval(applyDarkMode, 60000);
+    if (prefs.dark !== "schedule" && scheduleTimer) {
+      clearInterval(scheduleTimer);
+      scheduleTimer = null;
+    }
     var on = darkOn();
     document.documentElement.setAttribute("data-ivedue-dark", on ? "on" : "off");
+    document.documentElement.setAttribute("data-ivedue-tone", prefs.tone === "dim" ? "dim" : "dark");
     if (on && document.body) queueSweep(document.body);
   }
 
@@ -217,7 +232,7 @@
         el("strong", { text: "See two weeks of free rooms next to your classes." }),
         el("span", {
           class: "ivedue-bo-sub",
-          text: ui.status || "IveDue needs one-time access to the room booking tool. It only reads availability; you still book by clicking a slot."
+          text: ui.status || "IveDue needs one-time access to the room booking tool. It books only when you press Book and confirm."
         })
       ]),
       el("div", { class: "ivedue-bo-actions" }, [connect, later])
@@ -285,6 +300,9 @@
     if (raw[KEYS.dark] !== undefined) prefs.dark = raw[KEYS.dark] || "auto";
     if (typeof raw[KEYS.sidebar] === "boolean") prefs.sidebar = raw[KEYS.sidebar];
     if (typeof raw[KEYS.breakout] === "boolean") prefs.breakout = raw[KEYS.breakout];
+    if (typeof raw[KEYS.darkFrom] === "string") prefs.darkFrom = raw[KEYS.darkFrom];
+    if (typeof raw[KEYS.darkTo] === "string") prefs.darkTo = raw[KEYS.darkTo];
+    if (raw[KEYS.tone] === "dim" || raw[KEYS.tone] === "dark") prefs.tone = raw[KEYS.tone];
     try {
       window.localStorage.setItem(MIRROR_KEY, JSON.stringify(prefs));
     } catch (_e) {}
@@ -293,14 +311,16 @@
   // Boot: mirrored prefs paint immediately; storage (prefs only, a few bytes) confirms them.
   applyDarkMode();
   if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
-    chrome.storage.local.get([KEYS.dark, KEYS.sidebar, KEYS.breakout], function (raw) {
+    chrome.storage.local.get(Object.keys(KEYS).map(function (k) { return KEYS[k]; }), function (raw) {
       readPrefs(raw);
       if (document.readyState === "loading") applyDarkMode();
       else applyAll();
     });
     chrome.storage.onChanged.addListener(function (changes, area) {
       if (area !== "local") return;
-      if (!(KEYS.dark in changes || KEYS.sidebar in changes || KEYS.breakout in changes)) return;
+      var relevant = false;
+      for (var key in KEYS) if (KEYS[key] in changes) relevant = true;
+      if (!relevant) return;
       var patch = {};
       for (var k in changes) patch[k] = changes[k].newValue;
       readPrefs(patch);
@@ -310,6 +330,7 @@
 
   function onReady() {
     applyAll();
+
     addPrefetchRules();
     if (typeof MutationObserver === "function") {
       new MutationObserver(function (records) {

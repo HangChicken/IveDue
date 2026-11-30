@@ -1,11 +1,11 @@
 {
   "name": "ivedue",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "pack": "rm -f ivedue-v1.4.0.zip && (cd extension && zip -r -X -9 ../ivedue-v1.4.0.zip . -x '*.DS_Store' -x '__MACOSX/*')"
+    "pack": "rm -f ivedue-v1.4.1.zip && (cd extension && zip -r -X -9 ../ivedue-v1.4.1.zip . -x '*.DS_Store' -x '__MACOSX/*')"
   },
   "devDependencies": {
     "jsdom": "^31.0.1"

@@ -52,13 +52,23 @@ try {
   console.log("highlighted", picks.join(", "));
   await page.shot(path.join(OUT, `${MODE}${dark ? "-dark" : ""}-2-picked.png`));
 
-  // user books the two highlighted cells of the first room by clicking them (the tool's own handler)
-  const room = picks[0]?.split("@")[0];
-  await page.frameEval("apps2.ivey.ca", `[...document.querySelectorAll('td.ivedue-pick')].filter(td => td.dataset.n === ${JSON.stringify(room)}).forEach(td => td.click())`);
-  await sleep(2500);
+  const alts = await page.frameEval("apps2.ivey.ca", `document.querySelectorAll('td.ivedue-alt').length`);
+  const star = await page.frameEval("apps2.ivey.ca", `[...document.querySelectorAll('.ivedue-star')].filter(b => !b.closest('.roomOptionContainer')).length`);
+  console.log("alternate cells outlined", alts, "| stray header stars", star);
+  // switch to the second room, then Book -> Confirm
+  await page.frameEval("apps2.ivey.ca", `document.querySelectorAll('.ivedue-room')[1]?.click()`);
+  await sleep(300);
+  const chosen = await page.frameEval("apps2.ivey.ca", `document.querySelector('.ivedue-room.is-on')?.textContent + ' / pick cells: ' + [...document.querySelectorAll('td.ivedue-pick')].map(td => td.dataset.n + '@' + td.dataset.h).join(',')`);
+  console.log("switched to", chosen);
+  await page.frameEval("apps2.ivey.ca", `[...document.querySelectorAll('.ivedue-pick-actions button')].find(b => b.textContent.startsWith('Book'))?.click()`);
+  await sleep(300);
+  console.log("confirm prompt:", await page.frameEval("apps2.ivey.ca", `document.querySelector('.ivedue-confirm-q')?.textContent`));
+  await page.shot(path.join(OUT, `${MODE}${dark ? "-dark" : ""}-3-confirm.png`));
+  await page.frameEval("apps2.ivey.ca", `[...document.querySelectorAll('.ivedue-pick-actions button')].find(b => b.textContent === 'Confirm')?.click()`);
+  await sleep(4000);
   const after = await page.frameEval("apps2.ivey.ca", `({ status: document.querySelector('.ivedue-rooms-head .ivedue-muted')?.innerText, success: document.getElementById('successContainer').innerText, dayline: document.querySelector('.ivedue-dayline')?.innerText })`);
   console.log("after booking", JSON.stringify(after));
-  await page.shot(path.join(OUT, `${MODE}${dark ? "-dark" : ""}-3-booked.png`));
+  await page.shot(path.join(OUT, `${MODE}${dark ? "-dark" : ""}-4-booked.png`));
 
   // bookings reached the extension?
   const sw = (await browser.send("Target.getTargets")).targetInfos.find((t) => t.type === "service_worker" && t.url.includes(id));

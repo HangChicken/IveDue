@@ -1,6 +1,6 @@
 // IveDue — Breakout Rooms panel inside the Ivey room-booking tool (apps2.ivey.ca/lti/RoomBooking/*).
-// Registered only after the user grants access. Reads availability with the same GET the tool uses,
-// never books: the user still clicks the tool's own cells. No innerHTML.
+// Registered only after the user grants access. Reads availability with the same GET the tool uses;
+// books only after the user presses Book and Confirm, by clicking the tool's own cells. No innerHTML.
 (function () {
   "use strict";
   if (window.__IVEDUE_ROOMS_TOOL__) return;
@@ -9,12 +9,16 @@
   const TZ = "America/Toronto"; // the tool's grid is Toronto local time
   const KEYS = {
     dark: "prefs.canvasDarkMode",
+    darkFrom: "prefs.canvasDarkFrom",
+    darkTo: "prefs.canvasDarkTo",
+    tone: "prefs.canvasDarkTone",
     helper: "prefs.canvasBreakoutHelper",
     favorites: "prefs.favoriteRooms",
     courses: "catalog.courses",
     enabled: "prefs.enabledCourseIds",
     overrides: "prefs.courseOverrides",
-    dues: "term.dues"
+    dues: "term.dues",
+    bookings: "term.roomBookings"
   };
 
   // ---------- pure helpers (exposed for tests) ----------
@@ -59,7 +63,8 @@
       if (roomName) rooms.push({ room: roomName, free });
     }
     const st = root.querySelector("#st");
-    return { rooms, bookedMinutes: st ? Number(st.value) || 0 : 0 };
+    const freeCells = rooms.reduce((n, r) => n + r.free.length, 0);
+    return { rooms, freeCells, bookedMinutes: st ? Number(st.value) || 0 : 0 };
   }
 
   /** Busy hours (Toronto) for one day from synced class events of enabled courses. */
@@ -97,6 +102,45 @@
       });
   }
 
+  /**
+   * Pick the few windows worth showing: sensible hours, close to your classes, favourites first.
+   * Returned in time order; the single best one is flagged.
+   */
+  function rankWindows(wins, busy, limit) {
+    const busyList = Array.from(busy);
+    const score = (w) => {
+      let sc = 0;
+      if (w.start < 8) sc += 40; // early mornings are rarely wanted
+      if (w.start + 2 > 22) sc += 20;
+      if (busyList.length) {
+        let gap = 24;
+        for (const h of busyList) {
+          if (w.start >= h + 1) gap = Math.min(gap, w.start - (h + 1));
+          else if (w.start + 2 <= h) gap = Math.min(gap, h - (w.start + 2));
+        }
+        sc += gap * 3;
+      } else {
+        sc += Math.abs(w.start - 13) * 2; // free day: prefer midday
+      }
+      if (w.favorite) sc -= 15;
+      return sc;
+    };
+    const scored = wins.map((w) => Object.assign({}, w, { score: score(w) }));
+    const top = scored.slice().sort((a, b) => a.score - b.score || a.start - b.start).slice(0, limit);
+    const best = top[0];
+    return top.sort((a, b) => a.start - b.start).map((w) => Object.assign(w, { best: w === best }));
+  }
+
+  /** Short label for a day button. */
+  function dayMeta(a, wins, isToday) {
+    if (!a) return "…";
+    if (a.failed) return "—";
+    if ((a.bookedMinutes || 0) >= 120) return "booked";
+    if (wins.length) return wins.length + (wins.length === 1 ? " slot" : " slots");
+    if (!a.freeCells) return isToday ? "none left" : "not open";
+    return "1h only";
+  }
+
   /** Parse the tool's My Bookings page into merged bookings (consecutive hours, same room). */
   function parseMyBookings(root) {
     const out = [];
@@ -128,14 +172,14 @@
     return out;
   }
 
-  window.__IVEDUE_ROOMS_TEST__ = { parseAvailability, busyHours, bestWindows, parseMyBookings, rangeLabel };
+  window.__IVEDUE_ROOMS_TEST__ = { parseAvailability, busyHours, bestWindows, rankWindows, dayMeta, parseMyBookings, rangeLabel };
 
   // ---------- runtime ----------
   const hasChrome = typeof chrome !== "undefined" && chrome.storage && chrome.storage.local;
   if (!hasChrome) return;
 
   const store = {};
-  const ui = { dateKey: null, days: [], avail: {}, pending: null, status: "", loading: false };
+  const ui = { dateKey: null, days: [], avail: {}, pending: null, status: "", loading: false, confirm: false, booking: false };
   const val = (id) => {
     const node = document.getElementById(id);
     return node ? node.value : "";
@@ -237,7 +281,6 @@
     if (!doc.querySelector("#mlid")) return; // not a My Bookings page (signed out or changed layout)
     const res = await send({ type: "syncRoomBookings", bookings: parseMyBookings(doc) });
     if (res && res.ok) {
-      ui.status = res.count ? "Synced " + res.count + " booking" + (res.count === 1 ? "" : "s") + " to IveDue" : "No bookings yet";
       render();
     }
   }
@@ -260,13 +303,17 @@
     let firstHit = null;
     for (const cell of grid.querySelectorAll("td.selectRoomCell[data-h]")) {
       const h = Number(cell.dataset.h);
-      cell.classList.toggle("ivedue-busy", busy.has(h));
-      const hit = Boolean(want && cell.dataset.n === want.room && (h === want.start || h === want.start + 1) && cell.classList.contains("bookableRoom"));
+      const bookable = cell.classList.contains("bookableRoom");
+      cell.classList.toggle("ivedue-busy", bookable && busy.has(h));
+      const inWindow = Boolean(want && bookable && (h === want.start || h === want.start + 1));
+      const hit = inWindow && cell.dataset.n === want.room;
       cell.classList.toggle("ivedue-pick", hit);
+      cell.classList.toggle("ivedue-alt", inWindow && !hit && want.rooms.includes(cell.dataset.n));
       if (hit && !firstHit) firstHit = cell;
     }
     for (const head of grid.querySelectorAll("td.headerRoomCell")) {
       const room = (head.textContent || "").replace("★", "").trim();
+      if (!room || !head.closest(".roomOptionContainer")) continue; // header row of the hour table
       head.classList.toggle("ivedue-fav", fav.has(room));
       if (!head.querySelector(".ivedue-star")) {
         head.append(
@@ -308,9 +355,8 @@
 
     const dayButtons = ui.days.map((k) => {
       const a = ui.avail[k];
-      const wins = a && !a.failed ? bestWindows(a, busyHours(store[KEYS.dues], k, enabled), fav, k === today ? nowHour : 0) : null;
-      const used = a ? Math.round((a.bookedMinutes || 0) / 60) : 0;
-      const meta = !a ? "…" : a.failed ? "—" : used >= 2 ? "booked" : wins.length ? wins.length + (wins.length === 1 ? " slot" : " slots") : "full";
+      const wins = a && !a.failed ? bestWindows(a, busyHours(store[KEYS.dues], k, enabled), fav, k === today ? nowHour : 0) : [];
+      const meta = dayMeta(a, wins, k === today);
       return el("button", {
         type: "button",
         class: "ivedue-day" + (k === ui.dateKey ? " is-on" : "") + (wins && wins.length ? " has-slots" : ""),
@@ -332,15 +378,22 @@
     if (!a) slotsRow = el("p", { class: "ivedue-note", text: "Checking rooms…" });
     else if (a.failed) slotsRow = el("p", { class: "ivedue-note", text: "Couldn’t load this day. Reload the page to try again." });
     else if (used >= 2) slotsRow = el("p", { class: "ivedue-note", text: "You’ve booked your 2 hours for this day." });
-    else if (!wins.length) slotsRow = el("p", { class: "ivedue-note", text: "No 2-hour slot fits around your classes. Single free hours are still in the grid." });
-    else {
-      slotsRow = el("div", { class: "ivedue-slots" }, wins.slice(0, 8).map((w) => {
+    else if (!wins.length) {
+      slotsRow = el("p", {
+        class: "ivedue-note",
+        text: !a.freeCells
+          ? ui.dateKey === today ? "No rooms left today." : "Rooms for this day aren’t open for booking yet."
+          : "No 2-hour slot fits around your classes. Single free hours are still in the grid."
+      });
+    } else {
+      slotsRow = el("div", { class: "ivedue-slots" }, rankWindows(wins, busy, 6).map((w) => {
         const on = ui.pending && ui.pending.dateKey === ui.dateKey && ui.pending.start === w.start;
         return el("button", {
           type: "button",
-          class: "ivedue-slot" + (on ? " is-on" : ""),
+          class: "ivedue-slot" + (on ? " is-on" : "") + (w.best ? " is-best" : ""),
           on: { click: () => pickWindow(w) }
         }, [
+          w.best ? el("span", { class: "ivedue-slot-best", text: "Best" }) : null,
           el("span", { class: "ivedue-slot-time", text: rangeLabel(w.start, 2) }),
           el("span", { class: "ivedue-slot-room", text: (w.favorite ? "★ " : "") + w.rooms[0] + (w.rooms.length > 1 ? " · " + w.rooms.length + " rooms" : "") })
         ]);
@@ -351,18 +404,42 @@
       ? "Your classes: " + collapse(busy).map(([s, e]) => rangeLabel(s, e - s)).join(", ")
       : "No classes on this day";
 
-    const pickHint = ui.pending && ui.pending.dateKey === ui.dateKey
-      ? el("p", { class: "ivedue-hint", role: "status" }, [
-          "Room " + ui.pending.room + ": click both highlighted hours below to book " + rangeLabel(ui.pending.start, 2) + ". " +
-            (ui.pending.rooms.length > 1 ? "Also free: " + ui.pending.rooms.filter((r) => r !== ui.pending.room).slice(0, 6).join(", ") + ". " : ""),
-          el("button", { type: "button", class: "ivedue-link", text: "Copy for team", on: { click: copyForTeam } })
-        ])
-      : null;
+    const p = ui.pending && ui.pending.dateKey === ui.dateKey ? ui.pending : null;
+    let pickHint = null;
+    if (p) {
+      const when = dayLabel(p.dateKey, { weekday: "short", month: "short", day: "numeric" }) + ", " + rangeLabel(p.start, 2);
+      const actions = ui.confirm
+        ? [
+            el("span", { class: "ivedue-confirm-q", text: "Book room " + p.room + ", " + when + "?" }),
+            el("button", { type: "button", class: "ivedue-btn ivedue-btn--primary", text: ui.booking ? "Booking…" : "Confirm", disabled: ui.booking, on: { click: bookPending } }),
+            el("button", { type: "button", class: "ivedue-btn", text: "Cancel", disabled: ui.booking, on: { click: () => { ui.confirm = false; render(); } } })
+          ]
+        : [
+            el("button", { type: "button", class: "ivedue-btn ivedue-btn--primary", text: "Book " + p.room + " · 2 hours", on: { click: () => { ui.confirm = true; render(); } } }),
+            el("button", { type: "button", class: "ivedue-btn", text: "Copy for team", on: { click: copyForTeam } })
+          ];
+      pickHint = el("div", { class: "ivedue-pick-box", role: "status" }, [
+        el("div", { class: "ivedue-rooms-pick" }, [
+          el("span", { class: "ivedue-muted", text: "Rooms free " + rangeLabel(p.start, 2) + ":" }),
+          ...p.rooms.slice(0, 12).map((r) =>
+            el("button", {
+              type: "button",
+              class: "ivedue-room" + (r === p.room ? " is-on" : ""),
+              "aria-pressed": r === p.room ? "true" : "false",
+              text: r,
+              on: { click: () => { p.room = r; ui.confirm = false; decorateGrid(); render(); } }
+            })
+          )
+        ]),
+        el("div", { class: "ivedue-pick-actions" }, actions),
+        el("p", { class: "ivedue-note", text: "Yellow = this room. Outlined = other free rooms at the same time. You can also click the cells yourself." })
+      ]);
+    }
 
     const panel = el("section", { id: "ivedue-rooms", class: "ivedue-rooms", "aria-label": "IveDue room finder" }, [
       el("header", { class: "ivedue-rooms-head" }, [
         el("strong", { text: "IveDue" }),
-        el("span", { class: "ivedue-muted", text: ui.status || "Free rooms around your classes, next 2 weeks" })
+        el("span", { class: "ivedue-muted", text: ui.status || bookingsLine() })
       ]),
       el("div", { class: "ivedue-days", role: "group", "aria-label": "Day" }, dayButtons),
       el("div", { class: "ivedue-dayline" }, [
@@ -379,6 +456,58 @@
     else host.parentNode.insertBefore(panel, host);
   }
 
+  function bookingsLine() {
+    const today = todayKey();
+    const list = (store[KEYS.bookings] || []).filter((b) => b && b.dateKey >= today);
+    if (!list.length) return "You have no upcoming bookings";
+    return "Your bookings: " + list.slice(0, 3).map((b) =>
+      dayLabel(b.dateKey, { weekday: "short", month: "short", day: "numeric" }) + " · " + b.room + " · " + rangeLabel(b.startHour, b.durationHours)
+    ).join("; ") + (list.length > 3 ? " +" + (list.length - 3) : "");
+  }
+
+  // One click books the two highlighted hours through the tool's own click handler, after a confirm.
+  // The tool itself enforces availability and the 2-hour daily limit.
+  async function bookPending() {
+    const p = ui.pending;
+    if (!p || ui.booking) return;
+    ui.booking = true;
+    render();
+    let done = 0;
+    let error = "";
+    const usedMin = (ui.avail[p.dateKey] || {}).bookedMinutes || 0;
+    const hours = usedMin >= 120 ? [] : usedMin >= 60 ? [p.start] : [p.start, p.start + 1];
+    if (!hours.length) error = "You’ve already booked 2 hours on this day.";
+    for (const h of hours) {
+      const cell = document.querySelector('#selectRoom td.bookableRoom[data-n="' + CSS.escape(p.room) + '"][data-h="' + h + '"]');
+      if (!cell) { error = "That hour is no longer free."; break; }
+      const result = await new Promise((resolve) => {
+        const onOk = () => finish("ok");
+        const onFail = (ev) => finish((ev.detail && ev.detail.message) || "The tool didn’t accept the booking.");
+        const timer = setTimeout(() => finish("No answer from the booking tool."), 15000);
+        function finish(r) {
+          clearTimeout(timer);
+          document.removeEventListener("ivedue-rooms:booked", onOk);
+          document.removeEventListener("ivedue-rooms:bookfail", onFail);
+          resolve(r);
+        }
+        document.addEventListener("ivedue-rooms:booked", onOk);
+        document.addEventListener("ivedue-rooms:bookfail", onFail);
+        cell.click();
+      });
+      if (result !== "ok") { error = result; break; }
+      done += 1;
+    }
+    ui.booking = false;
+    ui.confirm = false;
+    ui.status = done && done === hours.length
+      ? "Booked room " + p.room + ", " + rangeLabel(p.start, done) + "."
+      : done ? "Booked 1 hour only. " + error : "Not booked. " + error;
+    if (done) ui.pending = null;
+    await syncBookings();
+    decorateGrid();
+    render();
+  }
+
   function collapse(set) {
     const hrs = Array.from(set).sort((x, y) => x - y);
     const out = [];
@@ -392,6 +521,7 @@
 
   function pickWindow(w) {
     ui.pending = { dateKey: ui.dateKey, start: w.start, rooms: w.rooms, room: w.rooms[0] };
+    ui.confirm = false;
     if (dateKeyFromToolValue(val("fst")) !== ui.dateKey || !document.querySelector("#selectRoom td[data-h='" + w.start + "']")) {
       loadDayInTool(ui.dateKey);
     } else {
@@ -415,8 +545,12 @@
 
   function applyTheme() {
     const mode = store[KEYS.dark] || "auto";
-    const dark = mode === "on" || (mode === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    const system = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const dark = typeof window.__ivedueDarkOn === "function"
+      ? window.__ivedueDarkOn(mode, store[KEYS.darkFrom], store[KEYS.darkTo], new Date(), system)
+      : mode === "on" || (mode === "auto" && system);
     document.documentElement.setAttribute("data-ivedue-dark", dark ? "on" : "off");
+    document.documentElement.setAttribute("data-ivedue-tone", store[KEYS.tone] === "dim" ? "dim" : "dark");
   }
 
   function initDays() {

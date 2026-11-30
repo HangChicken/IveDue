@@ -949,7 +949,7 @@ const HOME_HTML = `<!DOCTYPE html>
             <article class="deck-slide" role="tabpanel" aria-label="Breakout rooms" aria-hidden="true" inert>
               <div class="slide-copy">
                 <h2>A breakout room that fits your day.</h2>
-                <p>Inside Breakout Rooms, IveDue shows two weeks of free rooms next to your classes. Pick a 2-hour slot and it highlights the cells to click. You still book with the tool's own buttons.</p>
+                <p>Inside Breakout Rooms, IveDue shows two weeks of free rooms next to your classes. Pick a 2-hour slot, choose a room, and book both hours with one confirm. Nothing is booked in the background.</p>
                 <p class="hint">Switch between 1h and 2h gaps.</p>
               </div>
               <div class="widget">
@@ -979,7 +979,7 @@ const HOME_HTML = `<!DOCTYPE html>
         <div class="frow">${ICON.agenda}<h3>Deadlines</h3><p>Every assignment, quiz and exam from Learn in one list, sorted by due time, with a toolbar badge for the week ahead. Export the list to your calendar as an .ics file.</p><span class="where">Popup</span></div>
         <div class="frow">${ICON.session}<h3>Session prep</h3><p>Each class links to its session module, so the case and readings for Session 10 are one click away instead of four.</p><span class="where">Popup, Full view</span></div>
         <div class="frow">${ICON.files}<h3>Course files ZIP</h3><p>Search files across all your courses and download a selection as one ZIP, foldered by course and session.</p><span class="where">Full view</span></div>
-        <div class="frow">${ICON.rooms}<h3>Breakout rooms</h3><p>Two weeks of free rooms next to your classes, inside the booking page. Your bookings sync to IveDue. Nothing is booked for you.</p><span class="where">On Learn</span></div>
+        <div class="frow">${ICON.rooms}<h3>Breakout rooms</h3><p>Two weeks of free rooms next to your classes, inside the booking page. Book 2 hours with one confirm; your bookings sync to IveDue.</p><span class="where">On Learn</span></div>
       </div>
       <div class="also">
         <h3>Also in IveDue</h3>
@@ -1098,10 +1098,10 @@ const PRIVACY_HTML = `<!DOCTYPE html>
     <li>Your courses, their navigation tabs, module outlines, course files and folders, and Learning Team memberships.</li>
     <li>Assignments, due dates, submission status, instructor submission comments, assignment group weights and scores, calendar events, planner items, course announcements, recent activity notifications, and Canvas Inbox message summaries.</li>
   </ul>
-  <p>Optional page options on Learn (dark mode and a tidier sidebar) only change how pages look in your browser. IveDue never reads your password and never submits anything.</p>
+  <p>Optional page options on Learn (dark mode and a tidier sidebar) only change how pages look in your browser. IveDue never reads your password and never submits anything on Learn.</p>
 
   <h2>Breakout Rooms (optional)</h2>
-  <p>If you click <strong>Connect Breakout Rooms</strong>, Chrome asks you to allow access to Ivey's room booking tool at <code>https://apps2.ivey.ca</code>. With that access, IveDue reads room availability for the next two weeks and your own bookings from the My Bookings page, so it can show free rooms around your classes and list your bookings. It never creates, changes or deletes bookings; you book with the tool's own buttons. You can remove this access any time from Chrome's extension settings.</p>
+  <p>If you click <strong>Connect Breakout Rooms</strong>, Chrome asks you to allow access to Ivey's room booking tool at <code>https://apps2.ivey.ca</code>. With that access, IveDue reads room availability for the next two weeks and your own bookings from the My Bookings page, so it can show free rooms around your classes and list your bookings. It makes a booking only when you press <strong>Book</strong> and then <strong>Confirm</strong> for a room and time you chose; it uses the tool's own booking step, so the tool's rules (such as 2 hours per day) still apply. It never books, retries, or deletes anything in the background. You can remove this access any time from Chrome's extension settings.</p>
 
   <h2>Where the data is stored</h2>
   <ul>

@@ -122,3 +122,23 @@ test("syncRoomBookings replaces stored bookings with validated tool data", async
   assert.equal(saved.startAt, "2026-11-30T13:00:00.000Z");
   assert.equal(saved.endAt, "2026-11-30T15:00:00.000Z");
 });
+
+test("rankWindows prefers sensible hours near your classes and favourites, shown in time order", () => {
+  const { api } = loadHelpers();
+  // bestWindows never returns windows that overlap a class, so none here overlap 9 AM–6 PM
+  const wins = [6, 7, 18, 19, 20, 21].map((start) => ({ start, rooms: ["0122"], favorite: start === 20 }));
+  const top = api.rankWindows(wins, new Set([9, 10, 11, 12, 13, 14, 15, 16, 17]), 3);
+  assert.deepEqual(top.map((w) => w.start), [18, 19, 20], "early 6/7 AM drop out; slots right after class win");
+  assert.equal(top.find((w) => w.best).start, 20, "favourite room wins the Best tag");
+  const freeDay = api.rankWindows([6, 7, 12, 13, 18].map((start) => ({ start, rooms: ["x"] })), new Set(), 2);
+  assert.deepEqual(freeDay.map((w) => w.start), [12, 13], "free day: midday first, no 6 AM");
+});
+
+test("dayMeta says 'not open' for a day with no bookable cells instead of 'full'", () => {
+  const { api } = loadHelpers();
+  assert.equal(api.dayMeta({ rooms: [], freeCells: 0, bookedMinutes: 0 }, [], false), "not open");
+  assert.equal(api.dayMeta({ rooms: [], freeCells: 0, bookedMinutes: 0 }, [], true), "none left");
+  assert.equal(api.dayMeta({ rooms: [], freeCells: 5, bookedMinutes: 0 }, [], false), "1h only");
+  assert.equal(api.dayMeta({ rooms: [], freeCells: 5, bookedMinutes: 120 }, [{}], false), "booked");
+  assert.equal(api.dayMeta({ rooms: [], freeCells: 5, bookedMinutes: 0 }, [{}, {}], false), "2 slots");
+});

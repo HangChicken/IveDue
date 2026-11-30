@@ -2,13 +2,25 @@
 /* Safe on images, rich-text editors, embedded external-tool iframes, and quiz inputs. */
 
 html[data-ivedue-dark="on"] {
+  --iv-d0: #121413;
+  --iv-d1: #181a19;
+  --iv-d2: #1f2220;
+  --iv-dl: #2a2e2c;
   color-scheme: dark;
-  background-color: #121413 !important;
+  background-color: var(--iv-d0) !important;
   --ic-brand-font-color-dark: #eceee9;
   --ic-brand-primary: #4fb8a1;
   --ic-link-color: #6cc7b2;
   --ic-brand-button--primary-bgd: #0f5c4d;
   --ic-brand-button--primary-text: #ffffff;
+}
+
+/* Dim tone: softer greys for people who find charcoal too dark */
+html[data-ivedue-dark="on"][data-ivedue-tone="dim"] {
+  --iv-d0: #22262a;
+  --iv-d1: #2a2e33;
+  --iv-d2: #32373c;
+  --iv-dl: #41474d;
 }
 
 html[data-ivedue-dark="on"] body,
@@ -20,7 +32,7 @@ html[data-ivedue-dark="on"] .ic-Layout-contentMain,
 html[data-ivedue-dark="on"] .ic-Layout-columns,
 html[data-ivedue-dark="on"] #right-side-wrapper,
 html[data-ivedue-dark="on"] #right-side {
-  background-color: #121413 !important;
+  background-color: var(--iv-d0) !important;
   color: #eceee9 !important;
 }
 
@@ -40,8 +52,8 @@ html[data-ivedue-dark="on"] .ic-app-crumbs,
 html[data-ivedue-dark="on"] #breadcrumbs,
 html[data-ivedue-dark="on"] .ic-Dashboard-header__layout,
 html[data-ivedue-dark="on"] .header-bar {
-  background-color: #121413 !important;
-  border-color: #2a2e2c !important;
+  background-color: var(--iv-d0) !important;
+  border-color: var(--iv-dl) !important;
   color: #eceee9 !important;
 }
 
@@ -86,9 +98,9 @@ html[data-ivedue-dark="on"] [class*="Grouping-styles"],
 html[data-ivedue-dark="on"] .course-list-table-row,
 html[data-ivedue-dark="on"] #left-side,
 html[data-ivedue-dark="on"] #section-tabs {
-  background-color: #181a19 !important;
+  background-color: var(--iv-d1) !important;
   color: #eceee9 !important;
-  border-color: #2a2e2c !important;
+  border-color: var(--iv-dl) !important;
 }
 
 html[data-ivedue-dark="on"] .context_module .ig-header,
@@ -96,9 +108,9 @@ html[data-ivedue-dark="on"] .item-group-condensed .ig-header,
 html[data-ivedue-dark="on"] .ic-Table thead th,
 html[data-ivedue-dark="on"] .right-side-list li,
 html[data-ivedue-dark="on"] .ic-sidebar-logo {
-  background-color: #1f2220 !important;
+  background-color: var(--iv-d2) !important;
   color: #d7dbd5 !important;
-  border-color: #2a2e2c !important;
+  border-color: var(--iv-dl) !important;
 }
 
 html[data-ivedue-dark="on"] .ig-row:hover,
@@ -117,7 +129,7 @@ html[data-ivedue-dark="on"] select {
 
 html[data-ivedue-dark="on"] .btn:not(.btn-primary):not(.Button--primary),
 html[data-ivedue-dark="on"] .Button:not(.btn-primary):not(.Button--primary) {
-  background-color: #1f2220 !important;
+  background-color: var(--iv-d2) !important;
   color: #eceee9 !important;
   border-color: #3a403d !important;
 }
@@ -141,7 +153,7 @@ html[data-ivedue-dark="on"] .tox-tinymce {
 html[data-ivedue-dark="on"] #quiz_show .question,
 html[data-ivedue-dark="on"] .quiz_question,
 html[data-ivedue-dark="on"] .question_holder .display_question {
-  background-color: #181a19 !important;
+  background-color: var(--iv-d1) !important;
   border-color: #323734 !important;
   color: #eceee9 !important;
 }
@@ -151,7 +163,7 @@ html[data-ivedue-dark="on"] #dashboard_header_container,
 html[data-ivedue-dark="on"] #dashboard,
 html[data-ivedue-dark="on"] #dashboard-planner,
 html[data-ivedue-dark="on"] [class*="PlannerApp"] {
-  background-color: #121413 !important;
+  background-color: var(--iv-d0) !important;
   color: #eceee9 !important;
 }
 
@@ -226,7 +238,7 @@ html[data-ivedue-dark="on"] [class*="Tray-styles__content"] {
 
 /* Generic fallback marked by canvas-enhance.js (InstUI widgets, calendar, new dashboard) */
 html[data-ivedue-dark="on"] [data-ivedue-surface] {
-  background-color: #181a19 !important;
+  background-color: var(--iv-d1) !important;
 }
 html[data-ivedue-dark="on"] [data-ivedue-ink] {
   color: #e2e5df !important;
@@ -238,7 +250,7 @@ html[data-ivedue-dark="on"] body[data-ivedue-surface],
 html[data-ivedue-dark="on"] #application[data-ivedue-surface],
 html[data-ivedue-dark="on"] #main[data-ivedue-surface],
 html[data-ivedue-dark="on"] #content[data-ivedue-surface] {
-  background-color: #121413 !important;
+  background-color: var(--iv-d0) !important;
 }
 
 /* Calendar: mini month, calendar list, grid */
@@ -251,8 +263,8 @@ html[data-ivedue-dark="on"] .fc-widget-header,
 html[data-ivedue-dark="on"] .fc-day,
 html[data-ivedue-dark="on"] .fc td,
 html[data-ivedue-dark="on"] .fc th {
-  background-color: #181a19 !important;
-  border-color: #2a2e2c !important;
+  background-color: var(--iv-d1) !important;
+  border-color: var(--iv-dl) !important;
   color: #eceee9 !important;
 }
 html[data-ivedue-dark="on"] .fc-today,
@@ -264,7 +276,7 @@ html[data-ivedue-dark="on"] .fc-day-number.fc-other-month {
   color: #6f746e !important;
 }
 html[data-ivedue-dark="on"] .fc-event {
-  background-color: #1f2220 !important;
+  background-color: var(--iv-d2) !important;
 }
 
 /* Active Global Navigation item */

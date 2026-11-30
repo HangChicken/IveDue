@@ -1,6 +1,6 @@
 # Privacy Policy — IveDue
 
-**Last updated:** November 29, 2026
+**Last updated:** November 30, 2026
 **Live URL:** https://ivedue.hangchicken.com/privacy
 
 IveDue is an independent student Chrome extension. It is **not** affiliated with, endorsed by, or sponsored by Ivey Business School, Western University, or Instructure Inc. (Canvas).
@@ -17,7 +17,7 @@ When you are signed in to Learn (`learn.ivey.ca`), IveDue uses your existing ses
 It never submits, edits, deletes, or marks anything in Canvas. The optional page options on Learn (dark mode, tidier sidebar) only change how pages look in your browser. When you download course files, Chrome fetches them from Canvas's own file storage.
 
 ## 3. Breakout Rooms (optional)
-If you click **Connect Breakout Rooms**, Chrome asks you to allow access to Ivey's room booking tool at `https://apps2.ivey.ca`. With that access IveDue reads room availability for the next two weeks and your own bookings from the My Bookings page, to show free rooms around your classes and list your bookings. It never creates, changes, or deletes bookings; you book with the tool's own buttons. You can remove this access at any time in Chrome's extension settings.
+If you click **Connect Breakout Rooms**, Chrome asks you to allow access to Ivey's room booking tool at `https://apps2.ivey.ca`. With that access IveDue reads room availability for the next two weeks and your own bookings from the My Bookings page, to show free rooms around your classes and list your bookings. It makes a booking only when you press **Book** and then **Confirm** for a room and time you chose, using the tool's own booking step, so the tool's rules (such as 2 hours per day) still apply. It never books, retries, or deletes anything in the background. You can remove this access at any time in Chrome's extension settings.
 
 ## 4. Where data is stored
 - Cached items, settings (enabled courses, badge mode, course outline weights, Hide grades, time zone, theme, favourite rooms), check-offs, and your room bookings are stored in `chrome.storage.local`.

@@ -47,6 +47,10 @@
       if (!/AddRoomBooking/i.test((opts && opts.url) || "")) return;
       var text = String((xhr && xhr.responseText) || "");
       if (xhr && xhr.status === 200 && (!text || text === "Timeslot Booked Successfully")) emit("booked");
+      else
+        document.dispatchEvent(
+          new CustomEvent("ivedue-rooms:bookfail", { detail: { message: text.replace(/<[^>]*>/g, "").slice(0, 160) } })
+        );
     });
   }
 })();

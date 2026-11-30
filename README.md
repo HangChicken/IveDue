@@ -12,11 +12,11 @@
 
 - **Deadlines and session prep** — Overdue, today and the next 7 days from the toolbar on any tab. Session events jump straight to that session's module with the prep work listed inline. Month calendar and `.ics` export.
 - **Course Files** — Search slides, spreadsheets and PDFs across your courses (including files inside modules) and download a selection as one ZIP, organised by course and session.
-- **Breakout Rooms** — Inside the Breakout Rooms page, see two weeks of free rooms next to your own classes, pick a 2-hour slot, and IveDue highlights the cells to click. You still book with the tool's own buttons. Your bookings sync into IveDue. Optional; asked once.
+- **Breakout Rooms** — Inside the Breakout Rooms page, see two weeks of free rooms next to your own classes, pick a 2-hour slot and a room, and book both hours with one confirm (never in the background). Your bookings sync into IveDue. Optional; asked once.
 - **Updates** — Posted grades, instructor feedback, due date changes, announcements and Inbox previews in one feed.
 - **Also** — Learning Team contacts, grades with what-if and target scores (Hide grades for class), check-offs for group work a teammate already submitted, and Learn dark mode with a tidier sidebar.
 
-Everything stays in Chrome on your computer. IveDue only reads from Learn and never submits anything.
+Everything stays in Chrome on your computer. IveDue only reads from Learn and never submits anything there.
 
 ---
 

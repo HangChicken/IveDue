@@ -308,3 +308,10 @@
   .td-content { padding: 16px 14px 60px; }
   .td-sync-age { display: none; }
 }
+.td-time-range { display: inline-flex; align-items: center; gap: 8px; }
+.td-input--time {
+  height: 30px; padding: 0 8px; min-width: 104px;
+  border: 1px solid var(--td-border); border-radius: 6px; background: var(--td-bg);
+  color: var(--td-text); font: inherit; font-family: var(--td-mono); font-size: 13px; font-variant-numeric: tabular-nums;
+}
+.td-input--time:focus-visible { outline: 2px solid var(--td-accent); outline-offset: 1px; }

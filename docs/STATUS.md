@@ -1,6 +1,7 @@
 主写手：Claude Code（2026-11-29 起，Antigravity 无额度，Steve 授权）
 
 ## Status
+- 2026-11-30（分支 `claude/ivedue-comprehensive-review-03744a`，`v1.4.1`，未推送/未部署）：第 0 步完成——Breakout：所有候选房间同时段虚线描边、首选黄框、可点房号切换、"Book · 2 hours" + Confirm 一键订（走工具自己的点击，见 decisions）；去掉表头多余 ★、斜纹只叠在可约格、推荐空档改为按"合理时段/贴近课程/收藏"挑 6 个并标 Best、无可约格的日子显示 "not open"/"none left" 而非 "full"、顶部状态改为列出你接下来的预订。暗黑：Off / Follow system / Scheduled / Always + Dark / Dim，约房工具同步。文案同步（隐私/商店/README/官网）。`npm test` 153/153；模拟器 e2e（`tests/sim/e2e/run-rooms.mjs`、`settings-dark.mjs`）通过并截图核对。
 - 2026-11-29（Claude Code 接手，分支 `claude/ivedue-comprehensive-review-03744a`，**未推送/未打包/未部署**；`v1.4.0`）：
   1. 主仓库 11-29 未提交热修已原样移入本分支并提交（`1da99b5`），主写手改为 Claude Code。
   2. **Breakout Rooms 真接入**：可选权限 `apps2.ivey.ca`（在 Breakout 页点 Connect 才申请）→ 约房工具内嵌面板：14 天空房一览、按你的课表给出 2 小时空档、点日期让原生表格从 6 AM 起完整加载（绕过工具 startHour bug）、高亮要点的两格；预订仍由用户点原生格子。My Bookings 自动同步进 IveDue（合并连续小时），旧 Quick log 删除。工具页暗黑同步。
@@ -37,7 +38,7 @@
 - 官网控制台有一条 Cloudflare Web Analytics 信标被本站 CSP 拦截的报错：无害，且符合"无分析"承诺；想消掉就在 Cloudflare 面板关闭该域名的 Web Analytics。**v1.4.0 尚未在真实 Learn 上实测**，上线后优先看 Breakout Connect、日历暗黑、新/旧 Dashboard、侧栏收起。
 - 待 Steve：商店后台勾选 Personal communications，并按 `docs/STORE-LISTING.md` 填 `scripting` 与可选 `apps2.ivey.ca` 的权限说明。
 - 2026-11-29 Steve 真实 Learn 实测截图：Breakout 面板、14 天一览、6 AM 起全天表格、课表斜纹、黄框高亮均已生效（v1.4.0 在真实环境可用）。
-- **下一轮第 0 步（Steve 提出，先修）**：
+- **（已在 v1.4.1 完成，保留原描述备查）下一轮第 0 步（Steve 提出，先修）**：
   1. Breakout："Also free" 的其他房间没有在表格里高亮，只高亮了第一间。改为：首选房间黄框，其余候选房间同两格用次级描边，并可点候选房号切换首选。
   2. 主动排查同类"隐形问题"，截图里已看到的：表头左上角多出一个 ★（星标被加到了表头行）；不可预约的灰格也被画了课表斜纹，噪音大（斜纹只该叠在可约格上，或改成列头标记）；推荐空档按时间排序，导致 6–8 AM 排第一（应按离课程近、常用时段、收藏房间排序）；最后一天（Dec 13）显示 "full" 可能是工具对最后一天的时间上限导致的误报，需核实；面板顶部状态 "No bookings yet" 会被其他状态覆盖、含义不清；"52 rooms" 这类计数是否有用待定。另外需要在真实 Learn 上把全部页面过一遍（课程主页、Modules、Assignments、Grades、Inbox、Quiz）找暗黑扫描误伤。
   3. 暗黑模式可调：除 Off / Auto / Dark 外，增加"按时间自动开启"（如 19:00–07:00，可设），并考虑亮度/对比度档位（例如 Dim / Dark）。

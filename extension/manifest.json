@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "IveDue",
   "short_name": "IveDue",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Deadlines, session prep, course files and Breakout Rooms for Ivey's Learn, one click away. Not affiliated with Ivey.",
   "permissions": [
     "storage",
@@ -26,6 +26,7 @@
         "src/content/breakout-helper.css"
       ],
       "js": [
+        "src/content/dark-pref.js",
         "src/content/canvas-enhance.js"
       ],
       "run_at": "document_start"

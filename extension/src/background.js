@@ -33,7 +33,7 @@ let lastCanvasTabSyncAt = 0;
 export const ROOMS_ORIGINS = ["https://apps2.ivey.ca/*"];
 const ROOMS_MATCHES = ["https://apps2.ivey.ca/lti/RoomBooking/*"];
 const ROOMS_SCRIPTS = [
-  { id: "ivedue-rooms", matches: ROOMS_MATCHES, js: ["src/content/rooms-tool.js"], css: ["src/content/rooms-tool.css"], allFrames: true, runAt: "document_idle" },
+  { id: "ivedue-rooms", matches: ROOMS_MATCHES, js: ["src/content/dark-pref.js", "src/content/rooms-tool.js"], css: ["src/content/rooms-tool.css"], allFrames: true, runAt: "document_idle" },
   { id: "ivedue-rooms-main", matches: ROOMS_MATCHES, js: ["src/content/rooms-main.js"], allFrames: true, runAt: "document_idle", world: "MAIN" }
 ];
 
@@ -62,7 +62,9 @@ export async function ensureRoomsScripts() {
       return false;
     }
     const missing = ROOMS_SCRIPTS.filter((s) => !existing.includes(s.id));
+    const present = ROOMS_SCRIPTS.filter((s) => existing.includes(s.id));
     if (missing.length) await chrome.scripting.registerContentScripts(missing);
+    if (present.length) await chrome.scripting.updateContentScripts(present); // pick up file list changes after an update
     return true;
   } catch {
     return false;

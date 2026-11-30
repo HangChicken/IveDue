@@ -189,10 +189,50 @@ export function createSettingsView(ctx = {}) {
         ),
         segmented("Dark mode on Learn", [
           { value: "off", label: "Off" },
-          { value: "auto", label: "Auto" },
-          { value: "on", label: "Dark" }
-        ], ["off", "auto", "on"].includes(canvasDarkPref) ? canvasDarkPref : "auto", (v) => ctx.onPrefs({ canvasDarkMode: v }))
+          { value: "auto", label: "Follow system" },
+          { value: "schedule", label: "Scheduled" },
+          { value: "on", label: "Always" }
+        ], ["off", "auto", "schedule", "on"].includes(canvasDarkPref) ? canvasDarkPref : "auto", (v) => ctx.onPrefs({ canvasDarkMode: v }))
       ),
+      canvasDarkPref === "schedule"
+        ? h(
+            "div",
+            { class: "td-switch-row" },
+            h("span", { class: "td-switch-row-text" }, h("strong", { text: "Dark between" }), h("span", { class: "td-muted", text: "Uses this computer’s clock." })),
+            h(
+              "span",
+              { class: "td-time-range" },
+              h("input", {
+                class: "td-input td-input--time",
+                type: "time",
+                value: state[STORAGE_KEYS.CANVAS_DARK_FROM] || "19:00",
+                attrs: { "aria-label": "Dark mode starts" },
+                dataset: { focusKey: "settings:dark-from" },
+                on: { change: (ev) => ev.target.value && ctx.onPrefs({ canvasDarkFrom: ev.target.value }) }
+              }),
+              h("span", { class: "td-muted", text: "and" }),
+              h("input", {
+                class: "td-input td-input--time",
+                type: "time",
+                value: state[STORAGE_KEYS.CANVAS_DARK_TO] || "07:00",
+                attrs: { "aria-label": "Dark mode ends" },
+                dataset: { focusKey: "settings:dark-to" },
+                on: { change: (ev) => ev.target.value && ctx.onPrefs({ canvasDarkTo: ev.target.value }) }
+              })
+            )
+          )
+        : null,
+      canvasDarkPref !== "off"
+        ? h(
+            "div",
+            { class: "td-switch-row" },
+            h("span", { class: "td-switch-row-text" }, h("strong", { text: "Darkness" }), h("span", { class: "td-muted", text: "Dim uses softer greys." })),
+            segmented("Darkness", [
+              { value: "dark", label: "Dark" },
+              { value: "dim", label: "Dim" }
+            ], state[STORAGE_KEYS.CANVAS_DARK_TONE] === "dim" ? "dim" : "dark", (v) => ctx.onPrefs({ canvasDarkTone: v }))
+          )
+        : null,
       h(
         "label",
         { class: "td-switch-row" },
