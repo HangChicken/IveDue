@@ -22,7 +22,7 @@ export function createStatusBanner(syncStatus, { hasData, onRetry, bgUnavailable
       { class: "td-banner td-banner--info", attrs: { role: "status" } },
       icon("logIn", { size: 16 }),
       h("div", { class: "td-banner-text" },
-        h("strong", { text: "Sign in to learn.ivey.ca to refresh." }),
+        h("strong", { text: "Sign in to Learn to refresh." }),
         h("span", { text: hasData ? " Showing your last synced list. Opens Canvas and syncs automatically." : " Opens Canvas and syncs automatically once loaded." })
       ),
       extLink(SIGN_IN_URL, { class: "td-btn td-btn--primary td-btn--sm" }, "Sign in", icon("external", { size: 13 })),

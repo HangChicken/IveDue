@@ -3,7 +3,7 @@
   "name": "IveDue",
   "short_name": "IveDue",
   "version": "1.4.0",
-  "description": "Deadlines, Course Files ZIP, Teams, Grades & Breakout helper for learn.ivey.ca — local only. Not affiliated with Ivey.",
+  "description": "Deadlines, session prep, course files and Breakout Rooms for Ivey's Learn, one click away. Not affiliated with Ivey.",
   "permissions": [
     "storage",
     "alarms",

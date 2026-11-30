@@ -18,3 +18,8 @@
 - 2026-11-28 · 本地vendored引入 `fflate@0.8.3`（MIT）实现纯前端 Course Files 多课批量打包 `.zip`，对关闭 `/files` 权限的课程自动回退扫描模块 `File` 条目，并保持单个 50MB / 整包 200MB 上限与跳过列表回退。
 - 2026-11-28 · Canvas 页面增强采用 `https://learn.ivey.ca/*` 声明式只读 Content Script（零新增权限、零 `innerHTML`、三模块全部独立开关），包含炭黑深色模式、左侧导航短标签+二次折叠，以及 Breakout Rooms（`external_tools/735`）当日 2 小时空闲推荐与日程写入；明确剔除个人自定义任务、全站 `⌘K`、PDF 宽屏直链与讨论区草稿。
 - 2026-11-28 · 官网与扩展工作区融合 `uwloo.ca` 炭黑/暖纸+Ivey翡翠绿2px底线排印与 `ivey /` 瞬时跨模块搜索，同时使用 HyperFrames + FFmpeg 生成 24 秒 faststart MP4（513KB）通过 Workers `assets` 按需弹窗懒加载托管。
+- 2026-11-29 · Breakout Rooms 改为在 Ivey 约房工具（`apps2.ivey.ca/lti/RoomBooking`）内嵌面板：`optional_host_permissions` + 点击 Connect 时申请 + `scripting.registerContentScripts`（含一个 MAIN world 小脚本复用工具自己的 jQuery 加载流程）；只用工具自己的 GET 读 14 天空房与 My Bookings，**预订仍由用户点工具原生格子完成，IveDue 不发 AddRoomBooking** · 原外层助手看不到跨域表格，只是装饰；可选权限不会让老用户更新后被禁用；守住"绝不自动提交"红线。顺带绕过工具自身 bug（切换日期时 startHour 永远取当前小时，导致晚上看明天只剩几格）。
+- 2026-11-29 · Canvas 侧栏不再改宽度与标签排版，只把次要工具折进 More，并跟随 Canvas 原生 `body.primary-nav-expanded` 显示长/短文案 · 旧实现强制 84px 竖排，和 Canvas 自己的收起/展开冲突。
+- 2026-11-29 · 暗黑模式改为"已知选择器 + 近白底扫描标记（`data-ivedue-surface/ink/line`）"，偏好镜像到页面 localStorage 首帧即暗，不再每页读 `term.dues` · 新版 Dashboard / 日历是 InstUI 生成类名，选择器清单追不上；消除白闪与无谓读取。
+- 2026-11-29 · Canvas 悬停预取只对列表/索引页（`/courses/:id/modules` 等）使用 speculation rules `prefetch`，不预取具体页面/文件，不用 prerender · Learn 的 CSP 只有 `frame-ancestors`，可行；但打开具体页面可能被 Canvas 记为"已查看"，必须避开。
+- 2026-11-29 · Content script 发来的消息只放行 `roomsAccess / requestRoomsAccess / syncRoomBookings / updatePrefs(favoriteRooms)` · 最小权限，页面侧异常也碰不到 clearCache / signOut。

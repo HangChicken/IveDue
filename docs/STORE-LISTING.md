@@ -1,39 +1,65 @@
-# Chrome Web Store Listing Draft — IveDue v1.3.0 (`W-01` / `W-02` / `W-03` / `W-04`)
+# Chrome Web Store Listing — IveDue v1.4.0
 
-## Short Description (`manifest.json`, 120 / 132 chars)
+## Short description (`manifest.json`, 116 / 132 chars)
 ```
-Deadlines, Course Files ZIP, Teams, Grades & Breakout helper for learn.ivey.ca — local only. Not affiliated with Ivey.
-```
-
-## Store Detailed Description (`W-01` & `W-03`)
-```
-IveDue puts your learn.ivey.ca deadlines, Course Files ZIP downloads, Learning Teams, Session #N modules, grades, and Better Canvas enhancements in one click from Chrome.
-
-WHAT IT SOLVES FOR IVEY STUDENTS
-• Clear false "Missing" warnings locally: When a Learning Team teammate uploads a group report and Canvas leaves everyone else marked Missing, check it off once in IveDue — your local override stays cleared across syncs.
-• Course Files search & one-click ZIP: Filter slides, spreadsheets, and PDFs across active courses (including Session modules) and bundle selected decks into a structured .zip in your browser.
-• Learning Teams & Breakout Rooms assistant: Copy teammate contacts in one click, spot 2-hour free gaps between classes directly above Canvas’s Breakout Rooms page, pin favorite rooms, and save bookings to your Agenda & .ics calendar.
-• Jump straight to Session #N modules: Calendar events like (Session 10) link directly to that session’s module and list Prep Work / Post Work items inline.
-• Current grade, Outline weights & Target solver: See your current grade based on graded work only, factor in Class Contribution % from PDF outlines, test What-If scores, solve your required average for a target grade, and turn on Hide grades (•••%) in class.
-• Matte dark mode & tidy sidebar for learn.ivey.ca: Toggleable charcoal dark theme and short readable left-rail labels with secondary tool folding.
-• Unified Updates & Feedback feed: Combines posted grades, professor submission comments, due date changes, course announcements, and Canvas Inbox previews without email footers.
-• Automatic term switching & Toronto time: Opens upcoming terms within 14 days while active finals wrap up, switches past terms off automatically, and keeps 11:59 PM Eastern deadlines on the right day when you travel.
-
-PRIVACY & SECURITY
-• 100% local in your browser — no external servers, no analytics, no tracking.
-• Zero extra host permissions: read-only Canvas API access + non-destructive page enhancements strictly on https://learn.ivey.ca/*. Never sees your Western/Ivey password or Duo 2FA, and never auto-submits assignments, quizzes, or room bookings.
-
-Independent student project — not affiliated with, endorsed by, or sponsored by Ivey Business School, Western University, or Instructure (Canvas).
+Deadlines, session prep, course files and Breakout Rooms for Ivey's Learn, one click away. Not affiliated with Ivey.
 ```
 
-## Unified Store Metadata (`W-04`)
+## Detailed description
+```
+IveDue keeps your Ivey week in one place: what's due, what to prepare for each session, your course files, and a free breakout room that fits around your classes.
+
+DEADLINES AND SESSION PREP
+• Overdue, today and the next 7 days in one list, from the toolbar on any tab.
+• Session events link straight to that session's module, with the prep and post work listed inline.
+• Month calendar and one-click export to Apple, Google or Outlook Calendar.
+
+COURSE FILES
+• Search slides, spreadsheets and PDFs across all your courses, including files posted inside modules.
+• Select what you need and download it as one ZIP, organised by course and session.
+
+BREAKOUT ROOMS
+• See two weeks of free rooms at once, next to your own class times, inside the Breakout Rooms page.
+• Pick a 2-hour slot and IveDue highlights the cells to click. You still book with the tool's own buttons; IveDue never books for you.
+• Your bookings show up in IveDue and in your calendar export.
+• Connecting is optional and asked once, on the Breakout Rooms page.
+
+ALSO INCLUDED
+• Updates: posted grades, instructor feedback, due date changes, announcements and Inbox previews in one feed.
+• Learning Teams: copy your teammates' names and emails.
+• Grades: current grade from graded work, what-if scores, and the average you need for a target grade. Hide grades in class with one switch.
+• Check off group work a teammate already submitted, so it stops showing as missing.
+• Learn page options: dark mode (including the calendar) and a tidier sidebar.
+
+PRIVACY
+• Everything stays in Chrome on your computer. No account, no servers, no analytics.
+• IveDue only reads from Learn using your existing sign-in. It never sees your password and never submits anything.
+
+Independent student project. Not affiliated with, endorsed by, or sponsored by Ivey Business School, Western University, or Instructure (Canvas).
+```
+
+## Permission justifications (Developer Dashboard → Privacy practices)
+| Permission | Justification |
+|---|---|
+| `storage` | Saves the user's deadlines, check-offs and settings on their computer. |
+| `alarms` | Refreshes deadlines in the background every 20 minutes. |
+| `scripting` | After the user connects Breakout Rooms, registers the room finder script for the Ivey room booking tool only. |
+| Host `https://learn.ivey.ca/*` | Reads the user's courses, deadlines, files and grades from Ivey's Canvas with their existing sign-in, and applies the optional page options (dark mode, sidebar). |
+| Optional host `https://apps2.ivey.ca/*` | Requested only when the user clicks Connect on the Breakout Rooms page. Reads room availability and the user's own bookings from Ivey's room booking tool so it can show free rooms around their classes. It never creates or deletes bookings. |
+
+## Store metadata
 - **Website**: `https://ivedue.hangchicken.com`
-- **Privacy Policy URL**: `https://ivedue.hangchicken.com/privacy`
-- **Support / Contact Email**: `sjin.msc2027@ivey.ca`
+- **Privacy policy URL**: `https://ivedue.hangchicken.com/privacy`
+- **Support email**: `sjin.msc2027@ivey.ca`
 - **Support URL**: `https://github.com/HangChicken/IveDue/issues`
 
-## Privacy Disclosure Checklist (`W-02`)
-在 Chrome Web Store 开发者后台 **Privacy practices → Data usage** 中核对并勾选：
-- [x] **Personally identifiable information**（Canvas user ID & display name for multi-account isolation）
-- [x] **Website content**（Courses, assignments, grades, announcements, module items from `learn.ivey.ca`）
-- [ ] **Personal communications**（**待 Steve 在后台核对补充**：`v1.1+` 读取 `/api/v1/conversations` 的 Canvas Inbox 消息摘要，虽然只在本地展示且已截断为 180 字符摘要，但按 CWS 政策可能需勾选此项并声明 Limited Use。）
+## Privacy practices checklist (Steve: tick these in the dashboard)
+- [x] Personally identifiable information (Canvas user ID and display name, to keep data separate per account)
+- [x] Website content (courses, assignments, grades, announcements, files list, room availability)
+- [ ] **Personal communications** — tick this: IveDue reads Canvas Inbox previews (`/api/v1/conversations`), shortened to 180 characters and kept locally. Declare Limited Use.
+- [x] Certify: not sold, not used for unrelated purposes, not used for creditworthiness.
+
+## Assets needed for this version
+- Screenshots 1280×800 (up to 5): Agenda, Breakout Rooms finder, Course Files ZIP, Updates, Learn dark mode calendar.
+- Small promo tile 440×280, marquee 1400×560 (optional but shown in featured slots).
+- Icon 128×128 (96×96 artwork centred with 16 px transparent padding).

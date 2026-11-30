@@ -1202,7 +1202,7 @@ const PRIVACY_HTML = `<!DOCTYPE html>
 <body>
   <p class="muted"><a href="/">← Back to IveDue</a></p>
   <h1>Privacy Policy</h1>
-  <p class="muted">IveDue · Chrome extension · Last updated: November 28, 2026</p>
+  <p class="muted">IveDue · Chrome extension · Last updated: November 29, 2026</p>
 
   <p>IveDue is an independent student tool. It is not affiliated with, endorsed by, or sponsored by Ivey Business School, Western University, or Instructure (Canvas).</p>
 
@@ -1216,7 +1216,9 @@ const PRIVACY_HTML = `<!DOCTYPE html>
     <li>Your courses, their navigation tabs, module outlines, course files/folders, and Learning Team memberships.</li>
     <li>Assignments, due dates, submission status, instructor submission comments, assignment group weights and scores, calendar events, planner items, course announcements, recent activity notifications, and Canvas Inbox message summaries.</li>
   </ul>
-  <p>Optional page enhancements on <code>learn.ivey.ca/*</code> (dark mode, sidebar labels, and the Breakout Rooms free-gap assistant) run strictly locally inside your browser without altering external forms or auto-submitting bookings. IveDue never reads your password and only accesses <code>learn.ivey.ca</code>.</p>
+  <p>Optional page options on Learn (dark mode and a tidier sidebar) only change how pages look in your browser. IveDue never reads your password and never submits anything.</p>
+  <h2>Breakout Rooms (optional)</h2>
+  <p>If you click <strong>Connect Breakout Rooms</strong>, Chrome asks you to allow access to Ivey's room booking tool at <code>https://apps2.ivey.ca</code>. With that access, IveDue reads room availability for the next two weeks and your own bookings from the My Bookings page, so it can show free rooms around your classes and list your bookings. It never creates, changes or deletes bookings; you book with the tool's own buttons. You can remove this access any time from Chrome's extension settings.</p>
 
   <h2>Where the data is stored</h2>
   <ul>
@@ -1237,7 +1239,9 @@ const PRIVACY_HTML = `<!DOCTYPE html>
   <ul>
     <li><code>storage</code> — save your due list and settings locally.</li>
     <li><code>alarms</code> — refresh in the background at most every 20 minutes.</li>
+    <li><code>scripting</code> — after you connect Breakout Rooms, run the room finder on the room booking tool only.</li>
     <li>Host access to <code>https://learn.ivey.ca/*</code> — read your Canvas data with your existing sign-in.</li>
+    <li>Optional host access to <code>https://apps2.ivey.ca/*</code> — only if you connect Breakout Rooms; reads availability and your bookings.</li>
   </ul>
 
   <h2>Limited Use</h2>

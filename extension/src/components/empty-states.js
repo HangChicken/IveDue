@@ -12,10 +12,10 @@ export function firstRunState(v, { onRetry, large = false }) {
   const cls = ["td-empty", large && "td-empty--lg"];
   const pending = !v.bgUnavailable && (v.syncing || status === "idle");
   if (pending) {
-    return h("div", { class: cls }, icon("refresh", { size: 20, className: "td-spin" }), h("p", { text: "Syncing your courses from learn.ivey.ca…" }));
+    return h("div", { class: cls }, icon("refresh", { size: 20, className: "td-spin" }), h("p", { text: "Syncing your courses from Learn…" }));
   }
   if (status === "session_expired") {
-    return h("div", { class: cls }, icon("logIn", { size: 20 }), h("p", { text: "Sign in to learn.ivey.ca, then refresh." }),
+    return h("div", { class: cls }, icon("logIn", { size: 20 }), h("p", { text: "Sign in to Learn, then refresh." }),
       extLink(SIGN_IN_URL, { class: "td-btn td-btn--primary" }, "Sign in", icon("external", { size: 13 })));
   }
   const reason = v.bgUnavailable

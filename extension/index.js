@@ -175,7 +175,7 @@ function sidebar(v, unreadUpdates) {
   return h(
     "aside",
     { class: "td-sidebar" },
-    h("div", { class: "td-brand" }, brandMark(22), h("div", {}, h("div", { class: "td-brand-name", text: "IveDue" }), h("div", { class: "td-brand-sub", text: "for learn.ivey.ca" }))),
+    h("div", { class: "td-brand" }, brandMark(22), h("div", {}, h("div", { class: "td-brand-name", text: "IveDue" }), h("div", { class: "td-brand-sub", text: "for Ivey Learn" }))),
     h(
       "nav",
       { class: "td-nav", attrs: { "aria-label": "Views" } },
@@ -271,7 +271,7 @@ function computeOmniMatches(v, rawQ) {
       url: BREAKOUT_ROOMS_URL,
       badge: "Canvas",
       title: "Breakout Rooms — Book a Room",
-      meta: "Opens learn.ivey.ca with IveDue 2h gap assistant"
+      meta: "Free rooms around your classes"
     });
   }
 
@@ -749,7 +749,7 @@ function filesView(v, ctl) {
             "accent"
           );
         } else {
-          ctl.showToast("Couldn’t pack selected files — sign in to learn.ivey.ca or use direct links.", "warn");
+          ctl.showToast("Couldn’t pack the selected files. Sign in to Learn, or use the direct links.", "warn");
         }
         ctl.rerender();
       }

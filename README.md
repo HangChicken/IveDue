@@ -1,28 +1,22 @@
 # IveDue
 
-**Free Ivey Canvas due tracker, grade & What-If calculator, and Session #N hub — one click away.**
+**Your Ivey week in one click: deadlines, session prep, course files, and a breakout room that fits around your classes.**
 
-[**Install on Chrome Web Store**](https://chromewebstore.google.com/detail/ivedue/pjfgkhmjfdfnjiclomdpcolddppcjeio) · [**Overview & Demo → ivedue.hangchicken.com**](https://ivedue.hangchicken.com) · [**Privacy Policy**](https://ivedue.hangchicken.com/privacy)
+[**Install on Chrome Web Store**](https://chromewebstore.google.com/detail/ivedue/pjfgkhmjfdfnjiclomdpcolddppcjeio) · [**Website**](https://ivedue.hangchicken.com) · [**Privacy Policy**](https://ivedue.hangchicken.com/privacy)
 
-> **Note:** IveDue is an independent student project and is **not** affiliated with, endorsed by, or sponsored by Ivey Business School, Western University, or Instructure (Canvas).
+> IveDue is an independent student project and is **not** affiliated with, endorsed by, or sponsored by Ivey Business School, Western University, or Instructure (Canvas).
 
 ---
 
 ## What it does
 
-Ivey courses scatter readings and deadlines across Session Summaries, Modules, Calendars, and Announcements — and group submissions turned in by a teammate often stay stuck as red **Missing** on everyone else's Canvas.
+- **Deadlines and session prep** — Overdue, today and the next 7 days from the toolbar on any tab. Session events jump straight to that session's module with the prep work listed inline. Month calendar and `.ics` export.
+- **Course Files** — Search slides, spreadsheets and PDFs across your courses (including files inside modules) and download a selection as one ZIP, organised by course and session.
+- **Breakout Rooms** — Inside the Breakout Rooms page, see two weeks of free rooms next to your own classes, pick a 2-hour slot, and IveDue highlights the cells to click. You still book with the tool's own buttons. Your bookings sync into IveDue. Optional; asked once.
+- **Updates** — Posted grades, instructor feedback, due date changes, announcements and Inbox previews in one feed.
+- **Also** — Learning Team contacts, grades with what-if and target scores (Hide grades for class), check-offs for group work a teammate already submitted, and Learn dark mode with a tidier sidebar.
 
-IveDue brings everything into one clean popup and full-page workspace:
-
-- **Agenda, calendar & `.ics` export** — Opens straight from your browser toolbar with Overdue, Today, Next 7 days, month calendar, `ivey /` cross-workspace search (`/`), and one-click `.ics` export for Apple/Google/Outlook Calendar.
-- **Course Files search & one-click ZIP** — Filters slides, spreadsheets, and PDFs across active courses (including Session modules) and bundles selected files locally into a structured `.zip` via `fflate`.
-- **Learning Teams & Breakout Rooms** — Lists your Canvas Learning Teams with one-click teammate copy and adds a non-destructive 2-hour free-gap assistant above Ivey’s Breakout Rooms tool.
-- **Direct Session #N links & module items** — Jumps straight to each session’s module and lists Prep/Post Work inline instead of bouncing you through extra Canvas menus.
-- **Grades, Target Solver & Class Contribution** — Supports weighted groups, 100-point Ivey courses, drop-lowest rules, Class Contribution percentages, What-Ifs, and Target Grade calculations, plus global **Hide grades** (`•••%`).
-- **Canvas dark mode & tidy sidebar** — Optional matte charcoal dark theme and short readable Global Navigation labels on `learn.ivey.ca`, independently toggleable in Settings.
-- **Unified Updates feed** — Merges posted grades, professor submission comments (`Feedback`), due date changes, course announcements, and Canvas Inbox previews in one noise-free feed.
-- **Automatic term switching & one-click team check-off** — Opens upcoming terms within 14 days while keeping active finals visible, switches past terms off automatically, and keeps local team check-offs cleared across syncs.
-- **Toronto time by default & 100% local** — Keeps `11:59 PM` deadlines on the right day while showing local time when you travel, and runs completely inside your browser with read-only Canvas access.
+Everything stays in Chrome on your computer. IveDue only reads from Learn and never submits anything.
 
 ---
 
@@ -45,12 +39,16 @@ Install directly from the [**Chrome Web Store**](https://chromewebstore.google.c
 
 ## Development & Tests
 
-Pure Chrome Manifest V3 + vanilla ES modules (no build step). Automated tests run with Node's built-in test runner:
+Chrome Manifest V3 and plain ES modules, no build step. Tests use Node's built-in runner:
 
 ```bash
 npm install
 npm test
 ```
+
+---
+
+A local Learn simulator (Canvas pages, API fixtures, and the Breakout Rooms tool) lives in `tests/sim/`. See the header of `tests/sim/server.mjs` for how to run it with Chrome.
 
 ---
 

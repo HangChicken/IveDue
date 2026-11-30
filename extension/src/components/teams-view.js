@@ -164,7 +164,7 @@ export function createTeamsView({
       "div",
       { class: "td-bookings-head" },
       h("h2", { class: "td-set-title", text: "Saved Breakout Room Bookings" }),
-      extLink(BREAKOUT_ROOMS_URL, { class: "td-link td-alloc-link" }, "Open Breakout Rooms on learn.ivey.ca ↗")
+      extLink(BREAKOUT_ROOMS_URL, { class: "td-link td-alloc-link" }, "Open Breakout Rooms ↗")
     ),
     h("p", {
       class: "td-set-desc",
@@ -230,7 +230,7 @@ export function createTeamsView({
         )
       : h("p", {
           class: "td-muted td-pad",
-          text: "No room bookings logged yet. Open Breakout Rooms on learn.ivey.ca to pick a 2h free gap and save it here."
+          text: "No bookings yet. Book in Breakout Rooms and they show up here."
         })
   );
   wrap.append(bookingsCard);

@@ -173,8 +173,8 @@ export function createSettingsView(ctx = {}) {
   );
 
   const canvasCard = card(
-    "learn.ivey.ca",
-    "Optional local tweaks on Canvas pages.",
+    "Learn",
+    "Optional changes to Learn pages.",
     h(
       "div",
       { class: "td-set-stack" },
@@ -184,10 +184,10 @@ export function createSettingsView(ctx = {}) {
         h(
           "span",
           { class: "td-switch-row-text" },
-          h("strong", { text: "Canvas dark mode" }),
-          h("span", { class: "td-muted", text: "Charcoal dark theme on learn.ivey.ca." })
+          h("strong", { text: "Dark mode" }),
+          h("span", { class: "td-muted", text: "Dark theme for Learn, including the calendar and Breakout Rooms." })
         ),
-        segmented("Canvas dark mode", [
+        segmented("Dark mode on Learn", [
           { value: "off", label: "Off" },
           { value: "auto", label: "Auto" },
           { value: "on", label: "Dark" }
@@ -199,8 +199,8 @@ export function createSettingsView(ctx = {}) {
         h(
           "span",
           { class: "td-switch-row-text" },
-          h("strong", { text: "Breakout Rooms assistant" }),
-          h("span", { class: "td-muted", text: "Show free gaps and favorite rooms above Breakout Rooms." })
+          h("strong", { text: "Breakout Rooms finder" }),
+          h("span", { class: "td-muted", text: "Two weeks of free rooms around your classes, inside Breakout Rooms. Your bookings sync here." })
         ),
         h("input", {
           class: "td-switch",
@@ -217,8 +217,8 @@ export function createSettingsView(ctx = {}) {
         h(
           "span",
           { class: "td-switch-row-text" },
-          h("strong", { text: "Canvas sidebar labels & declutter" }),
-          h("span", { class: "td-muted", text: "Short labels under nav icons; fold extra tools under More." })
+          h("strong", { text: "Tidy sidebar" }),
+          h("span", { class: "td-muted", text: "Fold rarely used tools under More." })
         ),
         h("input", {
           class: "td-switch",
@@ -236,7 +236,7 @@ export function createSettingsView(ctx = {}) {
   const overrideCount = Object.keys(state[STORAGE_KEYS.MANUAL_OVERRIDES] || {}).length;
   const dataCard = card(
     "Data",
-    "Stored locally in Chrome. Read-only access to learn.ivey.ca.",
+    "Stored in Chrome on this computer. IveDue only reads from Learn.",
     h("dl", { class: "td-kv" },
       h("dt", { text: "Last sync" }), h("dd", { text: lastSync ? formatDueDateTime(lastSync, resolveDisplayTimeZone(tzPref)) : "Never" }),
       h("dt", { text: "Signed in as" }), h("dd", { text: state[STORAGE_KEYS.USER]?.name || "—" }),
@@ -304,8 +304,8 @@ export function createSettingsView(ctx = {}) {
       "If an assignment isn’t linked to a Canvas Group Set, only the uploader turns green. Check it off in IveDue to clear it locally."
     ],
     [
-      "Why does IveDue sometimes ask me to sign in to learn.ivey.ca?",
-      "Canvas expires idle sessions. Opening any learn.ivey.ca tab refreshes it automatically."
+      "Why does IveDue sometimes ask me to sign in?",
+      "Learn signs you out after a while. Opening any Learn tab signs IveDue back in."
     ],
     [
       "What happens when Winter term starts?",

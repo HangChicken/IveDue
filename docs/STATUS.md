@@ -1,6 +1,14 @@
 主写手：Claude Code（2026-11-29 起，Antigravity 无额度，Steve 授权）
 
 ## Status
+- 2026-11-29（Claude Code 接手，分支 `claude/ivedue-comprehensive-review-03744a`，**未推送/未打包/未部署**；`v1.4.0`）：
+  1. 主仓库 11-29 未提交热修已原样移入本分支并提交（`1da99b5`），主写手改为 Claude Code。
+  2. **Breakout Rooms 真接入**：可选权限 `apps2.ivey.ca`（在 Breakout 页点 Connect 才申请）→ 约房工具内嵌面板：14 天空房一览、按你的课表给出 2 小时空档、点日期让原生表格从 6 AM 起完整加载（绕过工具 startHour bug）、高亮要点的两格；预订仍由用户点原生格子。My Bookings 自动同步进 IveDue（合并连续小时），旧 Quick log 删除。工具页暗黑同步。
+  3. **侧栏**：不再改 Canvas 宽度/标签，只折叠次要工具进 More，收起态显示 `+N`。
+  4. **暗黑**：偏好镜像到 Learn 页 localStorage（首帧即暗，无白闪）；不再每页读 `term.dues`；近白底扫描兜底新版 Dashboard / 日历 / InstUI；日历规则；Dark Reader 并存保护。
+  5. **提速**：列表页悬停 prefetch（speculation rules，不碰具体页面）。
+  6. **安全**：content script 消息白名单。**文案**：插件内统一称 Learn；商店页、PRIVACY、README、官网隐私页按新功能与可选权限重写。
+  7. 验证：`npm test` 149/149；模拟器（真实 DOM 形态的约房工具、日历、新版 Dashboard、可收起侧栏）里用 Chrome 158 + CDP `Extensions.loadUnpacked` 跑通：连接态面板→选天→选空档→点格预订→同步入库；未连接态提示条；日历/新 Dashboard 暗黑；侧栏收起+More。
 - 2026-11-29（本地热修与打磨，未打包/未推送/未部署）：
   1. Canvas 侧栏与暗黑模式：`More (N)` 幂等防重复注入、图标与短标签不重叠（`canvas-enhance.js` + `canvas-sidebar.css`）；暗黑模式修复顶栏白块、隐形 SVG 图标、课程分组白杠与复选框对比度（`canvas-dark.css`）。
   2. 文案全面瘦身：精简官网 `site/ivedue-worker.js`（标题改 `Why I built it.` 并清理冗长/不实表述）、扩展 `settings-view.js` 与 `grades-view.js`。
@@ -24,8 +32,12 @@
 - 官网缓存已更新：`site/ivedue-worker.js` 将 `/`, `/demo.js`, `/privacy`, `/terms` 设为 `public, max-age=0, must-revalidate` 并启用 `/demo.js?v=1.3.0`，确保每次部署官网秒生效；测试 `141/141` 通过；`ivedue-v1.3.0.zip`（185 KB）本地就绪；官网与 `/ivedue-demo.mp4` 已部署至 `https://ivedue.hangchicken.com` 并验证 HTTP `200`。
 
 ## Next
-- 待 Steve 完成与反馈：
-  1. 等待 Chrome Web Store `v1.2.0` 审核通过，并结合 Steve 整理在 Obsidian 的问题清单修复打磨后再一并发布 `v1.3.x`。
-- 后续迭代安排：
-  1. 根据 Steve Obsidian 问题清单与实机体验（Course Files ZIP、Breakout Rooms 助手、Canvas 深色模式、官网表现等）逐项修复打磨。
-  2. 等 IveDue 形成完整稳定用户反馈后，再评估是否给 AI 装 `modern-web-guidance` 与补上对 WatToDue 的专门鸣谢。
+- 待 Steve：
+  1. 在真实 Chrome 里加载本分支 `extension/`（Load unpacked）实测 Breakout Connect 流程、日历暗黑、新/旧 Dashboard、侧栏收起。
+  2. 商店后台勾选 Personal communications（见 `docs/STORE-LISTING.md`）。
+- 已拍板、尚未做（按顺序）：
+  1. 5B 插件 Today 优先信息架构（先出图再做）。
+  2. 9B 课程大纲 PDF 自动解析权重（不行则 9A 链接）。
+  3. 7A+C 视频：模拟器真实录屏 + 官网内嵌短循环。
+  4. 10A 商店素材全套（等宽+像素风，与官网 6C 一致）。
+  5. 6C 官网重设计 + 官网文案：已提为独立会话卡片（site-6c）。
